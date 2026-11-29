@@ -8,7 +8,7 @@
 // the same language, the other gender where there is one.
 //
 // Every name here is a Microsoft voice served by the Edge read-aloud endpoint (tts.ts), checked
-// against its voice list on 2026-11-26. Gemini's prebuilt voices are named `gemini:<Name>`; they're
+// against its voice list on 2026-11-26 (Andrew left out on 29 Nov: no audio one time in four). Gemini's prebuilt voices are named `gemini:<Name>`; they're
 // only used for lines with a Gemini direction, made ahead within the day's allowance (botvoice.ts).
 
 /** A text language a line can be written in (lines.ts markup). */
@@ -23,7 +23,7 @@ const ev = (locale: string, list: string) =>
   });
 
 /** The clear English voices: native US and UK, four men and four women. */
-export const ENGLISH: ReadonlyArray<V> = [...ev("en-US", "Andrew:M Brian:M Guy:M Ava:F Emma:F Jenny:F"), ...ev("en-GB", "Ryan:M Sonia:F")];
+export const ENGLISH: ReadonlyArray<V> = [...ev("en-US", "Christopher:M Brian:M Guy:M Ava:F Emma:F Jenny:F"), ...ev("en-GB", "Ryan:M Sonia:F")];
 
 /** Each language's own voices. */
 export const NATIVE: Readonly<Record<Exclude<Lang, "en">, ReadonlyArray<V>>> = {

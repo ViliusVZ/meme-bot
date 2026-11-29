@@ -333,7 +333,7 @@ describe("the spoken lines", () => {
 
   it("the cast (29 Nov): eight clear US/UK English voices; every language read only by its own voices; a hand-over to the other gender", () => {
     expect(castPool("en")).toEqual([
-      "en-US-AndrewNeural",
+      "en-US-ChristopherNeural",
       "en-US-BrianNeural",
       "en-US-GuyNeural",
       "en-US-AvaNeural",
