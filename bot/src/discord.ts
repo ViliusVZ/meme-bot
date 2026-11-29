@@ -139,6 +139,8 @@ export class Discord extends Context.Service<
     pins(channelId: string): Effect.Effect<unknown, DiscordError>;
     pin(channelId: string, messageId: string): Effect.Effect<void, DiscordError>;
     getChannel(channelId: string): Effect.Effect<typeof WithId.Type, DiscordError>;
+    /** A channel's name ("⚔️ World of Warcraft"), or null if it has none. */
+    channelName(channelId: string): Effect.Effect<string | null, DiscordError>;
     editChannel(channelId: string, body: unknown): Effect.Effect<void, DiscordError>;
     deleteChannel(channelId: string): Effect.Effect<void, DiscordError>;
     createChannel(body: unknown): Effect.Effect<typeof WithId.Type, DiscordError>;
@@ -298,6 +300,9 @@ export class Discord extends Context.Service<
         pins: Effect.fn("Discord.pins")((channelId: string) => call("GET", `/channels/${channelId}/pins`)),
         pin: Effect.fn("Discord.pin")((channelId: string, messageId: string) => Effect.asVoid(call("PUT", `/channels/${channelId}/pins/${messageId}`))),
         getChannel: Effect.fn("Discord.getChannel")((channelId: string) => read("GET", `/channels/${channelId}`, WithId)),
+        channelName: Effect.fn("Discord.channelName")((channelId: string) =>
+          Effect.map(read("GET", `/channels/${channelId}`, Schema.Struct({ id: Schema.String, name: Schema.optional(Schema.NullOr(Schema.String)) })), (c) => c.name ?? null),
+        ),
         editChannel: Effect.fn("Discord.editChannel")((channelId: string, body: unknown) => Effect.asVoid(call("PATCH", `/channels/${channelId}`, body))),
         deleteChannel: Effect.fn("Discord.deleteChannel")((channelId: string) => Effect.asVoid(call("DELETE", `/channels/${channelId}`))),
         createChannel: Effect.fn("Discord.createChannel")((body: unknown) => read("POST", `${guild}/channels`, WithId, body)),

@@ -4,9 +4,11 @@
 // Markup (26 Nov: "the cringe is the feature", voices.ts casts every span at random):
 //   English by default.
 //   `‹…›`        a Lithuanian span.
-//   `⟦de:…⟧`     a span in another language: de es it pl ja la fr.
+//   `⟦de:…⟧`     a span in another language: de es it pl ja fr. Such a line is wrapped in `tr(line,
+//                english)`: the English for the whole line, written in #game-night under it.
 //   `‖`          a hand-over: what follows is said by another voice, as unlike the last as possible.
-//   a leading `[slow]` `[fast]` `[whisper]` `[shout]`: how the whole line is delivered (speed, pitch, volume);
+//   a leading `[slow]` `[fast]` `[whisper]` `[shout]`: how the whole line is delivered (29 Nov: slow and fast
+//     only ±12 % speed, whisper and shout read plainly: every line must be understood first time);
 //   a leading `[gemini: <direction>]`: Gemini reads the whole line that way, made ahead within its
 //     daily allowance; without a clip made in time, Edge reads it plainly.
 // Placeholders: {who} the person, {V} Vithis, {K} Koral, {L} Ieva, {game} the night's game,
@@ -19,6 +21,14 @@
 // Each moment draws from one shuffle-bag shared by everybody (roasts.ts `draw`, family `voice:*`):
 // the shared lines plus each person's own, so nothing repeats until the bag has gone round.
 import type { Lang } from "./voices.js";
+
+/** The English for each line that has a span in another language (⟦xx:…⟧), keyed by the raw line. */
+const TRANSLATIONS = new Map<string, string>();
+/** A line with a foreign span, and its English (same placeholders). */
+const tr = (line: string, english: string) => {
+  TRANSLATIONS.set(line, english);
+  return line;
+};
 
 const V = "306836805825593344"; // Vithis
 const K = "212567787896307713"; // Koral
@@ -77,13 +87,12 @@ export const START = [
   "[shout] {game}! ‹Visi į vietas!›",
   "‹Dėmesio, dėmesio!› {game}. ‖ ‹Telefonus padėti, užkandžius paruošti.›",
   // a surprise language
-  "⟦de:Achtung! Der Spieleabend beginnt jetzt. Heute spielen wir⟧ {game}. ⟦de:Ordnung muss sein.⟧",
-  "⟦es:¡Atención, amigos! Esta noche jugamos a⟧ {game}. ⟦es:¡Vamos!⟧",
-  "⟦it:Mamma mia, che serata! Stasera si gioca a⟧ {game}. ⟦it:Andiamo!⟧",
-  "⟦pl:Uwaga, uwaga! Dzisiaj gramy w⟧ {game}. ⟦pl:Do boju!⟧",
-  "⟦ja:皆さん、こんばんは。今夜のゲームは⟧ {game} ⟦ja:です。頑張りましょう！⟧",
-  "[slow] ⟦la:Alea iacta est. Hodie ludimus⟧ {game}. ⟦la:Ave, amici.⟧",
-  "⟦fr:Mesdames et messieurs, ce soir c'est⟧ {game}. ‖ ⟦fr:Bonne chance, mes amis.⟧",
+  tr("⟦de:Achtung! Der Spieleabend beginnt jetzt. Heute spielen wir⟧ {game}. ⟦de:Ordnung muss sein.⟧", "Attention! Game night starts now. Today we play {game}. There must be order."),
+  tr("⟦es:¡Atención, amigos! Esta noche jugamos a⟧ {game}. ⟦es:¡Vamos!⟧", "Attention, friends! Tonight we play {game}. Let's go!"),
+  tr("⟦it:Mamma mia, che serata! Stasera si gioca a⟧ {game}. ⟦it:Andiamo!⟧", "Mamma mia, what an evening! Tonight we play {game}. Let's go!"),
+  tr("⟦pl:Uwaga, uwaga! Dzisiaj gramy w⟧ {game}. ⟦pl:Do boju!⟧", "Attention, attention! Today we play {game}. Into battle!"),
+  tr("⟦ja:皆さん、こんばんは。今夜のゲームは⟧ {game} ⟦ja:です。頑張りましょう！⟧", "Good evening, everyone. Tonight's game is {game}. Let's do our best!"),
+  tr("⟦fr:Mesdames et messieurs, ce soir c'est⟧ {game}. ‖ ⟦fr:Bonne chance, mes amis.⟧", "Ladies and gentlemen, tonight it's {game}. Good luck, my friends."),
 ];
 
 /** 2. A latecomer arrives in the night's room. */
@@ -96,12 +105,12 @@ export const LATE = [
   "Attention please. Passenger {who}, you are {mins} minutes late. ‖ ‹Lėktuvas jau pakilo.›",
   "[whisper] {who} is here. Don't look. Just act normal.",
   "Recalculating. {who}, {mins} minutes behind schedule. ‖ ‹Perskaičiuojamas maršrutas.›",
-  "⟦de:Pünktlichkeit ist eine Tugend,⟧ {who}. {mins} minutes late.",
+  tr("⟦de:Pünktlichkeit ist eine Tugend,⟧ {who}. {mins} minutes late.", "Punctuality is a virtue, {who}. {mins} minutes late."),
   "Hear ye! {who} hath arrived, {mins} minutes tardy! ‖ ‹Gėda, gėda.›",
   "Your arrival is important to us, {who}. {mins} minutes late. ‖ ‹Ačiū, kad laukėte.›",
   "[fast] And {who} enters the pitch! {mins} minutes late, but who's counting? Everyone is counting.",
-  "⟦it:Finalmente!⟧ {who}, {mins} minutes late. ⟦it:Mamma mia.⟧",
-  "⟦ja:遅いですよ、⟧ {who}. {mins} minutes. ‖ ‹Labas vakaras.›",
+  tr("⟦it:Finalmente!⟧ {who}, {mins} minutes late. ⟦it:Mamma mia.⟧", "Finally! {who}, {mins} minutes late. Mamma mia."),
+  tr("⟦ja:遅いですよ、⟧ {who}. {mins} minutes. ‖ ‹Labas vakaras.›", "You're late, {who}. {mins} minutes. Good evening."),
 ];
 export const LATE_PERSONAL: Readonly<Record<string, ReadonlyArray<string>>> = {
   [K]: ["{K}, {mins} minutes late. ‹Kaip visada, Venipak'o standartas.›", "{K}, ‹siunta pristatyta.› Signature not required."],
@@ -116,7 +125,7 @@ export const LOBBY = [
   "‹Nu, ką žaidžiam?› Pick it in the game night channel.",
   "Welcome to the Lobby. Please hold. The buttons are in game night. ‖ ‹Ačiū.›",
   "[whisper] What are we playing? Tap it in game night. Quietly.",
-  "⟦de:Was spielen wir?⟧ ‖ The buttons are in game night.",
+  tr("⟦de:Was spielen wir?⟧ ‖ The buttons are in game night.", "What are we playing? The buttons are in game night."),
   "Two players detected. ‖ ‹Ką žaidžiam?› Pick it in game night.",
   "Attention, passengers in the Lobby. Please select your game in game night.",
 ];
@@ -132,7 +141,7 @@ export const EARLY = [
   "Table for one? Right this way, {who}.",
   "‹Aš irgi čia vienas sėdžiu.› Want to be friends, {who}?",
   "[whisper] {who}... are you alone? ‖ ‹Labas.›",
-  "⟦es:Hola,⟧ {who}. ⟦es:¿Estás solo?⟧ ‖ Waiting is a lifestyle.",
+  tr("⟦es:Hola,⟧ {who}. ⟦es:¿Estás solo?⟧ ‖ Waiting is a lifestyle.", "Hello, {who}. Are you alone? Waiting is a lifestyle."),
   "This is your captain speaking. {who}, we are early. Please remain seated.",
   "In two hundred metres, the others will arrive. Probably. ‖ Please wait, {who}.",
   "[slow] {who}. Breathe in. The others are coming. Breathe out. They are not.",
@@ -227,7 +236,7 @@ export type Delivery = "plain" | "slow" | "fast" | "whisper" | "shout";
 export type Piece = { readonly lang: Lang; readonly text: string; readonly handover: boolean };
 export type Parsed = { readonly delivery: Delivery; readonly gemini: string | null; readonly pieces: ReadonlyArray<Piece> };
 
-const LANGS: ReadonlyArray<Lang> = ["en", "lt", "de", "es", "it", "pl", "ja", "la", "fr"];
+const LANGS: ReadonlyArray<Lang> = ["en", "lt", "de", "es", "it", "pl", "ja", "fr"];
 
 /** A filled line, split into what's said in which language, in order (an empty piece is dropped). */
 export function parse(line: string): Parsed {
@@ -267,6 +276,25 @@ export function parse(line: string): Parsed {
 
 /** The line as plain text, for Gemini (which reads every language itself) and for logs. */
 export const plainText = (p: Parsed) => p.pieces.map((x) => x.text).join(" ");
+
+/** A line to say: filled, with its English filled the same way when it has a foreign span. */
+export type SpokenLine = { readonly line: string; readonly translation?: string };
+export function spokenLine(raw: string, values: { who?: string; game?: string; mins?: number } = {}): SpokenLine {
+  const en = TRANSLATIONS.get(raw);
+  return { line: fill(raw, values), ...(en !== undefined ? { translation: fill(en, values) } : {}) };
+}
+/** A raw line's English, if it has a foreign span. */
+export const translationOf = (raw: string) => TRANSLATIONS.get(raw);
+
+/**
+ * 🔊 What #game-night shows while the bot speaks: `🔊 <room>: “<the words>”`, no markup left, names
+ * as plain text; a line with a foreign span gets its English in italics underneath.
+ */
+export function spokenPost(room: string, said: SpokenLine): string {
+  const words = plainText(parse(said.line));
+  const en = said.translation ? `\n*${plainText(parse(said.translation))}*` : "";
+  return `🔊 ${room}: “${words}”${en}`;
+}
 
 /**
  * 5. WoW Forever downtime (downtime.ts): one line when its card or its reminder goes out and any of

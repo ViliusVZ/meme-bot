@@ -19,7 +19,7 @@
 // Leader only: the queue is worked inside the leader's term (`run`), and the moments do nothing
 // when no term is running.
 import { and, eq, gt, inArray, isNull, lte, max, sql } from "drizzle-orm";
-import { Cause, Clock, Context, Duration, Effect, Layer, Option, PubSub, Random, Ref, Schema, type Scope } from "effect";
+import { Cause, Clock, Context, DateTime, Duration, Effect, Layer, Option, PubSub, Random, Ref, Schema, type Scope } from "effect";
 import { loneBirds, gameNights, rooms, settings, voiceSegments } from "./db/schema.js";
 import { Db, type DbError } from "./db/db.js";
 import { AppConfig, players } from "./config.js";
@@ -30,7 +30,9 @@ import { VoiceConnector, VoiceFailed } from "./voiceconn.js";
 import { VoiceLink } from "./voicelink.js";
 import { Alerts } from "./alerts.js";
 import { nowSec } from "./clock.js";
-import { EARLY, EARLY_PERSONAL, LATE, LATE_PERSONAL, LOBBY, START, family, fill, parse, plainText, type Delivery, type Span } from "./lines.js";
+import { EARLY, EARLY_PERSONAL, LATE, LATE_PERSONAL, LOBBY, START, family, fill, parse, plainText, spokenLine, spokenPost, type Delivery, type Span, type SpokenLine } from "./lines.js";
+import { Discord } from "./discord.js";
+import { GEMINI_DAILY } from "./tts.js";
 import { GEMINI_VOICES, castPool, contrasts, safeVoice, type Lang } from "./voices.js";
 import { createHash } from "node:crypto";
 import { BEEP, NIGHT_JINGLE } from "./jingles.js";
@@ -44,25 +46,20 @@ export const BIRD_MIN = 4 * 60; // the lone early bird: alone this long at least
 export const BIRD_MAX = 9 * 60; // …and at most (a random wait in between)
 export const BIRD_WINDOW = 3 * 3600; // the night starts at most this far ahead
 const PREWARM_BATCH = 4; // spans made per minute (the "voice" job), gently
-/** How a whole line is delivered, on Edge: rate and volume in %, pitch in Hz. */
-const DELIVERY: Readonly<Record<Delivery, { rate: number; pitch: number; volume: number }>> = {
-  plain: { rate: 0, pitch: 0, volume: 0 },
-  slow: { rate: -38, pitch: -12, volume: 0 },
-  fast: { rate: 60, pitch: 12, volume: 0 },
-  whisper: { rate: -15, pitch: -10, volume: -70 },
-  shout: { rate: 22, pitch: 30, volume: 60 },
+/**
+ * How a whole line is delivered, on Edge (rate in %). 29 Nov: understood on first hearing, so mild:
+ * no pitch shift ever, speed within ±15 %, and whisper/shout read plainly (Edge's quiet and loud
+ * versions were hard to make out over a game).
+ */
+export const DELIVERY: Readonly<Record<Delivery, { rate: number }>> = {
+  plain: { rate: 0 },
+  slow: { rate: -12 },
+  fast: { rate: 12 },
+  whisper: { rate: 0 },
+  shout: { rate: 0 },
 };
-/** A plain line gets one of these, at random: a little wrong, every time. */
-const WOBBLE: ReadonlyArray<{ rate: number; pitch: number }> = [
-  { rate: 0, pitch: 0 },
-  { rate: 0, pitch: 0 },
-  { rate: -20, pitch: 0 },
-  { rate: 30, pitch: 0 },
-  { rate: 0, pitch: 25 },
-  { rate: 0, pitch: -20 },
-  { rate: 15, pitch: 15 },
-];
-const TALK_CAP = 10; // seconds of speech a line may take (a jingle and about ten seconds per visit)
+export const MAX_RATE = 15; // % faster at most, even for a long line
+const TALK_CAP = 10; // seconds of speech a line aims for (a jingle and about ten seconds per visit)
 const LETTERS_PER_SECOND = 12; // a neural voice at its own speed (measured on the test bot, 26 Nov)
 /** Which Gemini voice reads a Gemini line (chosen once, when its clip is made ahead). */
 const GEMINI_CAST = (text: string, style: string) => `voice:gemini:${createHash("sha256").update(`${style}\n${text}`).digest("hex").slice(0, 24)}`;
@@ -70,8 +67,8 @@ const SYNTH_ALERT_EVERY = 6 * 3600_000; // ms: the speech engine failing is one 
 const KEY = "bot_voice";
 const VoiceSetting = Schema.Struct({ on: Schema.Boolean, by: Schema.optional(Schema.String) });
 
-/** What one visit plays: a jingle, or a line (marked up, placeholders filled). */
-export type Part = { readonly _tag: "Jingle"; readonly clip: "night" | "beep" } | { readonly _tag: "Line"; readonly line: string };
+/** What one visit plays: a jingle, or a line (marked up, placeholders filled, its English if it has a foreign span). */
+export type Part = { readonly _tag: "Jingle"; readonly clip: "night" | "beep" } | ({ readonly _tag: "Line" } & SpokenLine);
 /** A thing to say, queued at `at` (ms). */
 type Item = { readonly channel: string; readonly parts: ReadonlyArray<Part>; readonly at: number; readonly what: string };
 
@@ -112,7 +109,9 @@ export class BotVoice extends Context.Service<
       const connector = yield* VoiceConnector;
       const link = yield* VoiceLink;
       const alerts = yield* Alerts;
+      const discord = yield* Discord;
       const trio = Effect.provideService(players, AppConfig, config);
+      const roomNames = new Map<string, string>(); // channel id → name, for the #game-night line
 
       const active = yield* Ref.make(false); // a term is working the queue
       const pending = yield* Ref.make<ReadonlyArray<Item>>([]);
@@ -209,21 +208,19 @@ export class BotVoice extends Context.Service<
             if (yield* clips.cached(span)) return [span];
           }
         }
-        const base = DELIVERY[parsed.delivery];
-        const wobble = parsed.delivery === "plain" && parsed.gemini === null ? WOBBLE[Math.floor((yield* Random.next) * WOBBLE.length)] : { rate: 0, pitch: 0 };
-        let rate = base.rate + wobble.rate;
+        let rate = DELIVERY[parsed.delivery].rate;
         const letters = parsed.pieces.reduce((n, p) => n + p.text.length, 0);
         const takes = (r: number) => letters / LETTERS_PER_SECOND / (1 + r / 100);
-        // too slow to fit: at its own speed instead; still too long: faster until it fits (up to +60 %)
+        // too slow to fit: at its own speed instead; still too long: a little faster (MAX_RATE at most)
         if (rate < 0 && takes(rate) > TALK_CAP) rate = 0;
-        if (takes(rate) > TALK_CAP) rate = Math.min(60, Math.ceil((letters / LETTERS_PER_SECOND / TALK_CAP - 1) * 100));
+        if (takes(rate) > TALK_CAP) rate = Math.min(MAX_RATE, Math.max(rate, Math.ceil((letters / LETTERS_PER_SECOND / TALK_CAP - 1) * 100)));
         const out: Array<Span & { readonly lang?: Lang }> = [];
         let prev: string | null = null;
         for (const piece of parsed.pieces) {
           const pool = castPool(piece.lang);
           const fits: ReadonlyArray<string> = prev === null ? pool : piece.handover ? contrasts(prev, pool) : pool.filter((v) => v !== prev);
           const voice: string = yield* roasts.draw(`voice:cast:${piece.lang}`, pool, fits.length ? fits : pool);
-          out.push({ voice, text: piece.text, rate, pitch: base.pitch + wobble.pitch, volume: base.volume, lang: piece.lang });
+          out.push({ voice, text: piece.text, ...(rate ? { rate } : {}), lang: piece.lang });
           prev = voice;
         }
         return out;
@@ -253,17 +250,42 @@ export class BotVoice extends Context.Service<
         return out.every((c): c is Uint8Array => c !== null) && out.length ? out : null;
       });
 
+      /** The audio for some parts, and the lines among them that will really be heard (for #game-night). */
       const prepare = Effect.fnUntraced(function* (parts: ReadonlyArray<Part>, deadline: number) {
-        const out: Uint8Array[] = [];
+        const audio: Uint8Array[] = [];
+        const said: SpokenLine[] = [];
         for (const p of parts) {
-          if (p._tag === "Jingle") out.push(JINGLES[p.clip]);
-          else out.push(...((yield* lineClips(p.line, deadline)) ?? []));
+          if (p._tag === "Jingle") audio.push(JINGLES[p.clip]);
+          else {
+            const clips_ = yield* lineClips(p.line, deadline);
+            if (!clips_) continue;
+            audio.push(...clips_);
+            said.push(p.translation !== undefined ? { line: p.line, translation: p.translation } : { line: p.line });
+          }
         }
-        return out;
+        return { audio, said };
+      });
+
+      /** A room's name as #game-night shows it. */
+      const roomName = Effect.fnUntraced(function* (channel: string) {
+        const known = roomNames.get(channel);
+        if (known) return known;
+        const name = (yield* discord.channelName(channel).pipe(Effect.orElseSucceed(() => null))) ?? (channel === config.lobbyChannelId ? "Lobby" : "voice");
+        roomNames.set(channel, name);
+        return name;
+      });
+
+      /** 🔊 What the bot is saying, written in #game-night as it starts (an ordinary message, no mentions). */
+      const writeOut = Effect.fnUntraced(function* (channel: string, said: ReadonlyArray<SpokenLine>) {
+        const room = yield* roomName(channel);
+        for (const s of said)
+          yield* discord
+            .createMessage(config.gameChannelId, { content: spokenPost(room, s), allowed_mentions: { parse: [] } })
+            .pipe(Effect.catch((e) => Effect.logWarning(`voice: couldn't write the line in game night ${String(e)}`)));
       });
 
       /** Join, wait for ready, 3 s, the clips, 3 s, leave; capped, and cut short if the channel empties. */
-      const speakIn = Effect.fnUntraced(function* (channel: string, audio: ReadonlyArray<Uint8Array>, what: string) {
+      const speakIn = Effect.fnUntraced(function* (channel: string, audio: ReadonlyArray<Uint8Array>, what: string, said: ReadonlyArray<SpokenLine> = []) {
         const t0 = yield* Clock.currentTimeMillis;
         const since = Effect.map(Clock.currentTimeMillis, (t) => `${((t - t0) / 1000).toFixed(1)} s`);
         const visit = Effect.scoped(
@@ -275,6 +297,8 @@ export class BotVoice extends Context.Service<
             yield* conn.ready.pipe(Effect.timeoutOrElse({ duration: READY_WITHIN, orElse: () => Effect.fail(new VoiceFailed({ detail: "the connection wasn't ready within 10 s" })) }));
             yield* Effect.flatMap(since, (s) => Effect.logInfo(`voice: ready in ${channel} ${s} after joining`));
             yield* Effect.sleep(READY_GAP);
+            // the words in #game-night as the sound starts (never holding the sound up)
+            if (said.length) yield* Effect.forkDetach(writeOut(channel, said));
             for (const clip of audio) yield* conn.play(clip);
             yield* Effect.flatMap(since, (s) => Effect.logInfo(`voice: done speaking in ${channel} ${s} after joining`));
             yield* Effect.sleep(LEAVE_GAP);
@@ -294,16 +318,20 @@ export class BotVoice extends Context.Service<
         if (!(yield* presence.isReady)) return yield* Effect.logInfo(`voice: can't see who's in voice, not joining ${channel}`);
         if (!(yield* someoneIn(channel))) return yield* Effect.logInfo(`voice: nobody in ${channel}, not joining`);
         const deadline = Math.min(...fresh.map((i) => i.at)) + FRESH_FOR;
-        const audio = yield* prepare(
+        const { audio, said } = yield* prepare(
           fresh.flatMap((i) => i.parts),
           deadline,
         );
         // anything more for this channel that came in meanwhile goes in the same visit
         const more = yield* takeFor(channel);
-        if (more.length) audio.push(...(yield* prepare(more.flatMap((i) => i.parts), deadline)));
+        if (more.length) {
+          const extra = yield* prepare(more.flatMap((i) => i.parts), deadline);
+          audio.push(...extra.audio);
+          said.push(...extra.said);
+        }
         const what = [...fresh, ...more].map((i) => i.what).join(" + ");
         if (!audio.length) return yield* Effect.logInfo(`voice: nothing to say for ${what}`);
-        yield* speakIn(channel, audio, what).pipe(Effect.catch((e) => alerts.failed("speaking in voice", e, channel, what)));
+        yield* speakIn(channel, audio, what, said).pipe(Effect.catch((e) => alerts.failed("speaking in voice", e, channel, what)));
       });
 
       /**
@@ -314,6 +342,10 @@ export class BotVoice extends Context.Service<
        */
       const prewarm = Effect.gen(function* () {
         if (!(yield* enabled)) return 0;
+        // today's Gemini allowance used up: don't ask again until tomorrow (UTC, as tts.ts counts it)
+        const [budget] = yield* db.select({ value: settings.value }).from(settings).where(eq(settings.key, "gemini_tts_budget"));
+        const b = budget?.value as { day?: string; used?: number } | undefined;
+        if (b?.day === DateTime.formatIso(yield* DateTime.now).slice(0, 10) && (b.used ?? 0) >= GEMINI_DAILY) return 0;
         const t = yield* nowSec;
         const nights = yield* db
           .select({ game: gameNights.game })
@@ -396,8 +428,8 @@ export class BotVoice extends Context.Service<
 
       /** The night start, said now: its line drawn from the bag at this moment. */
       const startNow = Effect.fnUntraced(function* (day: string, room: string, game: string) {
-        const line = fill(yield* roasts.draw("voice:start", START, START), { game });
-        yield* say(room, [{ _tag: "Jingle", clip: "night" }, { _tag: "Line", line }], `night start ${day}`);
+        const line = spokenLine(yield* roasts.draw("voice:start", START, START), { game });
+        yield* say(room, [{ _tag: "Jingle", clip: "night" }, { _tag: "Line", ...line }], `night start ${day}`);
       });
 
       // ---------------------------------------------------------------- 4. the lone early bird
@@ -478,8 +510,8 @@ export class BotVoice extends Context.Service<
             const [claim] = yield* db.insert(loneBirds).values({ day: night.day, user_id: user, at: t }).onConflictDoNothing().returning({ day: loneBirds.day });
             if (!claim) return;
             const { all, fits } = family(EARLY, EARLY_PERSONAL, user);
-            const line = fill(yield* roasts.draw("voice:early", all, fits), { who: user });
-            yield* say(channel, [{ _tag: "Jingle", clip: "beep" }, { _tag: "Line", line }], "early bird");
+            const line = spokenLine(yield* roasts.draw("voice:early", all, fits), { who: user });
+            yield* say(channel, [{ _tag: "Jingle", clip: "beep" }, { _tag: "Line", ...line }], "early bird");
           }),
         );
         return null;
@@ -509,15 +541,15 @@ export class BotVoice extends Context.Service<
             Effect.gen(function* () {
               if (mins < 1 || !(yield* enabled)) return;
               const { all, fits } = family(LATE, LATE_PERSONAL, user);
-              const line = fill(yield* roasts.draw("voice:late", all, fits), { who: user, mins });
-              yield* say(channelId, [{ _tag: "Line", line }], `latecomer ${user}`);
+              const line = spokenLine(yield* roasts.draw("voice:late", all, fits), { who: user, mins });
+              yield* say(channelId, [{ _tag: "Line", ...line }], `latecomer ${user}`);
             }),
           ),
         lobbyAsked: moment(
           "lobby question",
           Effect.gen(function* () {
             if (!(yield* enabled)) return;
-            yield* say(config.lobbyChannelId, [{ _tag: "Line", line: yield* roasts.draw("voice:lobby", LOBBY, LOBBY) }], "lobby question");
+            yield* say(config.lobbyChannelId, [{ _tag: "Line", ...spokenLine(yield* roasts.draw("voice:lobby", LOBBY, LOBBY)) }], "lobby question");
           }),
         ),
         earlyBird,

@@ -14,6 +14,10 @@ on:
         type: choice
         options: [both, dev, prod]
         default: both
+      skip_busy_wait:
+        description: Deploy production even while someone is playing (one-off, when the owner says so)
+        type: boolean
+        default: false
 
 concurrency:
   group: bot-deploy
@@ -102,6 +106,7 @@ jobs:
       # never restart production mid-game: wait while one of us is in voice or a night started in the
       # last 15 min (/health "busy"); a copy without the field counts as not busy
       - name: Wait until nobody is playing
+        if: ${{ !inputs.skip_busy_wait }}
         shell: bash
         run: |
           for i in $(seq 1 170); do

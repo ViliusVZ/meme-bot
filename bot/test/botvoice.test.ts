@@ -773,3 +773,33 @@ it.effect("a night begun on the spot (⚡ Now) with no grace saved: arriving 2 m
     expect(count("join")).toBe(0); // nobody spoken to
   }).pipe(h.provide),
 );
+
+it.effect("🔊 every spoken line is written in #game-night as it starts (no mentions); a visit nobody hears writes nothing (29 Nov)", () =>
+  Effect.gen(function* () {
+    yield* start;
+    const posts = () => h.calls.filter((c) => c.method === "POST" && c.path === "/channels/gn/messages" && String((c.body as { content?: string })?.content ?? "").startsWith("🔊"));
+    yield* inVoice({ a: "room", b: "room" });
+    yield* speaking(
+      Effect.gen(function* () {
+        const v = yield* BotVoice;
+        yield* v.say("room", [line("‹Labas,› Koral. ‖ ⟦de:Pünktlichkeit ist eine Tugend.⟧"), { _tag: "Line", line: "⟦it:Finalmente!⟧ Koral.", translation: "Finally! Koral." }], "test");
+        yield* joined();
+        yield* TestClock.adjust(3_600);
+        yield* real(50);
+        yield* TestClock.adjust(30_000);
+        // a connection that never gets ready: nothing said, nothing written
+        fake.readyAfter = null;
+        yield* v.say("room", [line("Nobody hears this.")], "test 2");
+        yield* joined(2);
+        yield* TestClock.adjust(15_000);
+        yield* real(50);
+      }),
+    );
+    expect(posts().map((c) => (c.body as { content: string }).content)).toEqual([
+      "🔊 voice: “Labas, Koral. Pünktlichkeit ist eine Tugend.”",
+      "🔊 voice: “Finalmente! Koral.”\n*Finally! Koral.*",
+    ]);
+    for (const c of posts()) expect((c.body as { allowed_mentions: unknown; flags?: number }).allowed_mentions).toEqual({ parse: [] });
+    for (const c of posts()) expect((c.body as { flags?: number }).flags ?? 0).toBe(0); // an ordinary message: it makes a sound
+  }).pipe(h.provide),
+);

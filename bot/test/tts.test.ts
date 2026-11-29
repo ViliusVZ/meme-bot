@@ -18,8 +18,8 @@ import { settings } from "../src/db/schema.js";
 import { harness, json } from "./fx.js";
 
 const h = harness({ tables: [settings], discord: { firstId: 80000 }, clock: "test" });
-import { EARLY, EARLY_PERSONAL, LATE, LATE_PERSONAL, LOBBY, SPOKEN_NAMES, START, clean, fill, minutesText, parse } from "../src/lines.js";
-import { ENGLISH, NATIVE, STRANGERS, castPool, contrasts, voiceInfo } from "../src/voices.js";
+import { EARLY, EARLY_PERSONAL, LATE, LATE_PERSONAL, LOBBY, SPOKEN_NAMES, START, clean, fill, minutesText, parse, spokenLine, spokenPost, translationOf } from "../src/lines.js";
+import { ENGLISH, NATIVE, castPool, contrasts, voiceInfo, voiceLang } from "../src/voices.js";
 
 // ---------------------------------------------------------------- the endpoint's token
 
@@ -275,8 +275,8 @@ const every = [
 ];
 
 describe("the spoken lines", () => {
-  it("are as written: 40 for a start, 21 for latecomers, 8 for the Lobby, 30 for early birds", () => {
-    expect([START.length, LATE.length + Object.values(LATE_PERSONAL).flat().length, LOBBY.length, EARLY.length + Object.values(EARLY_PERSONAL).flat().length]).toEqual([40, 21, 8, 30]);
+  it("are as written: 39 for a start (the Latin one went: no voice speaks Latin), 21 for latecomers, 8 for the Lobby, 30 for early birds", () => {
+    expect([START.length, LATE.length + Object.values(LATE_PERSONAL).flat().length, LOBBY.length, EARLY.length + Object.values(EARLY_PERSONAL).flat().length]).toEqual([39, 21, 8, 30]);
     expect(START.every((l) => l.includes("{game}"))).toBe(true); // every night start says the game
     expect(new Set(START).size).toBe(START.length);
     expect(SPOKEN_NAMES).toEqual({ "306836805825593344": "Vithis", "212567787896307713": "Koral", "747902984003780651": "Ieva" });
@@ -286,7 +286,7 @@ describe("the spoken lines", () => {
     for (const l of every) {
       for (const lt of l.match(/‹[^›]*›|⟦[^⟧]*⟧/g) ?? []) expect(lt).not.toMatch(/\{/);
       expect((l.match(/⟦/g) ?? []).length).toBe((l.match(/⟧/g) ?? []).length);
-      for (const [, lang] of l.matchAll(/⟦([a-z]{2}):/g)) expect(["de", "es", "it", "pl", "ja", "la", "fr"]).toContain(lang);
+      for (const [, lang] of l.matchAll(/⟦([a-z]{2}):/g)) expect(["de", "es", "it", "pl", "ja", "fr"]).toContain(lang);
       // a jingle and about ten seconds: short enough to say, slow ones shorter
       const p = parse(fill(l, { game: "World of Warcraft", who: "212567787896307713", mins: 12 }));
       const letters = p.pieces.reduce((n, x) => n + x.text.length, 0);
@@ -331,19 +331,73 @@ describe("the spoken lines", () => {
     expect([g.delivery, g.gemini, g.pieces.map((x) => x.text)]).toEqual(["plain", "Say it like a herald", ["Hear ye! WoW begins!"]]);
   });
 
-  it("the cast: every voice is known, every language has voices, a hand-over goes to the other gender and another language", () => {
-    expect(ENGLISH).toHaveLength(47);
-    for (const lang of ["en", "lt", "de", "es", "it", "pl", "ja", "la", "fr"] as const) {
+  it("the cast (29 Nov): eight clear US/UK English voices; every language read only by its own voices; a hand-over to the other gender", () => {
+    expect(castPool("en")).toEqual([
+      "en-US-AndrewNeural",
+      "en-US-BrianNeural",
+      "en-US-GuyNeural",
+      "en-US-AvaNeural",
+      "en-US-EmmaNeural",
+      "en-US-JennyNeural",
+      "en-GB-RyanNeural",
+      "en-GB-SoniaNeural",
+    ]);
+    expect(ENGLISH.every((v) => v.locale === "en-US" || v.locale === "en-GB")).toBe(true);
+    expect(castPool("lt")).toEqual(["lt-LT-LeonasNeural", "lt-LT-OnaNeural"]);
+    for (const lang of ["en", "lt", "de", "es", "it", "pl", "ja", "fr"] as const) {
       const pool = castPool(lang);
-      expect(pool.length).toBeGreaterThan(3);
+      expect(pool.length).toBeGreaterThanOrEqual(2);
       expect(new Set(pool).size).toBe(pool.length);
-      for (const v of pool) expect(voiceInfo(v)).toBeDefined();
+      for (const v of pool) expect(voiceLang(v)).toBe(lang); // never a voice reading a language not its own
     }
-    expect(castPool("lt")).toEqual(expect.arrayContaining(NATIVE.lt.map((v) => v.name)));
-    expect(castPool("en")).toEqual(expect.arrayContaining(STRANGERS.map((v) => v.name)));
-    const brian = "en-US-BrianMultilingualNeural";
-    for (const v of contrasts(brian, castPool("en"))) expect([voiceInfo(v)!.gender, voiceInfo(v)!.locale.slice(0, 2)]).not.toContain("M");
-    expect(contrasts(brian, castPool("en")).every((v) => voiceInfo(v)!.gender === "F" && !voiceInfo(v)!.locale.startsWith("en"))).toBe(true);
+    expect(Object.keys(NATIVE).sort()).toEqual(["de", "es", "fr", "it", "ja", "lt", "pl"]);
+    const brian = "en-US-BrianNeural";
+    expect(contrasts(brian, castPool("en")).every((v) => voiceInfo(v)!.gender === "F" && v !== brian)).toBe(true);
+    expect(contrasts("lt-LT-LeonasNeural", castPool("lt"))).toEqual(["lt-LT-OnaNeural"]);
+  });
+
+  it("every piece of every line can only be cast to a voice of its own language, from the allowed list", () => {
+    const allowed = new Set([...ENGLISH, ...Object.values(NATIVE).flat()].map((v) => v.name));
+    for (const l of every)
+      for (const piece of parse(fill(l, { game: "World of Warcraft", who: "212567787896307713", mins: 12 })).pieces) {
+        const pool = castPool(piece.lang);
+        expect(pool.length).toBeGreaterThan(0);
+        for (const v of pool) {
+          expect(allowed.has(v)).toBe(true);
+          expect(voiceLang(v)).toBe(piece.lang);
+        }
+      }
+  });
+
+  it("every line with a span in another language carries its English; the facts stay outside the spans", () => {
+    for (const l of every) {
+      const foreign = /⟦/.test(l);
+      expect(translationOf(l) !== undefined).toBe(foreign);
+      if (!foreign) continue;
+      const en = translationOf(l)!;
+      expect(en).not.toMatch(/[‹›⟦⟧‖\[]/);
+      for (const ph of ["{game}", "{who}", "{mins} minutes"]) expect(en.includes(ph)).toBe(l.includes(ph)); // same facts as the line
+    }
+  });
+
+  it("the #game-night line: the words as spoken, no markup left, names plain; foreign lines get their English in italics", () => {
+    const vals = { game: "World of Warcraft", who: "306836805825593344", mins: 12 };
+    for (const l of every) {
+      const post = spokenPost("⚔️ World of Warcraft", spokenLine(l, vals));
+      expect(post.startsWith("🔊 ⚔️ World of Warcraft: “")).toBe(true);
+      expect(post).not.toMatch(/[‹›⟦⟧‖]|\[(slow|fast|whisper|shout|gemini)|<@|\{/);
+      expect(post.split("\n").length).toBe(/⟦/.test(l) ? 2 : 1);
+    }
+    expect(spokenPost("⚔️ World of Warcraft", spokenLine("Attention please. Flight {game} is now boarding at gate three. ‖ ‹Keleiviai, prašome nesivėluoti.›", vals))).toBe(
+      "🔊 ⚔️ World of Warcraft: “Attention please. Flight World of Warcraft is now boarding at gate three. Keleiviai, prašome nesivėluoti.”",
+    );
+    expect(spokenPost("🛋️ Lobby", spokenLine("⟦de:Was spielen wir?⟧ ‖ The buttons are in game night."))).toBe(
+      "🔊 🛋️ Lobby: “Was spielen wir? The buttons are in game night.”\n*What are we playing? The buttons are in game night.*",
+    );
+    expect(spokenPost("⚔️ World of Warcraft", spokenLine("[gemini: Say it like a herald] Hear ye! {game} begins!", vals))).toBe("🔊 ⚔️ World of Warcraft: “Hear ye! World of Warcraft begins!”");
+    expect(spokenPost("⚔️ World of Warcraft", spokenLine("⟦it:Finalmente!⟧ {who}, {mins} minutes late. ⟦it:Mamma mia.⟧", vals))).toBe(
+      "🔊 ⚔️ World of Warcraft: “Finalmente! Vithis, 12 minutes late. Mamma mia.”\n*Finally! Vithis, 12 minutes late. Mamma mia.*",
+    );
   });
 
   it("text read aloud is cleaned: no emoji, markdown, small print or mentions", () => {
