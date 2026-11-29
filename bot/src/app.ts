@@ -28,6 +28,7 @@ import { Downtime, ReplayInput } from "./downtime.js";
 import { LateSlips } from "./late.js";
 import { Attendances } from "./attendance.js";
 import { Presence } from "./presence.js";
+import { BotVoice } from "./botvoice.js";
 import { Alerts } from "./alerts.js";
 import { Lifecycle } from "./lifecycle.js";
 import { LocalTime } from "./localtime.js";
@@ -137,6 +138,7 @@ const Input = Schema.Struct({
   players: Schema.optional(Text),
   t: Schema.optional(Num),
   offset: Schema.optional(Num),
+  mins: Schema.optional(Num), // /admin/voicedrill: how late
   within: Schema.optional(Num),
   poll: Schema.optional(Num),
   kind: Schema.optional(Text),
@@ -200,6 +202,7 @@ export const Routes = HttpRouter.use((router) =>
     const downtime = yield* Downtime;
     const attendances = yield* Attendances;
     const presence = yield* Presence;
+    const botVoice = yield* BotVoice;
     const ticker = yield* Ticker;
     const alerts = yield* Alerts;
     const time = yield* LocalTime;
@@ -465,6 +468,16 @@ export const Routes = HttpRouter.use((router) =>
             });
         return json({ ok: true });
       }),
+    );
+
+    // 🧪 the test bot only: a night start or a latecomer said in a voice channel with nobody in it
+    yield* admin("/admin/voicedrill", (input) =>
+      config.appName.startsWith("meme-bot-dev")
+        ? Effect.map(
+            botVoice.drill(input.kind === "late" ? "late" : "start", input.channel ?? config.lobbyChannelId, input.game ?? "World of Warcraft", input.user ?? "", Number(input.mins ?? 12)),
+            (queued) => answer({ queued }),
+          )
+        : Effect.succeed(json({ error: "test bot only" }, 403)),
     );
 
     // testing without pinging anyone

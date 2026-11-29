@@ -70,7 +70,7 @@ const VoiceSetting = Schema.Struct({ on: Schema.Boolean, by: Schema.optional(Sch
 /** What one visit plays: a jingle, or a line (marked up, placeholders filled, its English if it has a foreign span). */
 export type Part = { readonly _tag: "Jingle"; readonly clip: "night" | "beep" } | ({ readonly _tag: "Line" } & SpokenLine);
 /** A thing to say, queued at `at` (ms). */
-type Item = { readonly channel: string; readonly parts: ReadonlyArray<Part>; readonly at: number; readonly what: string };
+type Item = { readonly channel: string; readonly parts: ReadonlyArray<Part>; readonly at: number; readonly what: string; readonly drill?: boolean };
 
 const decode = (b64: string) => new Uint8Array(Buffer.from(b64, "base64"));
 export const JINGLES = { night: decode(NIGHT_JINGLE), beep: decode(BEEP) };
@@ -96,6 +96,11 @@ export class BotVoice extends Context.Service<
     earlyBird(where: ReadonlyMap<string, string | null>, t: number): Effect.Effect<number | null, DbError>;
     /** A minute job: make the clips the bot will likely need, a few at a time (nothing while it's off). */
     readonly prewarm: Effect.Effect<number, DbError>;
+    /**
+     * 🧪 QA on the test bot only (app.ts refuses it elsewhere): a night start or a latecomer, built
+     * exactly as the real moment builds it, said in `channel` even with nobody there.
+     */
+    drill(kind: "start" | "late", channel: string, game: string, user: string, mins: number): Effect.Effect<boolean, DbError>;
   }
 >()("meme-bot/botvoice") {
   static readonly layer = Layer.effect(
@@ -140,11 +145,11 @@ export class BotVoice extends Context.Service<
 
       // ---------------------------------------------------------------- the queue
 
-      const say = Effect.fn("BotVoice.say")(function* (channel: string, parts: ReadonlyArray<Part>, what: string) {
+      const say = Effect.fn("BotVoice.say")(function* (channel: string, parts: ReadonlyArray<Part>, what: string, drill = false) {
         if (!(yield* Ref.get(active))) return false;
         if (!(yield* enabled)) return false;
         const at = yield* Clock.currentTimeMillis;
-        yield* Ref.update(pending, (p) => [...p, { channel, parts, at, what }]);
+        yield* Ref.update(pending, (p) => [...p, { channel, parts, at, what, ...(drill ? { drill } : {}) }]);
         yield* PubSub.publish(wake, undefined);
         yield* Effect.logInfo(`voice: queued ${what} for ${channel}`);
         return true;
@@ -285,7 +290,7 @@ export class BotVoice extends Context.Service<
       });
 
       /** Join, wait for ready, 3 s, the clips, 3 s, leave; capped, and cut short if the channel empties. */
-      const speakIn = Effect.fnUntraced(function* (channel: string, audio: ReadonlyArray<Uint8Array>, what: string, said: ReadonlyArray<SpokenLine> = []) {
+      const speakIn = Effect.fnUntraced(function* (channel: string, audio: ReadonlyArray<Uint8Array>, what: string, said: ReadonlyArray<SpokenLine> = [], drill = false) {
         const t0 = yield* Clock.currentTimeMillis;
         const since = Effect.map(Clock.currentTimeMillis, (t) => `${((t - t0) / 1000).toFixed(1)} s`);
         const visit = Effect.scoped(
@@ -304,7 +309,7 @@ export class BotVoice extends Context.Service<
             yield* Effect.sleep(LEAVE_GAP);
           }),
         );
-        const capped = yield* visit.pipe(Effect.raceFirst(emptied(channel)), Effect.timeoutOption(VISIT_CAP));
+        const capped = yield* (drill ? visit : visit.pipe(Effect.raceFirst(emptied(channel)))).pipe(Effect.timeoutOption(VISIT_CAP));
         if (Option.isNone(capped)) yield* Effect.logWarning(`voice: the 30 s cap ended the visit to ${channel}`);
       });
 
@@ -315,8 +320,9 @@ export class BotVoice extends Context.Service<
         for (const i of items.filter((x) => !fresh.includes(x))) yield* Effect.logInfo(`voice: dropped ${i.what} for ${channel}, ${Math.round((now - i.at) / 1000)} s old`);
         if (!fresh.length) return;
         if (!(yield* enabled)) return yield* Effect.logInfo(`voice: off, not saying ${fresh.map((i) => i.what).join(" + ")}`);
-        if (!(yield* presence.isReady)) return yield* Effect.logInfo(`voice: can't see who's in voice, not joining ${channel}`);
-        if (!(yield* someoneIn(channel))) return yield* Effect.logInfo(`voice: nobody in ${channel}, not joining`);
+        const drill = fresh.some((i) => i.drill);
+        if (!drill && !(yield* presence.isReady)) return yield* Effect.logInfo(`voice: can't see who's in voice, not joining ${channel}`);
+        if (!drill && !(yield* someoneIn(channel))) return yield* Effect.logInfo(`voice: nobody in ${channel}, not joining`);
         const deadline = Math.min(...fresh.map((i) => i.at)) + FRESH_FOR;
         const { audio, said } = yield* prepare(
           fresh.flatMap((i) => i.parts),
@@ -331,7 +337,7 @@ export class BotVoice extends Context.Service<
         }
         const what = [...fresh, ...more].map((i) => i.what).join(" + ");
         if (!audio.length) return yield* Effect.logInfo(`voice: nothing to say for ${what}`);
-        yield* speakIn(channel, audio, what, said).pipe(Effect.catch((e) => alerts.failed("speaking in voice", e, channel, what)));
+        yield* speakIn(channel, audio, what, said, drill).pipe(Effect.catch((e) => alerts.failed("speaking in voice", e, channel, what)));
       });
 
       /**
@@ -554,6 +560,15 @@ export class BotVoice extends Context.Service<
         ),
         earlyBird,
         prewarm,
+        drill: Effect.fn("BotVoice.drill")(function* (kind: "start" | "late", channel: string, game: string, user: string, mins: number) {
+          if (kind === "start") {
+            const line = spokenLine(yield* roasts.draw("voice:start", START, START), { game });
+            return yield* say(channel, [{ _tag: "Jingle", clip: "night" }, { _tag: "Line", ...line }], "drill: night start", true);
+          }
+          const { all, fits } = family(LATE, LATE_PERSONAL, user);
+          const line = spokenLine(yield* roasts.draw("voice:late", all, fits), { who: user, mins });
+          return yield* say(channel, [{ _tag: "Line", ...line }], "drill: latecomer", true);
+        }),
       });
     }),
   );
