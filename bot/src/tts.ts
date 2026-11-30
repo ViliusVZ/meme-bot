@@ -32,6 +32,9 @@ import { jsonText } from "./json.js";
 export const EN_VOICE = "en-US-BrianMultilingualNeural";
 export const LT_VOICE = "lt-LT-LeonasNeural";
 export const FORMAT = "webm-24khz-16bit-mono-opus";
+/** Plain samples (16-bit, mono, little-endian, 24 kHz): for a voice message, whose waveform we draw ourselves. */
+export const PCM_FORMAT = "raw-24khz-16bit-mono-pcm";
+export const PCM_RATE = 24000;
 const WSS = "wss://speech.platform.bing.com/consumer/speech/synthesize/readaloud/edge/v1";
 const MAJOR = CHROMIUM_FULL_VERSION.split(".")[0];
 const SYNTH_TIMEOUT = Duration.seconds(15); // a line takes 1-4 s; the caller's own deadline is usually shorter
@@ -80,10 +83,10 @@ export type Prosody = { readonly rate?: number; readonly pitch?: number; readonl
 const signed = (n: number | undefined, unit: string) => `${(n ?? 0) >= 0 ? "+" : ""}${Math.round(n ?? 0)}${unit}`;
 
 /** The two messages a synthesis sends: the audio format, then the line. */
-export function edgeRequest(text: string, voice: string, date: string, requestId: string, prosody: Prosody = {}) {
+export function edgeRequest(text: string, voice: string, date: string, requestId: string, prosody: Prosody = {}, format: string = FORMAT) {
   return [
     `X-Timestamp:${date}\r\nContent-Type:application/json; charset=utf-8\r\nPath:speech.config\r\n\r\n` +
-      `{"context":{"synthesis":{"audio":{"metadataoptions":{"sentenceBoundaryEnabled":"false","wordBoundaryEnabled":"false"},"outputFormat":"${FORMAT}"}}}}\r\n`,
+      `{"context":{"synthesis":{"audio":{"metadataoptions":{"sentenceBoundaryEnabled":"false","wordBoundaryEnabled":"false"},"outputFormat":"${format}"}}}}\r\n`,
     `X-RequestId:${requestId}\r\nContent-Type:application/ssml+xml\r\nX-Timestamp:${date}Z\r\nPath:ssml\r\n\r\n` +
       `<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='en-US'><voice name='${voice}'><prosody pitch='${signed(prosody.pitch, "Hz")}' rate='${signed(prosody.rate, "%")}' volume='${signed(prosody.volume, "%")}'>${escapeXml(text)}</prosody></voice></speak>`,
   ] as const;
@@ -142,6 +145,8 @@ export class Tts extends Context.Service<
       voice: string,
       options?: { readonly spare?: boolean; readonly prosody?: Prosody; readonly style?: string },
     ): Effect.Effect<Speech, TtsUnavailable>;
+    /** 📞 A line as plain 24 kHz samples from Edge (no cache, no spare engine): a voicemail's audio. */
+    pcm(text: string, voice: string): Effect.Effect<Int16Array, TtsUnavailable>;
   }
 >()("meme-bot/tts") {
   static readonly layer = Layer.effect(
@@ -153,13 +158,13 @@ export class Tts extends Context.Service<
       const http = yield* HttpClient.HttpClient;
       const unavailable = (detail: string) => new TtsUnavailable({ engine: "edge", detail });
 
-      const edge = Effect.fnUntraced(function* (text: string, voice: string, prosody: Prosody) {
+      const edge = Effect.fnUntraced(function* (text: string, voice: string, prosody: Prosody, format: string = FORMAT) {
         const ms = yield* Clock.currentTimeMillis;
         const date = DateTime.toDateUtc(DateTime.makeUnsafe(ms)).toUTCString();
         const socket = yield* Socket.makeWebSocket(edgeUrl(ms, id()), { headers: { ...EDGE_HEADERS, Cookie: `muid=${id().toUpperCase()};` }, openTimeout: OPEN_TIMEOUT });
         const reader = yield* socket.reader;
         const writer = yield* socket.writer;
-        for (const m of edgeRequest(text, voice, date, id(), prosody)) yield* writer.write(m);
+        for (const m of edgeRequest(text, voice, date, id(), prosody, format)) yield* writer.write(m);
         const audio: Uint8Array[] = [];
         for (;;) {
           const frames = yield* reader.pull;
@@ -174,8 +179,8 @@ export class Tts extends Context.Service<
         }
       });
 
-      const viaEdge = (text: string, voice: string, prosody: Prosody = {}) =>
-        Effect.scoped(edge(text, voice, prosody)).pipe(
+      const viaEdge = (text: string, voice: string, prosody: Prosody = {}, format: string = FORMAT) =>
+        Effect.scoped(edge(text, voice, prosody, format)).pipe(
           Effect.provideService(Socket.WebSocketConstructor, ctor),
           // closed early, refused (a changed protocol closes with 1007), unreachable: all the same to us
           Effect.catchTag("SocketError", (e) => Effect.fail(unavailable(e.message))),
@@ -246,6 +251,15 @@ export class Tts extends Context.Service<
         );
 
       return Tts.of({
+        pcm: (text, voice) =>
+          viaEdge(text, voice, {}, PCM_FORMAT).pipe(
+            Effect.map(({ audio }) => {
+              // copied so the samples start on a 2-byte boundary
+              const bytes = audio.slice(0, audio.length - (audio.length % 2));
+              return new Int16Array(bytes.buffer, bytes.byteOffset, bytes.length / 2);
+            }),
+            Effect.withSpan("Tts.pcm", { attributes: { voice } }),
+          ),
         synth: (text, voice, options) =>
           // a Gemini voice: Gemini, with its direction (no spare: the caller falls back to Edge itself)
           voice.startsWith("gemini:")

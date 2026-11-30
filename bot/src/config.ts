@@ -26,6 +26,8 @@ export interface AppConfigShape {
   readonly postHourUtc: number;
   readonly gameChannelId: string; // #game-night
   readonly players: ReadonlyArray<string>;
+  /** 📞 Whoever gets DM'd every 15 min after sinking a night by not voting (GHOST_CALLS: ids, or "none"). */
+  readonly ghostCalls: ReadonlyArray<string>;
   readonly timezone: string;
   readonly gamePollHour: number; // local hour of the daily "are we playing?" card
   readonly gamePollHourWeekend: number; // the same on Saturdays and Sundays
@@ -135,6 +137,11 @@ export const readConfig = Effect.gen(function* () {
       .split(",")
       .map((s) => s.trim())
       .filter(Boolean),
+    // 📞 30 Nov, the owner: "can bot start calling her … whenever she fails to vote in time?" (Ieva by default)
+    ghostCalls: (yield* or("GHOST_CALLS", "747902984003780651"))
+      .split(",")
+      .map((s) => s.trim())
+      .filter((s) => /^\d+$/.test(s)),
     timezone: yield* or("TIMEZONE", "Europe/Vilnius"),
     gamePollHour: Number(yield* or("GAME_POLL_HOUR", "17")),
     gamePollHourWeekend: Number(yield* or("GAME_POLL_HOUR_WEEKEND", "14")),

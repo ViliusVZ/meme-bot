@@ -470,6 +470,13 @@ export const Routes = HttpRouter.use((router) =>
       }),
     );
 
+    // 🧪 the test bot only: one real call (a DM marked as a test) to `user`, and no series after it
+    yield* admin("/admin/ghostcall", (input) =>
+      config.appName.startsWith("meme-bot-dev") && input.user
+        ? Effect.map(gameNight.testCall(input.user), answer)
+        : Effect.succeed(json({ error: "test bot only, with a user" }, 403)),
+    );
+
     // 🧪 the test bot only: a night start or a latecomer said in a voice channel with nobody in it
     yield* admin("/admin/voicedrill", (input) =>
       config.appName.startsWith("meme-bot-dev")

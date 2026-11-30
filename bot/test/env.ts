@@ -18,6 +18,8 @@ export interface Env {
   POST_HOUR_UTC: string;
   GAME_CHANNEL_ID: string; // #game-night
   PLAYERS: string; // comma-separated user ids
+  /** 📞 Who gets called after sinking a night by not voting (comma-separated ids); none unless set. */
+  GHOST_CALLS?: string;
   TIMEZONE: string;
   GAME_POLL_HOUR: string; // local hour of the daily "are we playing?" card
   GAME_POLL_HOUR_WEEKEND: string; // the same on Saturdays and Sundays
@@ -74,6 +76,7 @@ export function envFields(c: AppConfigShape): Omit<Env, "db"> {
     POST_HOUR_UTC: String(c.postHourUtc),
     GAME_CHANNEL_ID: c.gameChannelId,
     PLAYERS: c.players.join(","),
+    GHOST_CALLS: c.ghostCalls.join(","),
     TIMEZONE: c.timezone,
     GAME_POLL_HOUR: String(c.gamePollHour),
     GAME_POLL_HOUR_WEEKEND: String(c.gamePollHourWeekend),
@@ -108,6 +111,7 @@ export function configFromEnv(env: Env, extra: { databaseUrl?: string; port?: nu
     postHourUtc: Number(env.POST_HOUR_UTC),
     gameChannelId: env.GAME_CHANNEL_ID,
     players: env.PLAYERS.split(",").map((s) => s.trim()).filter(Boolean),
+    ghostCalls: (env.GHOST_CALLS ?? "").split(",").map((s) => s.trim()).filter(Boolean),
     timezone: env.TIMEZONE,
     gamePollHour: Number(env.GAME_POLL_HOUR),
     gamePollHourWeekend: Number(env.GAME_POLL_HOUR_WEEKEND),

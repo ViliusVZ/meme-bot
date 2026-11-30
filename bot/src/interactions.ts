@@ -264,6 +264,12 @@ export class Interactions extends Context.Service<
                         : yield* gameNight.leaveByModal(day, user.id);
                 return reply({ type: R.Modal, data: modal });
               }
+              // 📞 her answer to a call (a DM, or #game-night when her DMs are closed): the call becomes its result
+              if (action === "call") {
+                if (!isPlayer) return ephemeral(TRIO_ONLY);
+                const said = yield* gameNight.answerCall(day, user.id, arg === "yes");
+                return reply({ type: R.UpdateMessage, data: { content: said, components: [], allowed_mentions: { parse: [] } } });
+              }
               const field = i.data?.components?.[0]?.components?.[0] ?? i.data?.components?.[0]?.component;
               // "coming?"'s form also carries whom it asked: "HH:MM|<who>"
               const value = i.type === 5 ? (action === "comingat" ? `${field?.value ?? ""}|${arg ?? ""}` : field?.value) : (arg ?? i.data?.values?.[0]);

@@ -171,6 +171,7 @@ export class Jobs extends Context.Service<
         ["start", gameNight.startNight()], // the daily poll (17:00, 14:00 on weekends), unless started by hand or 😴 snoozed
         ["retry", gameNight.retryUnposted], // planned days whose card failed to post
         ["maintain", gameNight.maintain], // refresh time options, re-nudges, starts the timer missed
+        ["calls", gameNight.calls], // 📞 whoever sank tonight by not voting: a DM every 15 min until she answers
         ["roasts", gameNight.dueRoasts], // 🔥 roasts held overnight go out in the morning
         ["late", late.watch], // latecomers: pull from the Lobby, late slips, "made it"
         ["rooms", voice.maintainRooms], // empty game rooms → 🗄️ Recent games → deleted

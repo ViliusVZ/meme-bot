@@ -90,6 +90,7 @@ const FakeVoice = Layer.succeed(
 const FakeTts = Layer.succeed(
   Tts,
   Tts.of({
+    pcm: () => Effect.succeed(new Int16Array(2400)),
     synth: (text, voice, options) =>
       fake.synthFails
         ? Effect.fail(new TtsUnavailable({ engine: "edge", detail: ["refused", "timed out", "closed early", "no audio"][fake.synths.push("✗") % 4] }))

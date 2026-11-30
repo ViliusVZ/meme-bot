@@ -58,7 +58,7 @@ const voiceSaid: string[] = [];
 const FakeVoice = Layer.succeed(VoiceConnector, VoiceConnector.of({ join: () => Effect.succeed({ ready: Effect.void, play: () => Effect.void, leave: Effect.void }) }));
 const FakeTts = Layer.succeed(
   Tts,
-  Tts.of({ synth: (text) => Effect.sync(() => (voiceSaid.push(text), { audio: new TextEncoder().encode(text), engine: "edge" as const })) }),
+  Tts.of({ pcm: () => Effect.succeed(new Int16Array(2400)), synth: (text) => Effect.sync(() => (voiceSaid.push(text), { audio: new TextEncoder().encode(text), engine: "edge" as const })) }),
 );
 
 const h = harness({

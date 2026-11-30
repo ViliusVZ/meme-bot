@@ -24,7 +24,7 @@
 // One row per local (Europe/Vilnius) day. Its PRIMARY KEY is the only thing that decides whether
 // a poll gets posted, so the 17:00 job, /playtoday and retries can never produce two polls.
 import { and, eq, gt, gte, inArray, isNull, lte, ne, or, sql } from "drizzle-orm";
-import { Clock, Context, DateTime, Duration, Effect, Fiber, Layer, Match, Result, Schema } from "effect";
+import { Cause, Clock, Context, DateTime, Duration, Effect, Fiber, Layer, Match, Result, Schema } from "effect";
 import { AppConfig, allowedMentions, players as theTrio } from "./config.js";
 import { Db, type DbError, type Tx as DbTx } from "./db/db.js";
 import { Roasts } from "./roasts.js";
@@ -42,6 +42,10 @@ import { Voice } from "./voice.js";
 import { Spontaneous, names, type Where } from "./spontaneous.js";
 import { Presence } from "./presence.js";
 import { BotVoice } from "./botvoice.js";
+import { PCM_RATE, Tts, TtsUnavailable } from "./tts.js";
+import { encodeOggOpus } from "./opusogg.js";
+import { castPool } from "./voices.js";
+import { jsonText } from "./json.js";
 import { nowIso, nowSec as currentSec } from "./clock.js";
 import { comingLine, spokenName } from "./lines.js";
 import { gameNights, gameNightVotes, games as gameTable, nightAttendance, rooms, settings, voiceSegments, type Reason, type Stage } from "./db/schema.js";
@@ -651,7 +655,435 @@ const callNightOff = Effect.fnUntraced(function* (n: Night, who: Record<string, 
   yield* clearNudge(yield* nightOf(n.day));
   // an early-bird card for this night in the Lobby goes with it
   yield* (yield* Spontaneous).nightChanged(n.day).pipe(Effect.catch((e) => Effect.logInfo(`early-bird card after call-off ${errorText(e)}`)));
+  // 📞 whoever sank it by not voting (and is on the list) starts getting called
+  yield* startCalls(n, who).pipe(Effect.catch((e) => Effect.logWarning(`📞 calls not started ${errorText(e)}`)));
   return true;
+});
+
+// ---------------------------------------------------------------- 📞 calling a ghost
+// 30 Nov, the owner: "lionixity just for the love of god can't vote in time. can bot start calling
+// her on discord directly, whenever she fails to vote in time? once every 15 minutes until she
+// votes". A bot can't ring anyone, so every 15 minutes it fakes a phone call in her DMs: five
+// ringing messages 5 s apart (her phone buzzes like a call), a voicemail (a real Discord voice
+// message: Klodas telling her game night is waiting), then the question with ✅ / ❌. A new round
+// clears the last one's rings and question; the voicemails pile up. It starts when the night is
+// called off with her as a ghost and stops when she answers, joins the other two in voice, or at
+// midnight. DMs closed: one call per round in #game-night instead (no rings, no voicemail).
+//
+// Every step of a round is claimed in the database before it's sent (compare-and-set on `step`),
+// so a restart or a second copy never sends a step twice; a round whose runner died is picked up
+// where it stopped by the next minute.
+
+const CALLS = (day: string, user: string) => `gn:calls:${day}:${user}`;
+const CALL_EVERY = 15 * 60;
+const RING_GAP = Duration.seconds(5);
+/** A round's steps: rings 0-4, the voicemail (5), the question (6). */
+const RINGS = 5;
+const VOICEMAIL = 5;
+const QUESTION = 6;
+const STEPS = 7;
+/** A round whose last step is older than this has lost its runner (a restart): the minute picks it up. */
+const STALE = 20;
+
+/**
+ * A call series: `n` rounds started, the next due at `next`; `step` steps of the current round done
+ * (claimed at `stepAt`); `ch` the DM (or #game-night once DMs are refused); `rings` and `q` the
+ * current round's messages (they go at the next round), `vm` the voicemails (they stay).
+ */
+type Calls = {
+  n: number;
+  next: number;
+  step?: number;
+  stepAt?: number;
+  via?: "dm" | "channel";
+  ch?: string;
+  rings?: string[];
+  q?: string;
+  /** The last round's question: still there to tap while the phone rings, deleted when the new one comes. */
+  oldQ?: string;
+  vm?: string[];
+  done?: string;
+  test?: boolean;
+};
+
+/** The ringing: five short messages, so her phone buzzes like a call. */
+export const RING_LINES = ["📞 Klodas is calling…", "📞 ring… ring…", "📳 bzzz… bzzz…", "📞 Incoming call: GAME NIGHT", "📞 ring… ring… ring…"];
+
+/** What each round's question says, more desperate as it goes ({others}: the other two, by name). */
+export const CALL_LINES = [
+  "Game night got called off: you didn't vote in time. {others} are still up for it. Are you in?",
+  "It's me again. {others} are waiting. Are you in?",
+  "Hello? This is the game night bot. {others} miss you. In or out?",
+  "One button. That's all it takes. In or out?",
+  "This is getting awkward for both of us. Just tap something.",
+  "I will keep calling until midnight. I have nothing else to do.",
+  "Still here. Still calling. Please, for the love of god, tap a button.",
+];
+
+/** 🎙️ The voicemails, said by Klodas in a clear English voice; more desperate with each round ({name}, {others}). */
+export const VOICEMAIL_LINES = [
+  "Hi {name}, it's Klodas. Game night is waiting on your vote. Open Discord and tap a button.",
+  "{name}, Klodas again. {others} are sitting in voice, staring at the wall. Just tap I'm in.",
+  "Hello, this is Klodas from game night. Your vote is very important to us. Please tap a button.",
+  "{name}. It's me, the game night bot. I'm not angry. I'm just disappointed. Tap something.",
+  "This is your fifth missed call from Klodas. Game night is still waiting, {name}.",
+  "{name}, I told {others} you were coming. Please don't make me a liar. Tap I'm in.",
+  "Breaking news. Local legend {name} ignores the game night bot for over an hour. More at eleven.",
+  "{name}, I've started talking to myself. Please come back. One tap.",
+  "It's Klodas. I will keep calling until midnight. I have no other hobbies, {name}.",
+  "{name}. Please. One tap. That's all. For the love of god.",
+];
+
+const othersOf = Effect.fnUntraced(function* (user: string) {
+  const names = (yield* theTrio).filter((p) => p !== user).map(spokenName);
+  return names.join(" and ") || "the others";
+});
+const pick = (pool: ReadonlyArray<string>, round: number) => pool[Math.min(Math.max(round, 1), pool.length) - 1]!;
+
+const callButtons = (day: string) => [
+  {
+    type: 1,
+    components: [
+      { type: 2, style: 3, label: "I'm in", emoji: { name: "✅" }, custom_id: `gn:${day}:call:yes` },
+      { type: 2, style: 4, label: "Not tonight", emoji: { name: "❌" }, custom_id: `gn:${day}:call:no` },
+    ],
+  },
+];
+
+/** Round `n`'s question ("📞 Call 3 · …"); in #game-night it names her first. */
+const callText = Effect.fnUntraced(function* (user: string, n: number, inChannel: boolean) {
+  const line = pick(CALL_LINES, n).replace("{others}", yield* othersOf(user));
+  return `📞 **Call ${n}** · ${inChannel ? `${mention(user)} ` : ""}${line}\n-# A new call every 15 minutes until you answer, or midnight.`;
+});
+
+/** The voicemail's words for round `n`. */
+export const voicemailLine = (n: number, name: string, others: string) => pick(VOICEMAIL_LINES, n).replaceAll("{name}", name).replaceAll("{others}", others);
+
+/** A voice message's waveform: up to 256 loudness bytes (0-255) across the clip, base64. */
+export function waveformOf(pcm: Int16Array) {
+  const buckets = Math.max(1, Math.min(256, Math.floor(pcm.length / 240)));
+  const size = Math.max(1, Math.floor(pcm.length / buckets));
+  const rms: number[] = [];
+  for (let b = 0; b < buckets; b++) {
+    let sum = 0;
+    for (let i = b * size; i < Math.min(pcm.length, (b + 1) * size); i++) sum += pcm[i]! * pcm[i]!;
+    rms.push(Math.sqrt(sum / size));
+  }
+  const top = Math.max(1, ...rms);
+  return Buffer.from(rms.map((r) => Math.round((r / top) * 255))).toString("base64");
+}
+
+/** 🎙️ Round `n`'s voicemail in the DM: a voice message, or (no audio, or Discord refuses it) the line as text. */
+const sendVoicemail = Effect.fnUntraced(function* (ch: string, user: string, n: number) {
+  const discord = yield* Discord;
+  const line = voicemailLine(n, spokenName(user), yield* othersOf(user));
+  const voices = castPool("en");
+  const voice = voices[(n - 1) % voices.length]!;
+  const sent = yield* Effect.result(
+    Effect.gen(function* () {
+      const pcm = yield* (yield* Tts).pcm(line, voice);
+      if (pcm.length < PCM_RATE / 4) return yield* new TtsUnavailable({ engine: "edge", detail: "too short" });
+      const ogg = yield* encodeOggOpus(pcm, PCM_RATE);
+      return yield* discord.createVoiceMessage(ch, ogg, Math.round((pcm.length / PCM_RATE) * 10) / 10, waveformOf(pcm));
+    }),
+  );
+  if (Result.isSuccess(sent)) return sent.success.id;
+  yield* Effect.logInfo(`📞 voicemail as text (${errorText(sent.failure)})`);
+  return (yield* discord.createMessage(ch, { content: `🎙️ Voicemail from Klodas: “${line}”`, allowed_mentions: { parse: [] } })).id;
+});
+
+const appendId = (key: string, field: "rings" | "vm", id: string) =>
+  Effect.flatMap(Db, (db) =>
+    db
+      .update(settings)
+      .set({ value: sql`jsonb_set(${settings.value}, ${`{${field}}`}::text[], coalesce(${settings.value}->${field}, '[]'::jsonb) || to_jsonb(${id}::text))` })
+      .where(eq(settings.key, key)),
+  );
+
+/** One step of round `n`, sent. Gives back the message id, and whether DMs turned out to be closed. */
+const sendStep = Effect.fnUntraced(function* (key: string, day: string, user: string, c: Calls, step: number, prefix: string) {
+  const discord = yield* Discord;
+  const config = yield* AppConfig;
+  const n = c.n;
+  // #game-night (DMs closed): only the question, naming her
+  if (c.via === "channel") {
+    if (step !== QUESTION) return null;
+    const m = yield* discord.createMessage(config.gameChannelId, { content: yield* callText(user, n, true), components: callButtons(day), allowed_mentions: yield* allowedMentions([user]) });
+    yield* Effect.flatMap(Db, (db) => db.update(settings).set({ value: sql`jsonb_set(${settings.value}, '{q}', to_jsonb(${m.id}::text)) - 'oldQ'` }).where(eq(settings.key, key)));
+    if (c.oldQ) yield* discord.deleteMessage(config.gameChannelId, c.oldQ).pipe(Effect.catch((e) => Effect.logInfo(`📞 old call delete ${errorText(e)}`)));
+    return m.id;
+  }
+  let ch = c.ch;
+  if (!ch) {
+    const opened = yield* Effect.result(discord.createDm(user));
+    if (Result.isFailure(opened)) return yield* opened.failure;
+    ch = opened.success.id;
+    yield* Effect.flatMap(Db, (db) => db.update(settings).set({ value: sql`jsonb_set(${settings.value}, '{ch}', to_jsonb(${ch}::text))` }).where(eq(settings.key, key)));
+  }
+  if (step < RINGS) {
+    const m = yield* discord.createMessage(ch, { content: `${step === 0 ? prefix : ""}${RING_LINES[step]!}`, allowed_mentions: { parse: [] } });
+    yield* appendId(key, "rings", m.id);
+    return m.id;
+  }
+  if (step === VOICEMAIL) {
+    const id = yield* sendVoicemail(ch, user, n);
+    yield* appendId(key, "vm", id);
+    return id;
+  }
+  const m = yield* discord.createMessage(ch, { content: yield* callText(user, n, false), components: callButtons(day), allowed_mentions: { parse: [] } });
+  yield* Effect.flatMap(Db, (db) => db.update(settings).set({ value: sql`jsonb_set(${settings.value}, '{q}', to_jsonb(${m.id}::text)) - 'oldQ'` }).where(eq(settings.key, key)));
+  if (c.oldQ) yield* discord.deleteMessage(ch, c.oldQ).pipe(Effect.catch((e) => Effect.logInfo(`📞 old question delete ${errorText(e)}`)));
+  return m.id;
+});
+
+/** Claim the next step of the current round (compare-and-set): the step number, or null if it isn't ours. */
+const claimStep = Effect.fnUntraced(function* (key: string, c: Calls, t: number) {
+  const db = yield* Db;
+  const s = c.step ?? 0;
+  if (s >= STEPS) return null;
+  const r = yield* db
+    .update(settings)
+    .set({ value: sql`${settings.value} || ${jsonText({ step: s + 1, stepAt: t })}::jsonb` })
+    .where(and(eq(settings.key, key), sql`(${settings.value}->>'n')::int = ${c.n}`, sql`coalesce((${settings.value}->>'step')::int, 0) = ${s}`, sql`${settings.value}->>'done' IS NULL`))
+    .returning({ key: settings.key });
+  return r.length ? s : null;
+});
+
+/** Rounds being worked by this copy (so the minute doesn't start a second runner for one). */
+const runningRounds = new Set<string>();
+
+/** Work a round's steps until it's done, she answers, or a step isn't ours. */
+const runRound = (key: string, day: string, user: string, prefix = "") =>
+  Effect.gen(function* () {
+    for (;;) {
+      const c = (yield* getSetting(key)) as Calls | undefined;
+      if (!c || c.done) return;
+      const t = yield* currentSec;
+      const s = yield* claimStep(key, c, t);
+      if (s === null) return;
+      const sent = yield* Effect.result(sendStep(key, day, user, c, s, prefix));
+      if (Result.isFailure(sent)) {
+        const e = sent.failure;
+        // DMs closed (Discord refuses): the series moves to #game-night, starting with this round's question
+        if (e._tag === "DiscordRejected" && c.via !== "channel") {
+          yield* Effect.logInfo(`📞 can't DM ${user} (${e.status}): calling in game night instead`);
+          yield* Effect.flatMap(Db, (db) =>
+            db.update(settings).set({ value: sql`${settings.value} || ${jsonText({ via: "channel", step: QUESTION })}::jsonb` }).where(eq(settings.key, key)),
+          );
+          continue;
+        }
+        yield* Effect.logWarning(`📞 call ${c.n} step ${s} to ${user} not sent ${errorText(e)}`);
+      } else {
+        // she answered while this step was on its way: a ring (or a question) sent after the answer goes too
+        const after = (yield* getSetting(key)) as Calls | undefined;
+        if (after?.done && (s < RINGS || s === QUESTION) && sent.success)
+          yield* (yield* Discord).deleteMessage(after.via === "channel" ? (yield* AppConfig).gameChannelId : (after.ch ?? ""), sent.success).pipe(Effect.ignore);
+      }
+      if (s < RINGS - 1) yield* Effect.sleep(RING_GAP);
+    }
+  }).pipe(
+    Effect.ensuring(Effect.sync(() => runningRounds.delete(key))),
+    Effect.catchCause((cause) => Effect.logWarning(`📞 round for ${user} stopped ${errorText(Cause.squash(cause))}`)),
+  );
+
+/** Start (or pick up) a round's runner in the background, once per copy. */
+const workRound = Effect.fnUntraced(function* (key: string, day: string, user: string, prefix = "") {
+  if (runningRounds.has(key)) return;
+  runningRounds.add(key);
+  yield* Effect.forkDetach(runRound(key, day, user, prefix), { startImmediately: true });
+});
+
+/** A new round: claimed first (one per 15 minutes, whoever asks), the last round's rings and question deleted, then worked. */
+const newRound = Effect.fnUntraced(function* (key: string, day: string, user: string, c: Calls, t: number) {
+  const db = yield* Db;
+  const fresh: Calls = { ...c, n: c.n + 1, next: t + CALL_EVERY, step: c.via === "channel" ? QUESTION : 0, stepAt: t, rings: [] };
+  delete fresh.q;
+  if (c.q) fresh.oldQ = c.q;
+  const claimed = yield* db
+    .update(settings)
+    .set({ value: fresh })
+    .where(and(eq(settings.key, key), sql`(${settings.value}->>'n')::int = ${c.n}`, sql`${settings.value}->>'done' IS NULL`))
+    .returning({ key: settings.key });
+  if (!claimed.length) return false;
+  const discord = yield* Discord;
+  for (const id of c.rings ?? [])
+    yield* discord.deleteMessage(c.via === "channel" ? (yield* AppConfig).gameChannelId : (c.ch ?? ""), id).pipe(Effect.catch((e) => Effect.logInfo(`📞 old call delete ${errorText(e)}`)));
+  yield* workRound(key, day, user);
+  return true;
+});
+
+/** Start calling the listed ghosts of a night just called off (today only; once per person and night). */
+const startCalls = Effect.fnUntraced(function* (n: Night, who: Record<string, Reason>) {
+  const config = yield* AppConfig;
+  const w = yield* when;
+  if (n.day !== today(w)) return;
+  for (const [p, why] of Object.entries(who))
+    if (why === "ghost" && config.ghostCalls.includes(p)) {
+      const c: Calls = { n: 0, next: w.now };
+      if (yield* claimSetting(CALLS(n.day, p), c)) yield* Effect.logInfo(`📞 calling ${p} for ${n.day}`);
+    }
+});
+
+/** The series ends: the rings go, the question loses its buttons and says why (a tap already did that). */
+const endCalls = Effect.fnUntraced(function* (key: string, done: string, said: string | null) {
+  const db = yield* Db;
+  const config = yield* AppConfig;
+  // compare-and-set: only one ending wins (a tap and the minute job at once)
+  const r = yield* db
+    .update(settings)
+    .set({ value: sql`${settings.value} || ${jsonText({ done })}::jsonb` })
+    .where(and(eq(settings.key, key), sql`${settings.value}->>'done' IS NULL`))
+    .returning({ value: settings.value });
+  if (!r.length) return false;
+  const c = r[0]!.value as Calls;
+  const discord = yield* Discord;
+  const ch = c.via === "channel" ? config.gameChannelId : (c.ch ?? "");
+  for (const id of c.rings ?? []) yield* discord.deleteMessage(ch, id).pipe(Effect.catch((e) => Effect.logInfo(`📞 ring delete ${errorText(e)}`)));
+  const q = c.q ?? c.oldQ;
+  if (said !== null && q)
+    yield* discord.editMessage(ch, q, { content: said, components: [], allowed_mentions: { parse: [] } }).pipe(Effect.catch((e) => Effect.logInfo(`📞 last call edit ${errorText(e)}`)));
+  return true;
+});
+
+/** ⏱️ Minute job: rounds that are due, rounds that lost their runner, and series that end (voice with the others, midnight). */
+const callGhosts = Effect.gen(function* () {
+  const db = yield* Db;
+  const presence = yield* Presence;
+  const w = yield* when;
+  const day = today(w);
+  const rows = yield* db.select().from(settings).where(sql`${settings.key} LIKE 'gn:calls:%'`);
+  const done: Record<string, string> = {};
+  for (const row of rows) {
+    const c = row.value as Calls;
+    if (c.done) continue;
+    const [, , d, user] = row.key.split(":");
+    if (!d || !user) continue;
+    // it never carries into the next day
+    if (d < day) {
+      if (yield* endCalls(row.key, "midnight", `📞 ${c.n} missed call${c.n === 1 ? "" : "s"}. Game night is over for today.`)) done[user] = "midnight";
+      continue;
+    }
+    if (d > day) continue;
+    // in voice with one of the other two: that's an "I'm in"
+    const at = yield* presence.lastKnown(user);
+    if (at) {
+      const withThem: string[] = [];
+      for (const p of yield* theTrio) if (p !== user && (yield* presence.lastKnown(p)) === at) withThem.push(p);
+      if (withThem.length) {
+        done[user] = `voice: ${yield* answerCall(d, user, true, "voice")}`;
+        continue;
+      }
+    }
+    if (w.now >= c.next) {
+      if (yield* newRound(row.key, d, user, c, w.now)) done[user] = `call ${c.n + 1}`;
+    } else if ((c.step ?? STEPS) < STEPS && w.now - (c.stepAt ?? 0) > STALE && !runningRounds.has(row.key)) {
+      // a round left half-done (a restart): on from where it stopped
+      yield* workRound(row.key, d, user);
+      done[user] = `call ${c.n}, from step ${c.step}`;
+    }
+  }
+  return done;
+});
+
+/**
+ * Her answer to a call (a tap, or joining the others in voice): "I'm in" puts the night back on if
+ * the other two said yes (it reopens at the step she sank), else it's noted and the night stays
+ * off; "Not tonight" is noted and the roast stays. The series ends either way (the rest of a round
+ * isn't sent). Gives back what her question now says.
+ */
+const answerCall = Effect.fnUntraced(function* (day: string, user: string, yes: boolean, how: "tap" | "voice" = "tap") {
+  const key = CALLS(day, user);
+  const c = (yield* getSetting(key)) as Calls | undefined;
+  if (!c || c.done) return "📞 This call has ended.";
+  const w = yield* when;
+  if (day !== today(w)) {
+    yield* endCalls(key, "midnight", "📞 Game night is over for today.");
+    return "📞 Game night is over for today.";
+  }
+  // the round stops here, before anything else happens
+  const said0 = how === "voice" ? "voice" : yes ? "yes" : "no";
+  const r = yes ? yield* lateYes(day, user) : yield* lateNo(day, user);
+  const said =
+    r.kind === "on"
+      ? how === "voice"
+        ? "🎧 You joined them in voice: that counts as I'm in. Game night is back on!"
+        : "✅ You're in! Game night is back on: see #game-night."
+      : r.kind === "off"
+        ? `✅ Noted, you're in. But the night stays off: ${r.why}.`
+        : r.kind === "no"
+          ? "😴 Noted: not tonight. The roast stands."
+          : "📞 Game night has already moved on.";
+  // a tap edits its own message (the interaction answer); joining voice edits the question here
+  yield* endCalls(key, said0, how === "voice" ? said : null);
+  return said;
+});
+
+/** "I'm in", late: back on if nothing else sank the night. */
+const lateYes = Effect.fnUntraced(function* (day: string, user: string) {
+  const db = yield* Db;
+  const config = yield* AppConfig;
+  const w = yield* when;
+  const n = yield* nightOf(day);
+  if (n.stage !== "off") return { kind: "moved" as const };
+  const roast = n.roast as { who?: Record<string, Reason>; stage?: Stage } | null;
+  const stage = roast?.stage && OPEN.includes(roast.stage) ? roast.stage : "ask";
+  const ps = yield* theTrio;
+  const others = ps.filter((p) => p !== user);
+  // what else sank it: anyone else on the roast, or a no on the first question
+  const ask = yield* votes(day, "ask");
+  const sank = roast?.who ?? {};
+  const blockers = others.filter((p) => sank[p] || ask[p] === "no");
+  if (stage === "ask" || !ask[user]) yield* vote(day, "ask", user, "yes");
+  if (blockers.length) {
+    yield* refreshCard(day);
+    const why = blockers.map((p) => `${spokenName(p)} ${ask[p] === "no" || sank[p] === "no" ? "said no" : sank[p] === "out" ? "bailed" : "didn't answer either"}`).join(", ");
+    return { kind: "off" as const, why };
+  }
+  // back at the step she sank (compare-and-set: only from off)
+  const back = yield* db
+    .update(gameNights)
+    .set({ stage, stage_at: w.now, note: null, paused_until: null, ...(n.roasted_at ? {} : { roast: null, roast_due: null }) })
+    .where(and(eq(gameNights.day, day), eq(gameNights.stage, "off")))
+    .returning({ day: gameNights.day });
+  if (!back.length) return { kind: "moved" as const };
+  yield* strikeRoast(day);
+  const ctx = yield* Effect.context<Needs>();
+  const now: Later = (e) => Effect.ignore(Effect.provideContext(e, ctx));
+  if (stage === "game") {
+    // she goes with the others' pick
+    if (!(yield* closeStep(yield* nightOf(day), [user]))) yield* commitYes(yield* nightOf(day), user);
+  } else if (stage === "time") yield* setAnyTime(day, user, true);
+  yield* settle(day, user, now);
+  yield* refreshCard(day);
+  yield* (yield* Discord)
+    .createMessage(config.gameChannelId, {
+      content: `📞 ${mention(user)} finally answered: in! Game night is back on. ${others.map(mention).join(" ")} ⬆️`,
+      allowed_mentions: yield* allowedMentions(others),
+    })
+    .pipe(Effect.catch((e) => Effect.logInfo(`📞 back-on line ${errorText(e)}`)));
+  return { kind: "on" as const };
+});
+
+/** "Not tonight", late: noted (her ❌ on the card), the night and the roast stay as they are. */
+const lateNo = Effect.fnUntraced(function* (day: string, user: string) {
+  const n = yield* nightOf(day);
+  if (n.stage !== "off") return { kind: "moved" as const };
+  yield* vote(day, "ask", user, "no");
+  yield* refreshCard(day);
+  return { kind: "no" as const };
+});
+
+/** 🧪 The test bot only: one full round to `user` ("[test, ignore]" on its first ring), then the series stops. */
+const testCall = Effect.fnUntraced(function* (user: string) {
+  const w = yield* when;
+  const key = CALLS(`test-${today(w)}`, user);
+  yield* Effect.flatMap(Db, (db) => db.delete(settings).where(eq(settings.key, key)));
+  yield* putSetting(key, { n: 1, next: w.now + 24 * 3600, step: 0, stepAt: w.now, rings: [] } satisfies Calls);
+  yield* Effect.forkDetach(
+    Effect.andThen(runRound(key, today(w), user, "[test, ignore] "), Effect.flatMap(Db, (db) => db.update(settings).set({ value: sql`${settings.value} || '{"done":"test"}'::jsonb` }).where(eq(settings.key, key)))),
+    { startImmediately: true },
+  );
+  return { started: key };
 });
 
 /**
@@ -2724,7 +3156,7 @@ const clearDay = (tx: DbTx, day: string) =>
 // ---------------------------------------------------------------- the service
 
 /** What the night's code runs on. */
-type Needs = AppConfig | Db | Discord | Nights | Games | Attendances | Panels | Alerts | Snoozes | Roasts | Streaks | Voice | Spontaneous | Presence | BotVoice;
+type Needs = AppConfig | Db | Discord | Nights | Games | Attendances | Panels | Alerts | Snoozes | Roasts | Streaks | Voice | Spontaneous | Presence | BotVoice | Tts;
 
 const makeGameNight = Effect.gen(function* () {
   // the services, captured once; a call's own overrides (quiet, stand-in players) still come from
@@ -2757,6 +3189,12 @@ const makeGameNight = Effect.gen(function* () {
     planPicker: Effect.provideContext(planPickerCard, ctx),
     leaveByModal: bound(leaveBy),
     resetNight: bound(wipeNight),
+    /** 📞 Minute job: calls due to whoever sank tonight by not voting, and series that end. */
+    calls: Effect.provideContext(callGhosts, ctx).pipe(Effect.withSpan("GameNight.calls")),
+    /** 📞 Her tap on a call: what the call now says. */
+    answerCall: (day: string, user: string, yes: boolean) => Effect.provideContext(answerCall(day, user, yes), ctx),
+    /** 🧪 One real call, marked as a test (the test bot only). */
+    testCall: bound(testCall),
   };
 });
 

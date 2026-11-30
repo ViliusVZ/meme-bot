@@ -105,6 +105,12 @@ export function bodyText(body: unknown): string | undefined {
   if (body instanceof Uint8Array) return new TextDecoder().decode(body);
   if (body instanceof ArrayBuffer) return new TextDecoder().decode(new Uint8Array(body));
   if (body instanceof URLSearchParams) return body.toString();
+  // a file upload (a voice message): its JSON part as it is, its files by name, type and size
+  if (typeof FormData !== "undefined" && body instanceof FormData) {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of body.entries()) out[k] = typeof v === "string" ? (k === "payload_json" ? JSON.parse(v) : v) : { file: (v as File).name, type: v.type, bytes: v.size };
+    return JSON.stringify(out);
+  }
   return `[${(body as object).constructor?.name ?? typeof body}]`;
 }
 

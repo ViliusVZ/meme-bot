@@ -131,6 +131,8 @@ export class Discord extends Context.Service<
     /** Any endpoint, answered as Discord sent it (the admin passthrough, the hub action). */
     request(method: string, path: string, body?: unknown): Effect.Effect<unknown, DiscordError>;
     createMessage(channelId: string, body: unknown): Effect.Effect<typeof Message.Type, DiscordError>;
+    /** 🎙️ A voice message (flag 8192): Ogg Opus audio, its length in seconds and its waveform (base64, ≤256 bytes). */
+    createVoiceMessage(channelId: string, ogg: Uint8Array, durationSecs: number, waveform: string): Effect.Effect<typeof Message.Type, DiscordError>;
     editMessage(channelId: string, messageId: string, body: unknown): Effect.Effect<typeof Message.Type, DiscordError>;
     deleteMessage(channelId: string, messageId: string): Effect.Effect<void, DiscordError>;
     bulkDelete(channelId: string, messages: ReadonlyArray<string>): Effect.Effect<void, DiscordError>;
@@ -174,10 +176,17 @@ export class Discord extends Context.Service<
        */
       const attempt = (method: Method, path: string, body: unknown) =>
         Effect.gen(function* () {
+          const form = body instanceof FormData;
           let req = HttpClientRequest.make(method)(API + path).pipe(
-            HttpClientRequest.setHeaders({ Authorization: `Bot ${Redacted.value(config.discordToken)}`, "Content-Type": "application/json", "User-Agent": USER_AGENT }),
+            HttpClientRequest.setHeaders({
+              Authorization: `Bot ${Redacted.value(config.discordToken)}`,
+              ...(form ? {} : { "Content-Type": "application/json" }),
+              "User-Agent": USER_AGENT,
+            }),
           );
-          if (body !== undefined) req = HttpClientRequest.bodyText(req, jsonText(body), "application/json");
+          // a file upload (a voice message) goes as multipart; everything else is JSON
+          if (form) req = HttpClientRequest.bodyFormData(req, body);
+          else if (body !== undefined) req = HttpClientRequest.bodyText(req, jsonText(body), "application/json");
           const res = yield* http.execute(req).pipe(Effect.mapError((e) => new Transient({ kind: "network", last: String(e), delayMs: 0 })));
           if (res.status === 429) {
             const j = (yield* res.json.pipe(Effect.orElseSucceed(() => ({})))) as { retry_after?: number };
@@ -286,6 +295,12 @@ export class Discord extends Context.Service<
       return Discord.of({
         request,
         createMessage: Effect.fn("Discord.createMessage")((channelId: string, body: unknown) => read("POST", `/channels/${channelId}/messages`, Message, body)),
+        createVoiceMessage: Effect.fn("Discord.createVoiceMessage")((channelId: string, ogg: Uint8Array, durationSecs: number, waveform: string) => {
+          const form = new FormData();
+          form.append("payload_json", jsonText({ flags: 8192, attachments: [{ id: "0", filename: "voice-message.ogg", duration_secs: durationSecs, waveform }] }));
+          form.append("files[0]", new Blob([ogg], { type: "audio/ogg" }), "voice-message.ogg");
+          return read("POST", `/channels/${channelId}/messages`, Message, form);
+        }),
         editMessage: Effect.fn("Discord.editMessage")((channelId: string, messageId: string, body: unknown) =>
           read("PATCH", `/channels/${channelId}/messages/${messageId}`, Message, body),
         ),
