@@ -1073,8 +1073,12 @@ const lateNo = Effect.fnUntraced(function* (day: string, user: string) {
   return { kind: "no" as const };
 });
 
-/** 🧪 The test bot only: one full round to `user` ("[test, ignore]" on its first ring), then the series stops. */
-const testCall = Effect.fnUntraced(function* (user: string) {
+/**
+ * 🧪 The test bot only: one full round to `user` ("[test, ignore]" on its first ring), then the
+ * series stops; with `channel`, only round 1's voicemail, posted there (no DM).
+ */
+const testCall = Effect.fnUntraced(function* (user: string, channel?: string) {
+  if (channel) return { voicemail: yield* sendVoicemail(channel, user, 1) };
   const w = yield* when;
   const key = CALLS(`test-${today(w)}`, user);
   yield* Effect.flatMap(Db, (db) => db.delete(settings).where(eq(settings.key, key)));

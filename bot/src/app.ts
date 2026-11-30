@@ -473,7 +473,7 @@ export const Routes = HttpRouter.use((router) =>
     // 🧪 the test bot only: one real call (a DM marked as a test) to `user`, and no series after it
     yield* admin("/admin/ghostcall", (input) =>
       config.appName.startsWith("meme-bot-dev") && input.user
-        ? Effect.map(gameNight.testCall(input.user), answer)
+        ? Effect.map(gameNight.testCall(input.user, input.channel), answer)
         : Effect.succeed(json({ error: "test bot only, with a user" }, 403)),
     );
 

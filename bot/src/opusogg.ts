@@ -3,6 +3,7 @@
 // image. 20 ms frames, mono, as @discordjs/voice's Ogg demuxer passes them to Discord; the Ogg
 // container (RFC 7845) is written here: an OpusHead page, an OpusTags page, then the audio.
 import OpusScript from "opusscript";
+import prism from "prism-media";
 import { Effect } from "effect";
 
 /** The rates libopus takes as they are. */
@@ -111,6 +112,38 @@ function oggOf(packets: ReadonlyArray<Uint8Array>, rate: Rate) {
   }
   return out;
 }
+
+/**
+ * 🎙️ Edge's WebM Opus as plain samples (mono, 16-bit, `rate`): its packets out of the WebM container
+ * (prism-media, which @discordjs/voice ships), each decoded by libopus. For a voice message, whose
+ * length and waveform we work out ourselves (Edge's free endpoint gives no raw PCM).
+ */
+export const webmToPcm = (webm: Uint8Array, rate: Rate = 24000) =>
+  Effect.acquireUseRelease(
+    Effect.sync(() => new OpusScript(rate, 1, OpusScript.Application.VOIP)),
+    (decoder) =>
+      Effect.callback<Int16Array>((resume) => {
+        const demuxer = new prism.opus.WebmDemuxer();
+        const chunks: Int16Array[] = [];
+        demuxer.on("data", (packet: Buffer) => {
+          const pcm = decoder.decode(packet);
+          chunks.push(new Int16Array(pcm.buffer.slice(pcm.byteOffset, pcm.byteOffset + pcm.length)));
+        });
+        const done = () => {
+          const out = new Int16Array(chunks.reduce((n, c) => n + c.length, 0));
+          let at = 0;
+          for (const c of chunks) {
+            out.set(c, at);
+            at += c.length;
+          }
+          resume(Effect.succeed(out));
+        };
+        demuxer.on("end", done);
+        demuxer.on("error", () => done());
+        demuxer.end(Buffer.from(webm));
+      }),
+    (decoder) => Effect.sync(() => decoder.delete()),
+  );
 
 /** Ogg ("OggS") or WebM (EBML): which demuxer a clip needs. */
 export const isOgg = (clip: Uint8Array) => clip[0] === 0x4f && clip[1] === 0x67 && clip[2] === 0x67 && clip[3] === 0x53;

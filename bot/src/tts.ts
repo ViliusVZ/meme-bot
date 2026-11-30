@@ -26,14 +26,13 @@ import { CHROMIUM_FULL_VERSION, SEC_MS_GEC_VERSION, TRUSTED_CLIENT_TOKEN, secMsG
 import { AppConfig } from "./config.js";
 import { Db } from "./db/db.js";
 import { settings } from "./db/schema.js";
-import { encodeOggOpus, pcmOf } from "./opusogg.js";
+import { encodeOggOpus, pcmOf, webmToPcm } from "./opusogg.js";
 import { jsonText } from "./json.js";
 
 export const EN_VOICE = "en-US-BrianMultilingualNeural";
 export const LT_VOICE = "lt-LT-LeonasNeural";
 export const FORMAT = "webm-24khz-16bit-mono-opus";
-/** Plain samples (16-bit, mono, little-endian, 24 kHz): for a voice message, whose waveform we draw ourselves. */
-export const PCM_FORMAT = "raw-24khz-16bit-mono-pcm";
+/** A voicemail's samples: Edge's WebM Opus decoded (its free endpoint has no raw PCM), mono 16-bit at this rate. */
 export const PCM_RATE = 24000;
 const WSS = "wss://speech.platform.bing.com/consumer/speech/synthesize/readaloud/edge/v1";
 const MAJOR = CHROMIUM_FULL_VERSION.split(".")[0];
@@ -252,12 +251,9 @@ export class Tts extends Context.Service<
 
       return Tts.of({
         pcm: (text, voice) =>
-          viaEdge(text, voice, {}, PCM_FORMAT).pipe(
-            Effect.map(({ audio }) => {
-              // copied so the samples start on a 2-byte boundary
-              const bytes = audio.slice(0, audio.length - (audio.length % 2));
-              return new Int16Array(bytes.buffer, bytes.byteOffset, bytes.length / 2);
-            }),
+          viaEdge(text, voice).pipe(
+            Effect.flatMap(({ audio }) => webmToPcm(audio, PCM_RATE)),
+            Effect.flatMap((pcm) => (pcm.length ? Effect.succeed(pcm) : Effect.fail(unavailable("no samples in the audio")))),
             Effect.withSpan("Tts.pcm", { attributes: { voice } }),
           ),
         synth: (text, voice, options) =>
