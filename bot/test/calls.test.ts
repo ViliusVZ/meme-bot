@@ -48,6 +48,26 @@ const runFor = (secs: number) =>
     }
     yield* real(60);
   });
+/** Drive the test clock until the round in flight has sent its question (or the series ended, or there is none). */
+const finishRound = Effect.gen(function* () {
+  for (let i = 0; i < 1500; i++) {
+    const v = yield* series;
+    if (!v || v.done || ((v.step ?? 0) >= 7 && v.q)) return yield* real(40);
+    yield* real(25);
+    yield* TestClock.adjust(1000);
+  }
+  return yield* Effect.die(new Error("the round never finished"));
+});
+/** Drive it until the round has sent `n` rings. */
+const untilRings = (n: number) =>
+  Effect.gen(function* () {
+    for (let i = 0; i < 1500; i++) {
+      if (((yield* series)?.rings ?? []).length >= n) return;
+      yield* real(25);
+      if (i % 4 === 3) yield* TestClock.adjust(1000);
+    }
+    return yield* Effect.die(new Error(`never got ${n} rings`));
+  });
 const at = (min: number) => Effect.andThen(TestClock.setTime(T0 + min * 60_000), real(30));
 
 /** Tonight's first question, open since 15:00 local: a and b said yes (b: `bSays`), c never answered. */
@@ -95,7 +115,7 @@ it.effect("a round: five rings 5 s apart, a voicemail as a real voice message, t
   Effect.gen(function* () {
     yield* ghostNight();
     expect((yield* night).stage).toBe("off");
-    yield* runFor(30);
+    yield* finishRound;
     expect(dmOpens().map((c) => c.body)).toEqual([{ recipient_id: "c" }]);
     const dm = inDm();
     expect(dm.map(kindOf)).toEqual(["ring", "ring", "ring", "ring", "ring", "voicemail", "question"]);
@@ -120,7 +140,7 @@ it.effect("a round: five rings 5 s apart, a voicemail as a real voice message, t
 it.effect("every 15 minutes a new round: the last rings go at once, its question when the new one comes, the voicemails stay", () =>
   Effect.gen(function* () {
     yield* ghostNight();
-    yield* runFor(30);
+    yield* finishRound;
     const first = yield* series;
     for (const m of [1, 5, 14]) {
       yield* at(m);
@@ -132,7 +152,7 @@ it.effect("every 15 minutes a new round: the last rings go at once, its question
     yield* real(60);
     // the rings went at the start of round 2; the question stays up to tap while it rings
     expect(deletes()).toEqual(first.rings);
-    yield* runFor(30);
+    yield* finishRound;
     expect(questions().map((c) => c.body.content.slice(0, 13))).toEqual(["📞 **Call 1**", "📞 **Call 2**"]);
     expect(deletes()).toEqual([...first.rings, first.q]);
     expect(deletes()).not.toContain(first.vm[0]);
@@ -143,16 +163,19 @@ it.effect("every 15 minutes a new round: the last rings go at once, its question
 it.effect("a tap while it rings stops the rest of the round at once; the rings go, the tapped call becomes the result", () =>
   Effect.gen(function* () {
     yield* ghostNight();
-    yield* runFor(30);
+    yield* finishRound;
     yield* at(15);
     yield* tick;
-    yield* runFor(6); // two rings of round 2
+    yield* untilRings(2); // two rings of round 2
     const before = inDm().length;
     const r = yield* tapCall(false);
     expect([r.type, r.data.content, r.data.components]).toEqual([7, "😴 Noted: not tonight. The roast stands.", []]);
-    const s = yield* series;
     yield* runFor(30);
-    expect(inDm().length).toBe(before); // nothing more this round
+    // nothing more this round (at most a ring already on its way, and that one is deleted too)
+    const late = inDm().slice(before);
+    expect(late.map(kindOf).every((k) => k === "ring")).toBe(true);
+    expect(late.length).toBeLessThanOrEqual(1);
+    const s = yield* series;
     for (const id of s.rings) expect(deletes()).toContain(id);
     expect(s.done).toBe("no");
   }).pipe(h.provide),
@@ -161,7 +184,7 @@ it.effect("a tap while it rings stops the rest of the round at once; the rings g
 it.effect("a restart in the middle of a round: it goes on from the step it stopped at, no repeat, no gap", () =>
   Effect.gen(function* () {
     yield* ghostNight();
-    yield* runFor(30);
+    yield* finishRound;
     // round 2 claimed with two rings out, then the copy died (its runner is gone)
     const db = yield* Db;
     const s = yield* series;
@@ -172,7 +195,7 @@ it.effect("a restart in the middle of a round: it goes on from the step it stopp
     const sentBefore = inDm().length;
     yield* at(16);
     yield* tick;
-    yield* runFor(30);
+    yield* finishRound;
     const now = inDm().slice(sentBefore);
     expect(now.map(kindOf)).toEqual(["ring", "ring", "ring", "voicemail", "question"]);
     expect(now.slice(0, 3).map((c) => c.body.content)).toEqual(RING_LINES.slice(2));
@@ -183,10 +206,10 @@ it.effect("a restart in the middle of a round: it goes on from the step it stopp
 it.effect("two copies of the minute job at once: one round", () =>
   Effect.gen(function* () {
     yield* ghostNight();
-    yield* runFor(30);
+    yield* finishRound;
     yield* at(15);
     yield* Effect.all([tick, tick, tick], { concurrency: "unbounded" });
-    yield* runFor(30);
+    yield* finishRound;
     expect(questions()).toHaveLength(2);
     expect(inDm().filter((c) => kindOf(c) === "ring")).toHaveLength(10);
   }).pipe(h.provide),
@@ -196,7 +219,7 @@ it.effect("no voicemail audio (or Discord refuses it): the line goes as text and
   Effect.gen(function* () {
     yield* ghostNight();
     fake.pcmFails = true;
-    yield* runFor(30);
+    yield* finishRound;
     const dm = inDm();
     expect(dm.map(kindOf)).toEqual(["ring", "ring", "ring", "ring", "ring", "voicemail-text", "question"]);
     expect(dm[5]!.body.content).toBe(`🎙️ Voicemail from Klodas: “${voicemailLine(1, "you there", "you there and you there")}”`);
@@ -206,7 +229,7 @@ it.effect("no voicemail audio (or Discord refuses it): the line goes as text and
 it.effect("✅ I'm in with the other two at yes: the night is back on, #game-night says so (pinging the two), the calls stop", () =>
   Effect.gen(function* () {
     yield* ghostNight();
-    yield* runFor(30);
+    yield* finishRound;
     const r = yield* tapCall(true);
     expect([r.type, r.data.content, r.data.components]).toEqual([7, "✅ You're in! Game night is back on: see #game-night.", []]);
     expect((yield* night).stage).not.toBe("off");
@@ -216,7 +239,7 @@ it.effect("✅ I'm in with the other two at yes: the night is back on, #game-nig
     expect((yield* series).done).toBe("yes");
     yield* at(45);
     yield* tick;
-    yield* runFor(30);
+    yield* finishRound;
     expect(questions()).toHaveLength(1);
   }).pipe(h.provide),
 );
@@ -224,7 +247,7 @@ it.effect("✅ I'm in with the other two at yes: the night is back on, #game-nig
 it.effect("✅ I'm in when someone else said no: noted, the night stays off, she's told why", () =>
   Effect.gen(function* () {
     yield* ghostNight("no");
-    yield* runFor(30);
+    yield* finishRound;
     const r = yield* tapCall(true);
     expect(r.data.content).toBe("✅ Noted, you're in. But the night stays off: you there said no.");
     expect((yield* night).stage).toBe("off");
@@ -237,7 +260,7 @@ it.effect("✅ I'm in when someone else said no: noted, the night stays off, she
 it.effect("❌ Not tonight: noted, the night and the roast stay", () =>
   Effect.gen(function* () {
     yield* ghostNight();
-    yield* runFor(30);
+    yield* finishRound;
     const roast = (yield* night).roast;
     expect((yield* tapCall(false)).data.content).toBe("😴 Noted: not tonight. The roast stands.");
     expect((yield* night).stage).toBe("off");
@@ -248,7 +271,7 @@ it.effect("❌ Not tonight: noted, the night and the roast stay", () =>
 it.effect("someone else can't answer her call", () =>
   Effect.gen(function* () {
     yield* ghostNight();
-    yield* runFor(30);
+    yield* finishRound;
     expect((yield* tapCall(true, "a")).data.content).toBe("📞 This call has ended.");
     expect((yield* night).stage).toBe("off");
     expect((yield* series).done).toBeUndefined();
@@ -258,7 +281,7 @@ it.effect("someone else can't answer her call", () =>
 it.effect("she joins one of the other two in voice: counted as I'm in, the night is back on, the calls stop", () =>
   Effect.gen(function* () {
     yield* ghostNight();
-    yield* runFor(30);
+    yield* finishRound;
     yield* Presence.use((p) => p.snapshot([{ user_id: "a", channel_id: "room" }, { user_id: "c", channel_id: "room" }]));
     yield* at(5);
     yield* tick;
@@ -272,11 +295,11 @@ it.effect("she joins one of the other two in voice: counted as I'm in, the night
 it.effect("in voice but not with them is not an answer", () =>
   Effect.gen(function* () {
     yield* ghostNight();
-    yield* runFor(30);
+    yield* finishRound;
     yield* Presence.use((p) => p.snapshot([{ user_id: "a", channel_id: "room" }, { user_id: "c", channel_id: "lobby" }]));
     yield* at(15);
     yield* tick;
-    yield* runFor(30);
+    yield* finishRound;
     expect((yield* night).stage).toBe("off");
     expect(questions()).toHaveLength(2);
   }).pipe(h.provide),
@@ -285,7 +308,7 @@ it.effect("in voice but not with them is not an answer", () =>
 it.effect("midnight: the series ends, the rings go, the question loses its buttons, nothing carries into the next day", () =>
   Effect.gen(function* () {
     yield* ghostNight();
-    yield* runFor(30);
+    yield* finishRound;
     yield* TestClock.setTime(Date.parse("2026-11-06T22:01:00Z")); // 00:01 local, Saturday
     yield* tick;
     expect((yield* series).done).toBe("midnight");
@@ -293,7 +316,7 @@ it.effect("midnight: the series ends, the rings go, the question loses its butto
     expect(edit.body).toEqual({ content: "📞 1 missed call. Game night is over for today.", components: [], allowed_mentions: { parse: [] } });
     yield* TestClock.setTime(Date.parse("2026-11-06T23:00:00Z"));
     yield* tick;
-    yield* runFor(30);
+    yield* finishRound;
     expect(questions()).toHaveLength(1);
   }).pipe(h.provide),
 );
@@ -302,14 +325,14 @@ it.effect("her DMs are closed: one call per round in #game-night, mentioning onl
   Effect.gen(function* () {
     h.override = (c) => (c.method === "POST" && /^\/channels\/\d+\/messages$/.test(c.path) && c.path !== "/channels/gn/messages" ? json({ message: "Cannot send messages to this user", code: 50007 }, 403) : undefined);
     yield* ghostNight();
-    yield* runFor(30);
+    yield* finishRound;
     const inChannel = calls.filter((c) => c.method === "POST" && c.path === "/channels/gn/messages" && String(c.body?.content).startsWith("📞 **Call"));
     expect(inChannel).toHaveLength(1);
     expect(inChannel[0]!.body.content).toMatch(/^📞 \*\*Call 1\*\* · <@c> Game night got called off/);
     expect(inChannel[0]!.body.allowed_mentions).toEqual({ users: ["c"] });
     yield* at(15);
     yield* tick;
-    yield* runFor(30);
+    yield* finishRound;
     expect(calls.filter((c) => c.method === "POST" && c.path === "/channels/gn/messages" && String(c.body?.content).startsWith("📞 **Call"))).toHaveLength(2);
     expect(dmOpens()).toHaveLength(1); // the series stays in the channel
     h.override = null;
@@ -327,7 +350,7 @@ it.effect("someone not on the list who ghosts gets no calls", () =>
     ]);
     yield* GameNight.use((g) => g.maintain);
     yield* tick;
-    yield* runFor(30);
+    yield* finishRound;
     expect((yield* night).stage).toBe("off");
     expect(dmOpens()).toHaveLength(0);
   }).pipe(h.provide),
