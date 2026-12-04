@@ -966,6 +966,7 @@ pub fn services(app: &mut laravel::container::Registrar) {
     app.singleton(async |_| {
         let actions = AdminActions::default();
         actions.wp3();
+        crate::voice::admin_actions(&actions); // WP4: stats, watch, room, rooms
         Ok(actions)
     });
     app.instance(PublicKey::default());

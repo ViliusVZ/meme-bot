@@ -180,10 +180,13 @@ async fn admin_news(request: Request) -> Response {
     boundary("POST", &url, result).await
 }
 
+/// `/admin/news` runs as long as its work does (a news run, a backtest), as under Fastify, which had
+/// no time limit on a handler; the framework's default would answer 503 after 30 s.
 pub fn routes(route: &mut Router) {
+    use laravel::http::middleware::Timeout;
     route.get("/news/queue", queue);
     route.post("/news/article", article);
-    route.post("/admin/news", admin_news);
+    route.post("/admin/news", admin_news).middleware(Timeout::none());
 }
 
 #[cfg(test)]

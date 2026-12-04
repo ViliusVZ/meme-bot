@@ -849,3 +849,70 @@ pub async fn register_jobs(jobs: &crate::jobs::Jobs, app: &laravel::container::C
     });
     Ok(())
 }
+
+/// WP4's actions of `/admin/gamenight` (app.ts): `stats` (with stand-in players), `watch`,
+/// `room` and `rooms`, answering what Node answered.
+pub fn admin_actions(actions: &crate::routes::admin::AdminActions) {
+    use crate::activity::Activity;
+    use crate::routes::admin::{answer, number, quiet, stand_ins, truthy};
+
+    async fn get<T: Send + Sync + 'static + ?Sized>() -> laravel::Result<Arc<T>> {
+        Ok(laravel::resolve::<T>().await?.into())
+    }
+    /// `Number(x)` as a unix time or offset (NaN: Postgres refuses it, as it refused Node's).
+    fn whole(n: f64) -> std::result::Result<i64, Problem> {
+        if n.is_finite() {
+            #[allow(clippy::cast_possible_truncation)]
+            Ok(n.trunc() as i64)
+        } else {
+            Err(Problem::text(format!("DbError: invalid input syntax for type bigint: \"{}\"", if n.is_nan() { "NaN" } else { "Infinity" })))
+        }
+    }
+    fn opened(o: &Opened) -> Value {
+        json!({ "channelId": o.channel_id, "moved": o.moved, "reused": o.reused })
+    }
+    fn checked(r: &crate::live::RoomCheck) -> Value {
+        json!({ "archived": r.archived, "nextDue": r.next_due })
+    }
+
+    actions
+        .on("stats", async |input| {
+            let activity = get::<Activity>().await?;
+            stand_ins(input.players.as_deref(), async {
+                if let Some(track) = &input.track {
+                    activity.track(track, Some(whole(number(input.t.as_ref()))?)).await?;
+                    return Ok(answer(Some(json!({ "tracked": true }))));
+                }
+                if truthy(input.recaps.as_ref()) {
+                    return Ok(answer(Some(Value::Object(activity.recaps().await?))));
+                }
+                let offset = input.offset.as_ref().map_or(Ok(0), |o| whole(o.number()))?;
+                Ok(answer(Some(activity.stats_panel(input.kind.as_deref().unwrap_or("week"), offset, None).await?)))
+            })
+            .await
+        })
+        .on("watch", async |_| {
+            let voice = get::<Voice>().await?;
+            quiet(async {
+                // re-check open rooms against who's in voice right now
+                let Some(place) = voice.where_is().await else {
+                    return Ok(answer(Some(json!({ "error": "voice lookup failed" }))));
+                };
+                let occupied: BTreeSet<String> = place.into_iter().filter_map(|(_, c)| c.filter(|c| !c.is_empty())).collect();
+                Ok(answer(Some(checked(&voice.check_rooms(&occupied, None).await?))))
+            })
+            .await
+        })
+        .on("room", async |input| {
+            let voice = get::<Voice>().await?;
+            let Some(game) = input.game.as_deref() else {
+                return Err(Problem::text("TypeError: Cannot read properties of undefined (reading 'trim')").into());
+            };
+            let o = voice.open_room(game, input.emoji.as_deref(), OpenOptions { by: input.user.clone(), ..OpenOptions::default() }).await?;
+            Ok(answer(Some(opened(&o))))
+        })
+        .on("rooms", async |_| {
+            let voice = get::<Voice>().await?;
+            Ok(answer(Some(Value::Object(voice.maintain_rooms().await?))))
+        });
+}

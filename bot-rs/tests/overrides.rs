@@ -1,17 +1,27 @@
 //! Port of `bot/test/overrides.test.ts`: stand-in players through an admin route (verification.md
-//! §7 test 2). The Node scenario drives the admin "stats" action, which is WP4's.
+//! §7 test 2): the players deep code sees are the stand-ins, and the real trio's rows are untouched.
 
 use app::config::{OverrideChange, players, quiet, with_overrides};
 use app::testing::{ClockMode, Harness, Options, Stub};
+use laravel::db;
+use laravel::testing::MakesHttpRequests;
+use serde_json::json;
 
 #[test]
 fn overrides() {
     let options = Options { tables: vec!["voice_segments"], discord: Some(Stub { first_id: 100, ..Stub::default() }), clock: ClockMode::At("2026-11-06T15:00:00Z"), ..Options::default() };
     Harness::run("overrides.test.json", options, async |h| {
-        h.not_ported(
-            "an admin stats call with stand-ins tracks only the stand-ins, though the real players are in voice too",
-            "WP4: the admin \"stats\" action (activity.rs)",
-        );
+        h.scenario("an admin stats call with stand-ins tracks only the stand-ins, though the real players are in voice too", async |s| {
+            let t = s.service::<app::clock::Clock>().await.now_sec();
+            let body = json!({ "action": "stats", "players": "qa-1,qa-2", "track": { "qa-1": "room", "qa-2": "room", "a": "room", "b": "room" }, "t": t });
+            let res = s.app.post("/admin/gamenight").header("authorization", "Bearer a").header("content-type", "application/json").body(body.to_string()).await;
+            assert_eq!(res.json(), json!({ "tracked": true }), "{}", res.text());
+            let mut rows = db::query!("SELECT user_id FROM voice_segments").select_as::<String>().await?;
+            rows.sort();
+            assert_eq!(rows, ["qa-1", "qa-2"]);
+            Ok(())
+        })
+        .await;
     });
 }
 
