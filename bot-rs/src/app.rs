@@ -78,15 +78,12 @@ pub fn configure() -> ApplicationBuilder {
         .with_ticks(|_ticks, _| {
             // ---- WP2: the minute tick, exact timers, the gateway
         })
-        // behind Caddy, whose health checks send the container's name as Host: any host, as the Node
-        // bot (the framework's default trusts only APP_URL's host and answers 400 to the rest)
         .with_middleware(|middleware, _| {
+            // behind Caddy, whose health checks send the container's name as Host: any host, as the
+            // Node bot (the framework's default trusts only APP_URL's host and answers 400 to the rest)
             middleware.trust_hosts(["*"]);
-        })
-        .with_middleware(|middleware, _| {
-            // Node answered any Host (Caddy and the deploy check call it by name), and every wrong
-            // method with Fastify's 404; bodies up to 1 MiB
-            middleware.trust_hosts(["*"]);
+            // Fastify's answers: its 404 for every wrong method too, bodies up to 1 MiB
+            // (routes::shell)
             middleware.append(routes::shell::FastifyShape);
             middleware.append(laravel::http::middleware::LimitBody::bytes(routes::shell::BODY_LIMIT));
         })
