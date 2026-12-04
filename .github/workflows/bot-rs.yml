@@ -1,0 +1,156 @@
+name: Bot (Rust)
+
+# The Laravel for Rust rewrite (bot-rs/). Every push to the trunk (laravel-rust) or a worker branch
+# (rs/**) that touches bot-rs: test + clippy. The trunk and rs/ci also build the image; the trunk then
+# migrates and deploys it to the test bot (meme-bot-dev), blue/green through the server's deploy gate.
+# Production stays on the Node bot (bot.yml) until the switch-over.
+on:
+  push:
+    branches: [laravel-rust, "rs/**"]
+    paths: ["bot-rs/**", ".github/workflows/bot-rs.yml", ".github/actions/deploy/**"]
+  workflow_dispatch:
+
+# A newer push supersedes an older run of the same branch. On the trunk a running deploy is never
+# cut off halfway (a blue/green switch mustn't be interrupted): a newer run waits instead, and a
+# still-waiting one is replaced by the newest.
+concurrency:
+  group: bot-rs-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/laravel-rust' }}
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  IMAGE: ghcr.io/viliusvz/meme-bot-rs
+  CARGO_TERM_COLOR: always
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults: { run: { working-directory: bot-rs } }
+    services:
+      # the postgres role is a superuser: refresh_database() creates a database per test
+      postgres:
+        image: postgres:18
+        env: { POSTGRES_PASSWORD: test }
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 2s --health-retries 20
+    env:
+      DATABASE_URL: postgres://postgres:test@localhost:5432/bot_rs_test
+      CARGO_INCREMENTAL: "0"
+    steps:
+      - uses: actions/checkout@v5
+      # libopus (songbird's Opus) is built from source with cmake
+      - name: cmake
+        run: command -v cmake || (sudo apt-get update && sudo apt-get install -y --no-install-recommends cmake)
+      - uses: dtolnay/rust-toolchain@master
+        with: { toolchain: "1.100", components: clippy }
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: bot-rs
+          # only the trunk writes the cache; worker branches read it (GitHub keeps 10 GB per repo)
+          save-if: ${{ github.ref == 'refs/heads/laravel-rust' || github.ref == 'refs/heads/rs/ci' }}
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked
+
+  image:
+    # the trunk, rs/ci (where the Dockerfile and deploy change) and manual runs
+    if: github.ref == 'refs/heads/laravel-rust' || github.ref == 'refs/heads/rs/ci' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    outputs:
+      image: ${{ steps.meta.outputs.image }}
+    steps:
+      - uses: actions/checkout@v5
+      - id: meta
+        run: echo "image=$IMAGE:${GITHUB_SHA::12}" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with: { registry: ghcr.io, username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}" }
+      # layer cache in the registry, not the Actions cache: every branch shares it, and it doesn't
+      # evict the Node image's or cargo's caches
+      - id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: bot-rs
+          push: true
+          tags: ${{ steps.meta.outputs.image }}
+          build-args: REVISION=${{ github.sha }}
+          # a plain manifest (no attestation index): smaller, and its layer sizes are readable below
+          provenance: false
+          cache-from: type=registry,ref=${{ env.IMAGE }}:buildcache
+          cache-to: type=registry,ref=${{ env.IMAGE }}:buildcache,mode=max
+      - name: Sizes
+        env: { IMG: "${{ steps.meta.outputs.image }}" }
+        run: |
+          docker pull -q "$IMG" >/dev/null
+          image=$(docker image inspect -f '{{.Size}}' "$IMG")
+          binary=$(docker run --rm --entrypoint stat "$IMG" -c %s /app/bot-rs)
+          compressed=$(docker buildx imagetools inspect "$IMG" --format '{{json .Manifest}}' | jq '[.layers[]?.size] | add // empty' || true)
+          {
+            echo "### bot-rs image"
+            echo "| | MB |"
+            echo "|---|---|"
+            echo "| image (unpacked) | $((image / 1000000)) |"
+            [ -n "$compressed" ] && echo "| image (compressed, pulled by the VPS) | $((compressed / 1000000)) |"
+            echo "| binary (stripped) | $((binary / 1000000)) |"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+  deploy-dev:
+    needs: [test, image]
+    # the test bot only; the Node bot's bot.yml no longer deploys there unless asked by hand
+    if: github.ref == 'refs/heads/laravel-rust' && vars.DEV_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: dev
+    # never two deploys of the test bot at once, from any workflow
+    concurrency: { group: deploy-meme-bot-dev, cancel-in-progress: false }
+    steps:
+      - uses: actions/checkout@v5
+      # migrations run once, through the gate, before the new colour starts (migrate takes no lock);
+      # then blue/green, then /health must report this commit
+      - uses: ./.github/actions/deploy
+        with:
+          app: meme-bot-dev
+          config: bot/deploy/dev.env
+          compose: bot-rs/deploy/compose.yml
+          migrate: "true"
+          image: ${{ needs.image.outputs.image }}
+          url: https://srv2140520.hstgr.cloud/bot-dev/health
+          version: ${{ github.sha }}
+          ssh-key: ${{ secrets.VPS_DEPLOY_KEY }}
+          known-hosts: ${{ secrets.VPS_KNOWN_HOSTS }}
+          registry-token: ${{ secrets.GITHUB_TOKEN }}
+
+  # ── PRODUCTION: NOT YET ──────────────────────────────────────────────────────────────────────────
+  # The orchestrator switches production when the Rust bot matches the Node bot on the test bot
+  # (rust-migration/PLAN.md). Then: un-comment this job, and drop deploy-prod from bot.yml in the
+  # same change. Copy bot.yml's "Wait until nobody is playing" step (it reads /bot/health "busy",
+  # which the Rust /health must report by then) and keep its skip_busy_wait input.
+  #
+  # deploy-prod:
+  #   needs: [image, deploy-dev]
+  #   if: github.ref == 'refs/heads/laravel-rust' && vars.PROD_ENABLED == 'true' && vars.RS_PROD_ENABLED == 'true'
+  #   runs-on: ubuntu-latest
+  #   timeout-minutes: 360
+  #   environment: prod
+  #   concurrency: { group: bot-deploy, cancel-in-progress: false }
+  #   steps:
+  #     - uses: actions/checkout@v5
+  #     - name: Wait until nobody is playing   # from bot.yml
+  #       run: ...
+  #     - uses: ./.github/actions/deploy
+  #       with:
+  #         app: meme-bot
+  #         config: bot/deploy/prod.env
+  #         compose: bot-rs/deploy/compose.yml
+  #         migrate: "true"
+  #         image: ${{ needs.image.outputs.image }}
+  #         url: https://srv2140520.hstgr.cloud/bot/health
+  #         version: ${{ github.sha }}
+  #         ssh-key: ${{ secrets.VPS_DEPLOY_KEY }}
+  #         known-hosts: ${{ secrets.VPS_KNOWN_HOSTS }}
+  #         registry-token: ${{ secrets.GITHUB_TOKEN }}

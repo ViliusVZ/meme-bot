@@ -1,0 +1,42 @@
+# Blue/green pair for the Rust bot (bot-rs): the test bot "meme-bot-dev" now, production later.
+# Same shape as bot/deploy/compose.yml: the deploy script (server repo: host/deploy-app.sh) starts the
+# idle colour with the new image, waits for it to be healthy, then stops the other with SIGTERM.
+# Migrations don't run here: CI runs them once through the deploy gate ("gate migrate") first.
+x-bot: &bot
+  restart: unless-stopped
+  # tini as PID 1 hands SIGTERM to bot-rs, whose gateway tick closes the shard on it
+  init: true
+  # above SERVER_SHUTDOWN_TIMEOUT (20 s, Dockerfile) plus the gateway's 3 s close drain
+  stop_grace_period: 40s
+  env_file: [db.env, config.env, secrets.env]
+  networks: [web, db]
+  # locked down: nothing to write but /tmp, no Linux capabilities, can't gain privileges, and a leak
+  # can't starve Postgres or the other apps
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  mem_limit: 1g
+  pids_limit: 256
+  # into the server's journal, tagged with the container's name (ssh vps app-logs <app> [since])
+  logging:
+    driver: journald
+    options: { tag: "{{.Name}}" }
+
+services:
+  blue:
+    <<: *bot
+    image: ${IMAGE_BLUE:-none}
+    container_name: ${APP:?}-blue
+    environment: { APP_NAME: "${APP}-blue" }
+  green:
+    <<: *bot
+    image: ${IMAGE_GREEN:-none}
+    container_name: ${APP:?}-green
+    environment: { APP_NAME: "${APP}-green" }
+
+networks:
+  web:
+    external: true
+  db:
+    external: true

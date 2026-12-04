@@ -8,6 +8,14 @@ inputs:
   ssh-key: { required: true, description: Deploy key (restricted to the deploy gate) }
   known-hosts: { required: true, description: The VPS host key }
   registry-token: { required: true, description: Token the VPS uses once to pull the image }
+  compose: { required: false, default: bot/deploy/compose.yml, description: Compose file for the app's blue/green pair }
+  migrate:
+    required: false
+    default: "false"
+    description: >-
+      "true": run the image's own "migrate --force" once through the gate before switching colours
+      (the Rust bot: its migrator takes no lock, so it can't run on start in both colours)
+  version: { required: false, default: "", description: "If set, the health URL's version must become this" }
 runs:
   using: composite
   steps:
@@ -25,17 +33,31 @@ runs:
         IMAGE: ${{ inputs.image }}
         TOKEN: ${{ inputs.registry-token }}
         CONFIG: ${{ inputs.config }}
+        COMPOSE: ${{ inputs.compose }}
+        MIGRATE: ${{ inputs.migrate }}
       run: |
         gate() { ssh -i ~/.ssh/deploy -o IdentitiesOnly=yes -o BatchMode=yes deploy@srv2140520.hstgr.cloud "$@"; }
         gate config "$APP" < "$CONFIG"
-        gate compose "$APP" < bot/deploy/compose.yml
+        gate compose "$APP" < "$COMPOSE"
+        if [ "$MIGRATE" = true ]; then
+          echo "::group::migrate"
+          printf '%s' "$TOKEN" | gate migrate "$APP" "$IMAGE"
+          echo "::endgroup::"
+        fi
         printf '%s' "$TOKEN" | gate deploy "$APP" "$IMAGE"
     - shell: bash
       env:
         URL: ${{ inputs.url }}
+        VERSION: ${{ inputs.version }}
       run: |
-        for i in $(seq 1 20); do
-          if curl -fsS "$URL"; then echo; exit 0; fi
+        # Caddy may still send a request or two to the old colour while it notices it stopped
+        for i in $(seq 1 30); do
+          if body=$(curl -fsS "$URL"); then
+            echo "$body"
+            got=$(jq -r '.version // ""' <<<"$body")
+            if [ -z "$VERSION" ] || [ "$got" = "$VERSION" ]; then exit 0; fi
+            echo "version $got, waiting for $VERSION"
+          fi
           sleep 2
         done
-        echo "health check failed: $URL"; exit 1
+        echo "health check failed: $URL${VERSION:+ (expected version $VERSION)}"; exit 1
