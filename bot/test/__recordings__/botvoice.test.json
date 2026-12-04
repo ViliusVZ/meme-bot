@@ -1,54 +1,81 @@
 {
  "1. join → ready → 3 s → play → end → 3 s → leave, in that order with those gaps (a night's start: the jingle, then its line)": {
-  "calls": [],
+  "calls": [
+   "GET https://discord.com/api/v10/channels/room -",
+   "POST https://discord.com/api/v10/channels/gn/messages 18a5a122b774"
+  ],
   "db": {
-   "roast_bags": "3:03072528eced",
-   "voice_clips": "2:3026bfb78823"
+   "roast_bags": "2:79627c3a4148",
+   "voice_clips": "1:946bf5f5c90e"
   }
  },
  "2. a connection that never becomes ready is given up at 10 s, with one alert; the caller never waited": {
   "calls": [
    "POST https://discord.com/api/v10/users/@me/channels e68e7f1412ff",
-   "POST https://discord.com/api/v10/channels/70000/messages 9e4bb832e88b"
+   "POST https://discord.com/api/v10/channels/70000/messages 9e4bb832e88b",
+   "GET https://discord.com/api/v10/channels/room -",
+   "POST https://discord.com/api/v10/channels/gn/messages f6f165ea8f59"
   ],
   "db": {
-   "roast_bags": "3:7cd9d725fc54",
-   "voice_clips": "4:eab1e816c54c"
+   "roast_bags": "2:1288674c0540",
+   "voice_clips": "2:7c2df4ac6529"
   }
  },
  "3. everyone leaves while it's speaking: it stops and leaves at once": {
-  "calls": [],
+  "calls": [
+   "GET https://discord.com/api/v10/channels/room -",
+   "POST https://discord.com/api/v10/channels/gn/messages f26fbbe2a142"
+  ],
   "db": {
-   "roast_bags": "1:91cd29364f1b",
-   "voice_clips": "1:c0aefa66bb89"
+   "roast_bags": "1:16e5c9329594",
+   "voice_clips": "1:256f5b464199"
   }
  },
  "4. two things for two channels: one visit each, in order, never in two channels at once; two for one channel: one visit": {
-  "calls": [],
+  "calls": [
+   "GET https://discord.com/api/v10/channels/room0 -",
+   "POST https://discord.com/api/v10/channels/gn/messages 9ef84f8e0be8",
+   "GET https://discord.com/api/v10/channels/room1 -",
+   "POST https://discord.com/api/v10/channels/gn/messages 04ab2b747143",
+   "POST https://discord.com/api/v10/channels/gn/messages 1582c97ae560",
+   "GET https://discord.com/api/v10/channels/room2 -",
+   "POST https://discord.com/api/v10/channels/gn/messages de4e05074fc2"
+  ],
   "db": {
-   "roast_bags": "1:c066d9e406e1",
-   "voice_clips": "4:80e0505b8598"
+   "roast_bags": "1:2414d63f55d1",
+   "voice_clips": "4:b838b7fe7b81"
   }
  },
  "5. something queued more than 20 s before its turn is dropped; younger is still said": {
-  "calls": [],
+  "calls": [
+   "GET https://discord.com/api/v10/channels/room1 -",
+   "POST https://discord.com/api/v10/channels/gn/messages 08ec3d5ed9f1",
+   "GET https://discord.com/api/v10/channels/room3 -",
+   "POST https://discord.com/api/v10/channels/gn/messages 498a15e0b79c"
+  ],
   "db": {
-   "roast_bags": "1:d173023e8ae1",
-   "voice_clips": "2:f21c96a93a73"
+   "roast_bags": "1:b518d0514174",
+   "voice_clips": "2:0f9b6546ecab"
   }
  },
  "6. the 30-second cap fires even if playback hangs": {
-  "calls": [],
+  "calls": [
+   "GET https://discord.com/api/v10/channels/room -",
+   "POST https://discord.com/api/v10/channels/gn/messages 11637c361ffe"
+  ],
   "db": {
-   "roast_bags": "1:281e50ca39d1",
-   "voice_clips": "1:994391ab989a"
+   "roast_bags": "1:35f537e11b94",
+   "voice_clips": "1:406c2d1b3a15"
   }
  },
  "7. the term ends (shutdown, or leadership lost) while connected: it leaves first, and makes sure Discord has it out": {
-  "calls": [],
+  "calls": [
+   "GET https://discord.com/api/v10/channels/room -",
+   "POST https://discord.com/api/v10/channels/gn/messages e4a736ddee53"
+  ],
   "db": {
-   "roast_bags": "1:19308733a7c9",
-   "voice_clips": "1:40e54bbac6f3"
+   "roast_bags": "1:6aefcc496388",
+   "voice_clips": "1:824c569fea93"
   }
  },
  "9. the toggle is off: no joins at all, no lines drawn; the HQ panel's 🔇 flips it": {
@@ -78,7 +105,7 @@
    "POST https://discord.com/api/v10/channels/70000/messages 19d191d3d8c6"
   ],
   "db": {
-   "roast_bags": "3:c57362b2d35d"
+   "roast_bags": "3:0bf74a02dbaa"
   }
  },
  "moment 1: a night's start with nobody in the room waits for two of us (after the ping)": {
@@ -98,54 +125,64 @@
  "moment 2: a latecomer in the night's room hears how late they are": {
   "calls": [
    "POST https://discord.com/api/v10/channels/gn/messages 22c97390fd1a",
-   "POST https://discord.com/api/v10/channels/gn/messages fdd0a1dded01"
+   "POST https://discord.com/api/v10/channels/gn/messages fdd0a1dded01",
+   "GET https://discord.com/api/v10/channels/r1 -",
+   "POST https://discord.com/api/v10/channels/gn/messages b73364c16e0f"
   ],
   "db": {
    "game_nights": "1:d71b01fcd6c2",
    "night_attendance": "3:98529f24e3d4",
-   "roast_bags": "2:267d8fe1f28f",
+   "roast_bags": "2:740c73ecc429",
    "rooms": "1:d1c4eb9f8537",
-   "voice_clips": "1:c6f499209a42"
+   "voice_clips": "1:01bab6919884"
   }
  },
  "moment 3: the Lobby question is asked aloud; on auto-move the bot stays silent": {
   "calls": [
    "POST https://discord.com/api/v10/channels/gn/messages 1fac7ec9ae1a",
+   "GET https://discord.com/api/v10/channels/lobby -",
+   "POST https://discord.com/api/v10/channels/gn/messages 1882b7f119e4",
    "POST https://discord.com/api/v10/guilds/guild/channels 74dcece1dff3",
    "GET https://discord.com/api/v10/guilds/guild/channels -",
-   "PATCH https://discord.com/api/v10/guilds/guild/channels 3f55ddea7b49",
-   "PATCH https://discord.com/api/v10/guilds/guild/members/a b86532e467be",
-   "PATCH https://discord.com/api/v10/guilds/guild/members/b b86532e467be",
-   "POST https://discord.com/api/v10/channels/70001/messages 6bfc99582b2c"
+   "PATCH https://discord.com/api/v10/guilds/guild/channels 75b550774948",
+   "PATCH https://discord.com/api/v10/guilds/guild/members/a 1f2634ed7384",
+   "PATCH https://discord.com/api/v10/guilds/guild/members/b 1f2634ed7384",
+   "POST https://discord.com/api/v10/channels/70003/messages 6bfc99582b2c"
   ],
   "db": {
-   "fleeting": "1:7f73d2823b22",
+   "fleeting": "1:40875a9cd361",
    "games": "1:97abecacab69",
    "lobby_prompts": "1:6844738cbafd",
-   "roast_bags": "3:242008921e37",
-   "rooms": "1:53adef148ea0",
-   "voice_clips": "2:ce28e5c74528",
+   "roast_bags": "3:803ebe886f5d",
+   "rooms": "1:e2315708ec00",
+   "voice_clips": "2:1a48dbd04c23",
    "voice_segments": "2:49f635f6f932"
   }
  },
  "moment 4: alone before a locked-in night, for a random 4 to 9 minutes: a beep, then one line, for them": {
-  "calls": [],
+  "calls": [
+   "GET https://discord.com/api/v10/channels/lobby -",
+   "POST https://discord.com/api/v10/channels/gn/messages 063501c5a42a"
+  ],
   "db": {
    "game_nights": "1:f43e8c641524",
    "lone_birds": "1:60dc4d666134",
-   "roast_bags": "2:d430964a5b13",
-   "voice_clips": "2:dbbdd5a5c292",
+   "roast_bags": "2:7fee31335537",
+   "voice_clips": "2:c0d908dc3eb9",
    "voice_segments": "1:eddf7de4849b"
   }
  },
  "moment 4: someone who sat alone before a restart is counted from when they got there; the night's room counts too": {
-  "calls": [],
+  "calls": [
+   "GET https://discord.com/api/v10/channels/r1 -",
+   "POST https://discord.com/api/v10/channels/gn/messages 75f7da4933f6"
+  ],
   "db": {
    "game_nights": "1:c3a8001e71ed",
    "lone_birds": "1:a66cd7c76d9b",
-   "roast_bags": "3:2b88271ce759",
+   "roast_bags": "3:a6639734921f",
    "rooms": "2:ec41dca21e83",
-   "voice_clips": "2:8835549412a9",
+   "voice_clips": "2:0f1210045430",
    "voice_segments": "2:add96b1a569a"
   }
  },
@@ -157,12 +194,16 @@
   }
  },
  "moment 4: once per person per night": {
-  "calls": [],
+  "calls": [
+   "GET https://discord.com/api/v10/channels/lobby -",
+   "POST https://discord.com/api/v10/channels/gn/messages c7bdaf7f36bc",
+   "POST https://discord.com/api/v10/channels/gn/messages e0635d70906e"
+  ],
   "db": {
    "game_nights": "1:f43e8c641524",
    "lone_birds": "2:e7ca86cfe704",
-   "roast_bags": "3:8dc36dd135b1",
-   "voice_clips": "4:cadef018931e",
+   "roast_bags": "3:06a1bf0fe396",
+   "voice_clips": "4:d7afaf810ab1",
    "voice_segments": "2:3769725d65d1"
   }
  },
@@ -197,7 +238,10 @@
   }
  },
  "a line already in the cache plays even with the speech engine down": {
-  "calls": [],
+  "calls": [
+   "GET https://discord.com/api/v10/channels/room -",
+   "POST https://discord.com/api/v10/channels/gn/messages 66228c43d8f7"
+  ],
   "db": {
    "game_nights": "1:c3a8001e71ed",
    "roast_bags": "1:086064e46249",
@@ -213,10 +257,32 @@
   }
  },
  "a night start with one of us (or nobody) in the room waits, no line drawn, and plays when the second arrives": {
+  "calls": [
+   "GET https://discord.com/api/v10/channels/room -",
+   "POST https://discord.com/api/v10/channels/gn/messages c09f6c32d106"
+  ],
+  "db": {
+   "roast_bags": "2:35b88b221dd1",
+   "voice_clips": "1:bdf93cede9f3"
+  }
+ },
+ "a night begun on the spot (⚡ Now) with no grace saved: arriving 2 min in is no latecomer (27 Nov)": {
   "calls": [],
   "db": {
-   "roast_bags": "3:713381228340",
-   "voice_clips": "3:fddff0f25b6c"
+   "game_nights": "1:9cee7ffc15df",
+   "night_attendance": "1:c606425ebffc",
+   "rooms": "1:3dc615550c10"
+  }
+ },
+ "🔊 every spoken line is written in #game-night as it starts (no mentions); a visit nobody hears writes nothing (29 Nov)": {
+  "calls": [
+   "GET https://discord.com/api/v10/channels/room -",
+   "POST https://discord.com/api/v10/channels/gn/messages e7e0e3b8a2a3",
+   "POST https://discord.com/api/v10/channels/gn/messages ee5e787e1d1e"
+  ],
+  "db": {
+   "roast_bags": "4:9243e3a65621",
+   "voice_clips": "6:b898ae621418"
   }
  }
 }

@@ -57,7 +57,7 @@
    "games": "8:44c5a8b0c098"
   }
  },
- "the spoken lines > are as written: 40 for a start, 21 for latecomers, 8 for the Lobby, 30 for early birds": {
+ "the spoken lines > are as written: 39 for a start (the Latin one went: no voice speaks Latin), 21 for latecomers, 8 for the Lobby, 30 for early birds": {
   "calls": [],
   "db": {
    "games": "8:44c5a8b0c098"
@@ -87,7 +87,25 @@
    "games": "8:44c5a8b0c098"
   }
  },
- "the spoken lines > the cast: every voice is known, every language has voices, a hand-over goes to the other gender and another language": {
+ "the spoken lines > the cast (29 Nov): eight clear US/UK English voices; every language read only by its own voices; a hand-over to the other gender": {
+  "calls": [],
+  "db": {
+   "games": "8:44c5a8b0c098"
+  }
+ },
+ "the spoken lines > every piece of every line can only be cast to a voice of its own language, from the allowed list": {
+  "calls": [],
+  "db": {
+   "games": "8:44c5a8b0c098"
+  }
+ },
+ "the spoken lines > every line with a span in another language carries its English; the facts stay outside the spans": {
+  "calls": [],
+  "db": {
+   "games": "8:44c5a8b0c098"
+  }
+ },
+ "the spoken lines > the #game-night line: the words as spoken, no markup left, names plain; foreign lines get their English in italics": {
   "calls": [],
   "db": {
    "games": "8:44c5a8b0c098"
