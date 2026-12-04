@@ -1,0 +1,110 @@
+{
+ "GET /health: the good case, and 503 while shutting down": {
+  "calls": [],
+  "db": {
+   "games": "8:44c5a8b0c098"
+  }
+ },
+ "GET /: the greeting": {
+  "calls": [],
+  "db": {
+   "games": "8:44c5a8b0c098"
+  }
+ },
+ "POST /interactions: a ping, a bad signature, a body that isn't JSON, a body over 1 MB": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "POST /ingest: a bad token, then the good case": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "admin routes: a bad token, an unknown action, an internal failure": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "an unknown route answers like Fastify's 404": {
+  "calls": [],
+  "db": {
+   "games": "8:44c5a8b0c098"
+  }
+ },
+ "a tap whose handling breaks gets a private apology, not Discord's failure": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "a failure of ours is reported to the owner; a request that's too large isn't": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "paths match as Fastify's did: HEAD for a GET route, case and a trailing slash count": {
+  "calls": [],
+  "db": {
+   "games": "8:44c5a8b0c098"
+  }
+ },
+ "answers carry Fastify's content types, charset included": {
+  "calls": [],
+  "db": {
+   "games": "8:44c5a8b0c098"
+  }
+ },
+ "an admin body that isn't JSON is a 400 with the reason, not an empty object": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "a body over 1 MB is answered before the token is looked at, as Fastify read bodies first": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "the alert test goes to the owner when no user is given": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "a public key that can't be read answers 500 with the reason, as before": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "the admin schema takes what the QA scripts send, null for none included": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "a tap is counted and timed (architecture §14 metrics)": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "POST /admin/news: a bad token, and with no news channel configured an empty answer and nothing fetched": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "the admin lobby action runs the early birds too, as live.ts does (plan 07's QA)": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ }
+}

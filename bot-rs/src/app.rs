@@ -33,10 +33,11 @@ pub fn configure() -> ApplicationBuilder {
         .with_services(|app| {
             // ---- WP1
             app.instance(Clock::live());
+            // resolved at boot (below), so uptime counts from startup on the bot's clock
+            app.singleton(async |app| Ok(Lifecycle::starting(app.resolve::<Clock>().await?.now_ms())));
             app.instance(Rng::live());
             app.instance(Metrics::default());
             app.instance(Channels::default());
-            app.instance(Lifecycle::default());
             app.singleton(async |app| Ok(AppConfig::from_section(app.config().section::<EnvSection>())?));
             app.singleton_as(async |_| Ok(Arc::new(Live::new()) as Arc<dyn Outbound>));
             app.singleton_as(async |app| {
@@ -82,14 +83,23 @@ pub fn configure() -> ApplicationBuilder {
         .with_middleware(|middleware, _| {
             middleware.trust_hosts(["*"]);
         })
+        .with_middleware(|middleware, _| {
+            // Node answered any Host (Caddy and the deploy check call it by name), and every wrong
+            // method with Fastify's 404; bodies up to 1 MiB
+            middleware.trust_hosts(["*"]);
+            middleware.append(routes::shell::FastifyShape);
+            middleware.append(laravel::http::middleware::LimitBody::bytes(routes::shell::BODY_LIMIT));
+        })
         .with_routing(|routing, _| {
             routing.routes(routes::health::routes);
+            routing.routes(routes::shell::routes);
             // ---- WP3: /interactions, /ingest, /admin/*, /jokes*
             // ---- WP7: /news/*
         })
         .booted(async |app| {
             // a missing variable stops startup, naming them all (config.ts)
             app.resolve::<AppConfig>().await?;
+            app.resolve::<Lifecycle>().await?;
             Ok(())
         })
 }

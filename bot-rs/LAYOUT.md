@@ -1,5 +1,19 @@
 # Layout
 
+## Changes since milestone A
+
+All additive; nothing that was there changed its signature.
+
+- `lifecycle::Lifecycle` is built by the container at boot (was an instance) and has
+  `set_runtime(Arc<dyn RuntimeStatus>)`: **WP2** implements `RuntimeStatus` (gateway ready,
+  `last_known(user)`, `since_tick`) and hands it over at startup; /health reads it.
+- `routes::shell` (new): the HTTP pieces for **WP3/WP7** routes, see "HTTP routes" below.
+- `localtime::LocalTime` (service) and the functions of localtime.ts.
+- `alerts::Problem: From<DiscordError>` and `From<laravel::Error>` (owned), so `?` works in
+  `Background::run` work.
+- `config::otel_env`, `config::session_settings`, `config::VARIABLES`.
+- Builds: `-j 2` (`.cargo/config.toml`).
+
 One Rust module per Node module (`bot/src/<x>.ts` → `src/<x>.rs`), grouped in `lib.rs` by the
 package that owns it. A module that is still `//! Port of `x.ts`: WPn. Not ported yet.` belongs
 to that package; only its owner fills it in.
@@ -51,6 +65,26 @@ services go in `with_services` under `// ---- WPn`, ticks in `with_ticks`, route
 - **Config**: `AppConfig` from the container; `config::with_overrides` / `players` /
   `allowed_mentions` / `quiet` for the per-request overrides.
 - **Secrets**: `config::Secret` (redacted Debug); never log `expose()`.
+
+## HTTP routes (`routes::shell`)
+
+Fastify's answers, which app.rs's middleware already gives every route: unknown route or wrong
+method → Fastify's 404 JSON; a trailing slash is another path; a body over 1 MiB → 500
+`{ "error": TOO_LARGE }`; any Host is served. In a handler:
+
+```rust
+async fn ingest(request: Request) -> Response {
+    let url = request.uri().to_string();
+    let result = async {
+        let (parts, body) = body_text(request).await?;          // the body first (1 MiB)
+        let auth = parts.headers.get("authorization").and_then(|v| v.to_str().ok());
+        if !authorized(auth, config.ingest_secret.expose()) { return Ok(nope()); }
+        // ... RouteError::BadRequest(reason) for a body that isn't what the route takes
+        Ok(json_response(&value, 200))
+    }.await;
+    boundary("POST", &url, result).await                        // 500 { error }, reported if ours
+}
+```
 
 ## Tests: the harness (`src/testing`)
 
