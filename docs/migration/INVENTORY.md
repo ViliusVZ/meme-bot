@@ -704,3 +704,198 @@ The writer routes answer 404 (unknown-route body) when `NEWS_WRITER_KEY` is unse
 - Image: `node:24-alpine`; contents are `dist/`, `node_modules`, `drizzle/` (migrations are read at startup) and `package.json`; `USER node`; port 3000.
 - Deploy: `bot/deploy/compose.yml` (blue/green, journald logging, `mem_limit 1g`, `pids_limit 256`, `cap_drop ALL`, `no-new-privileges`, `stop_grace_period 40s`), `deploy/dev.env`, `deploy/prod.env` (non-secret config). The deploy script itself is `host/deploy-app.sh` in the server repo (not read).
 - Test fixtures: `bot/test/fixtures/` (RSS, embed JS, Discord error answers in `discord-errors/*.json`), `bot/test/__recordings__/*.test.json` (37 files).
+
+---
+
+## 4. Time and concurrency
+
+### 4.1 Periodic work
+
+All of it runs on the **leader only**, inside the leader's term.
+
+| What | Cadence | Gate | Source |
+|---|---|---|---|
+| Minute tick | Immediately at term start (catch-up), then at each minute boundary +50 ms; never overlapping | – | scheduler.ts |
+| Exact start timers | Armed on every tick for set nights with `start_at ≤ now+120 s`; one fiber per `{day}@{start_at}`; wakes 10 s before, then `claimStart` sleeps to the exact second | key held 5 min after | scheduler.ts, gamenight `startAt` |
+| Stall watchdog | Every 30 s | tick running ≥ 5 min → alert "the clock (minute jobs)", then a 2 s wait and a self-shutdown | scheduler.ts, main.ts |
+| Jobs (in this order, each limited to 60 s; a failure → alert, and the next job still runs) | every tick | | jobs.ts |
+| 1 `refill` | – | due per §2.15; runs in background | reddit.ts |
+| 2 `meme` | – | UTC hour ≥ 10 | jobs.ts |
+| 3 `joke` | – | 09:00 weekdays, 10:30 weekends, local; until +2 h | jokes.ts |
+| 4 `meme-recaps` | – | Sunday UTC hour ≥ 18; 1st UTC hour ≥ 9 | jobs.ts |
+| 5 `close` | – | past-day open cards | gamenight |
+| 6 `start` | – | poll hour, not snoozed | gamenight |
+| 7 `retry` | – | ask cards without a message | gamenight |
+| 8 `maintain` | – | holds, deadlines, reminders (local hour ≥ 9), settle finished cards, missed starts, early birds | gamenight |
+| 9 `calls` | – | ghost-call rounds every 15 min | gamenight |
+| 10 `roasts` | – | `roast_due ≤ now` | gamenight |
+| 11 `late` | – | started nights within 3 h | late.ts |
+| 12 `rooms` | – | archive, delete, revive, extend events | voice.ts |
+| 13 `spontaneous` | – | fleeting notes, prompt expiry (6 h), session wrap-up | spontaneous.ts |
+| 14 `wow-news` | – | hourly (`news_run.tried`), background | news.ts |
+| 15 `downtime` | – | every minute, background, one at a time | downtime.ts |
+| 16 `recaps` | – | local hour ≥ 10; Monday, 1st, 1 Jan | activity.ts |
+| 17 `cleanup` | – | local hour ≥ 3, once a day, plus catch-up | cleanup.ts |
+| 18 `meme-shame` | – | local hour ≥ 19, once a day | memeshame.ts |
+| 19 `gateway` | – | gateway down ≥ 5 min → one alert | alerts.ts |
+| 20 `voice` | – | Gemini prewarm (≤ 4 per minute) | botvoice.ts |
+| Live voice loop | Event-driven, plus a 1-min heartbeat while anyone is in voice and timers (room wrap-up, Lobby/early due, bird due) at due + 500 ms | leader | live.ts |
+| Ghost-call steps | 5 s gaps inside a round (detached fiber) | per process | gamenight |
+| Leader lock ping | every 1 s, 2 s timeout | – | leadership.ts |
+| Panels sync | on each card change, serialised per card | – | panels.ts |
+
+Every "once a day" or "once per period" job is idempotent through a DB claim, not through the clock. A restart, a second copy or a repeated tick must not post twice; `qa_soak_force.py` checks exactly this.
+
+### 4.2 Claim in the database, then act
+
+The pattern (architecture §15 in comments): the claim and the post run **uninterruptibly**; a failed post releases the claim; the stored id is the last step.
+
+| Claim | Mechanism | Released on failure? |
+|---|---|---|
+| Night row | `INSERT game_nights … ON CONFLICT DO NOTHING`; then `UPDATE … SET message_id WHERE message_id IS NULL` (losing a race deletes our own message) | no (the retry job reposts) |
+| Stage moves | `UPDATE … WHERE stage = from` (`advance`); `maybes`/`paused_until`, `warned`, `renudged`, `conflict` each CAS on the previous value | – |
+| Start | `UPDATE reminded=true [start_at] WHERE stage='set' AND reminded=false AND start_at=?` | yes (`reminded=false`, `start_at` restored) |
+| Roast | `UPDATE roasted_at=now WHERE … roasted_at IS NULL AND roast_due<=now` | yes |
+| Daily or requested meme | `UPDATE memes SET post_kind … WHERE id=? AND post_kind IS NULL` + unique `one_daily_per_day` | yes (`unclaim`) |
+| Once-per-period posts | `INSERT recaps(period)` (meme recaps, stats recaps, meme-shame, cleanup, cleanup catch-up) | yes, except the meme-shame per-user claim (⚑ §2.16) and quiet stats recaps (kept on purpose) |
+| Morning joke | `UPDATE jokes SET day … WHERE id=(SELECT … FOR UPDATE SKIP LOCKED)` + unique day | yes |
+| News card | `UPDATE news_stories SET state='posted', message_id='posting' WHERE state='ready'` | yes (back to ready, 502) |
+| Backtest card | `INSERT news_cache bt:posted:… ON CONFLICT DO NOTHING` | yes (delete) |
+| Downtime card and reminder | `UPDATE downtimes SET message_id|reminder_id='posting' WHERE … IS NULL` | yes |
+| Session line | `sessions.message_id='posting'`; `counted` and `finished` are CAS | yes |
+| Lobby prompt | unique `lobby_prompts_current`; state CAS open→picked/dismissed/expired… | state `failed` |
+| Late slip | `INSERT night_attendance state='late' ON CONFLICT DO NOTHING` / `UPDATE eta→late WHERE message_id IS NULL` | yes |
+| Room creation | placeholder row `pending:{game}` | yes (delete) |
+| One-shot markers | `INSERT … ON CONFLICT DO NOTHING` on `lone_birds`, `ready_rooms`, `chases`, `streak_breaks`; settings `claimSetting` for `gn:called`, `gn:answered`, `gn:calls` | ready_rooms: yes |
+| Ghost-call steps | CAS on settings JSON fields `n`, `step`, `done`; `jsonb_set` appends message ids | – |
+| Poll close | `UPDATE polls SET closed_at WHERE closed_at IS NULL` | – |
+| Pull-in | CAS append to `rooms.pulled` | – |
+| Name placement | `activity_guesses` CAS waiting→answered | – |
+| Roast bag | transaction with `SELECT … FOR UPDATE` | – |
+| Migrations | `pg_advisory_lock(4242001)` | – |
+| Leadership | `pg_try_advisory_lock(4242002)` on a dedicated connection | lock is lost when the connection dies |
+
+### 4.3 Startup and shutdown order
+
+- **Startup** (main.ts): load and validate config → build layers → run migrations under lock 4242001 → HTTP server on `0.0.0.0:PORT` (followers serve interactions too) → fork the leadership loop → wait for a stall or a signal.
+- **Term start:** leader flag on → live voice loop → bot-voice queue (leaves any voice first) → ticker (forked; catch-up tick) → gateway hold (snapshot → resync of live).
+- **Term end:** leader flag off → speech scope closes (bot leaves voice) → gateway closes (presence and channels invalidated) → clock and live voice close together. Running start timers finish; sleeping ones stand down.
+- **Shutdown:** see §2.25. `/health` 503 first, so Caddy (health-checked) drains traffic during the 3 s sleep.
+
+### 4.4 State that lives only in memory
+
+None of this survives a restart or a leader change. The port must either recreate it from the DB on start, or accept the same losses.
+
+- **presence.ts:** user → voice channel, activities, ready/known flags. Rebuilt from GUILD_CREATE.
+- **channels.ts:** the guild channel cache.
+- **alerts.ts:** dedupe map (3 h), burst window, DM channel cache, gateway-down-since, presence-refused flag (gateway.ts).
+- **background.ts:** the in-flight fiber set (drained at shutdown).
+- **lifecycle.ts:** leader and shutting-down flags.
+- **scheduler.ts:** armed start timers, last tick time (`/health.clock`), stall flag.
+- **live.ts:** event queue, heartbeat, wrap-up, lobby and bird timers.
+- **gamenight.ts:** `runningRounds` (ghost-call rounds running in this process; ⚑ detached, not drained).
+- **panels.ts:** per-card semaphores.
+- **reddit.ts:** refill-running fiber and the last-ok memory (merged with the DB once per process).
+- **newsfeeds.ts:** the process-wide Reddit pacing gate (65 s).
+- **news.ts:** `running` and `testing` flags.
+- **downtime.ts:** `busy` flag, `forumNext`/`forumWait` back-off, `realmsNext`, `realmsBroken`, the set of threads already read for a quote. A restart asks the sources again at once (accepted in comments).
+- **jokes.ts:** "empty stock logged today".
+- **botvoice.ts:** queue, active flag, lone-bird candidate, deferred night start (`startLater`, up to 3 h), room names, known cached clip keys, last synth alert time.
+- **voicelink.ts:** library adapter state and outbound payload queue.
+
+---
+
+## 5. Testing
+
+### 5.1 Harness (bot/test)
+
+- **Runner:** vitest 5 + `@effect/vitest` (`it.effect`). 47 `*.test.ts` files with 554 `it`/`test` declarations; with `.each` and loops, at least **1000** tests run (floor in `scripts/gates.json`). The brief's figure of 109 test files doesn't match what's in `bot/test` (I counted with `ls test/*.test.ts`).
+- **Database:** `pg.ts` connects to a real Postgres (`TEST_DATABASE_URL` or `bot/.env.test`). Each file gets a throwaway schema `t_{time}_{rand}` with every migration applied (`"public".` rewritten, `search_path={schema},public`, citext in public). Tables are emptied per test (`tables`), with optional `setup` and `seed`. The schema is dropped at the end.
+- **fx.ts** `harness(o)`: builds the real app layer (`appLayerFor`) fresh per test with:
+  - the outbound HTTP stub: Discord answers per test via `h.override`, shared `routes` (`noVoiceState`, `lobbyOnly`, `channelExists`), and ids handed out from `firstId`;
+  - a seeded `Random` (sha1 of the test name), so shuffles and bags replay;
+  - a clock: frozen at a time and moved by `h.setTime`, `"test"` (TestClock), or live;
+  - a logfmt logger captured in `h.logs`;
+  - fake voice connector and TTS layers (`voice`, `tts` options);
+  - `h.settle`, which waits for background work (fails `StillRunning` after 10 s);
+  - `h.race`, which declares racy spots.
+  `h.provide` runs a test Effect with all of this.
+- **Recorder** (`recorder.ts`): every outbound call (method, URL, canonical body hash) in order, plus a DB dump at the end of each test, written to `test/__recordings__/{file}.test.json`. Panel PATCHes to `@original` are an unordered group. `maskNow` hides timestamps. Allowed deviations are listed with reasons in `test/recordings.allowed.json`.
+- **Assertion ledger** `test/assertions.ledger.json`: for every test, the ordered list of `expect…` matchers; `scripts/assertions.mjs --check` fails if any existing test's assertions changed, shrank or were reordered.
+- **Gates** (`scripts/gates.sh`, plan 05 `verification.md`):
+  - G1: types (tsc with the Effect language service);
+  - G2: tests ≥ floor, no `.only` or `.skip`;
+  - G3: `qcov.py`, every DB query site executed (283 sites);
+  - G4: `recordings.mjs`, recordings identical to the `baseline` tag and HEAD;
+  - G5: assertion ledger;
+  - G6: `leftovers.mjs`, promise-style leftovers and import cycles.
+  The recordings and the ledger are the strongest port oracle: they pin the exact Discord calls, bodies and DB end state for ~550 scenarios.
+
+### 5.2 QA scripts (bot/scripts, run by hand against the test bot)
+
+`target.py` picks the bot (test unless `BOT=prod`); admin secrets come from `.env.qa`. `dc.py` uses `/admin/discord`; `sql.py` runs SQL on the bot's DB. `qa_guard.require_idle()` refuses to run unless nobody is in voice, no real night is on and it's not around 17:00. QA nights use far-future days and clean up only what they made.
+
+| Script | Checks |
+|---|---|
+| qa_all.py | End to end through quiet admin routes: dedupe and planning, ask, game (split re-vote), time, start, polls, rooms, late |
+| qa_maybe_matrix.py | Every maybe/yes/no combination in every round, changes of mind during holds, each deadline kind; reads cards back from Discord |
+| qa_timing.py | Starts land on the dot; rooms wrap up 15 min after the last person leaves |
+| qa_slowpoke.py | A planned night to lock-in with three different start times |
+| qa_leaveby.py | 🏁 leave-by flows (setup, state, vote), paired with real clicks |
+| qa_late_ui.py | Late handling: setup of a started night with slips, ticks, state, an off card for 🔄 Reopen |
+| qa_rooms.py | Room lifecycle with nobody in voice (archive → delete, never joined, deleted by hand) |
+| qa_spontaneous.py | Lobby question, rooms, unplanned session lines and counting, with simulated time and stand-ins |
+| qa_stats.py | Voice tracking and the stats panel with stand-ins `qa-1..3` |
+| qa_drills.py | Fault drills (lock lost, handover, …) on the running test bot |
+| qa_soak_force.py | Forces each scheduled thing: it happens exactly once, forcing again does nothing, a container restart neither loses nor repeats it; then hundreds of ticks |
+| soak_watch.py | Polls `/bot-dev/health` every 30 s during a soak |
+| qa_admin_timing.py | Round-trip times of the admin tap routes |
+| qa_baseline.sh | Runs every suite on the test bot and collects result lines, tap timings (log grep) and memory |
+| capture_discord_errors.py | Captures real Discord error bodies into `test/fixtures/discord-errors/` |
+| setup_test_server.py, roles.py, reset_gamenight.py | Test server layout, one-off role cleanup, wipe given days (cards found by day in custom_ids, nudges by reply) |
+| export_d1.py, import-d1.ts | Historic Cloudflare D1 → Postgres migration (not needed for the port) |
+| encode_jingles.py | Builds `jingles.ts` |
+
+### 5.3 Behaviours with no test
+
+Found by grepping test files for the feature's custom_id, function or text. Many are covered only by the live QA scripts.
+
+- `gn:{day}:switch:{game}` (switch game on a set or started night): no test, no QA script found.
+- `gn:{day}:diffgame` and `gn:{day}:suggest` (game suggestion modal on the card): no test.
+- Games manager `games:add` / `games:remove` (hub): no test (hub.test only renders the panel).
+- `plan:{day}` (plan picker taps) and the `/plan` command: not found in tests (`qa_leaveby.py` plans through the admin route).
+- `/admin/discord` passthrough: no test.
+- "Older version" fallback answer and unknown slash command: no test (`tb:` retired answer is tested).
+- Meme-shame failure path (⚑ per-user claim kept): only time-driven and interruption tests of the happy path.
+- Cleanup bulk delete of more than 100 messages, the 13.5-day split and the catch-up sweep: a single path in `paths.test.ts` / `flows`; the >100 pagination is untested.
+- News card with sound vs SILENT: tested only through recordings; downtime night-time SILENT reminder: covered in downtime.test (reminder tests exist), but not the "nobody in voice" branch specifically (unknown; looked at test titles only).
+- Gateway 4014 → presences off: covered (`gateway.test.ts`). OTLP export: metrics.test only checks counters.
+- `REDDIT_SOURCE=devvit` live answer shape: only parsing tests (`embed.test.ts`, `reddit.test.ts`); trio-relay has no tests in this repo.
+- Edge TTS protocol against the real endpoint: only offline (token vectors, frame parsing); voice playback (`@discordjs/voice`) is always faked.
+- Leader handover under real blue-green: `leadership.test` (3 cases) and `qa_drills.py` only.
+
+---
+
+## 6. Work packages
+
+Dependency order. Sizes: S ≤ 1 day, M 2–4 days, L 1–2 weeks, XL > 2 weeks, for one worker who knows Rust and the framework. "Done" = the named recordings and ledger entries pass against the Rust bot. Since the TS tests drive services in-process, done means a Rust test port of those test files producing the same `__recordings__` call sequences, bodies and DB end state, plus the listed QA scripts passing against the Rust test bot.
+
+| # | Package | Modules | Needs | Done when | Size |
+|---|---|---|---|---|---|
+| 1 | **Foundations** | config, clock, json, localtime, db/db + migrations (run the existing Drizzle SQL and keep `drizzle.__drizzle_migrations`), db/schema, discord (REST client: retries, POST-no-retry, typed errors, webhooks, multipart), verify, alerts, background, metrics, lifecycle; HTTP skeleton (`/health`, `/`, 404/HEAD/body-limit/bearer semantics); **test harness** (throwaway schema per file, fake Discord with recorder in the same JSON format, frozen/test clock, seeded RNG that reproduces the TS shuffle sequence, log capture) | – | config, db, migrations, discord, discord-errors, alerts, http (non-interaction parts), metrics, time, starts (clock parts) | L |
+| 2 | **Runtime core** | leadership, scheduler (Ticker + exact timers + stall watchdog), jobs runner (order, 60 s limit), shutdown, main, gateway, channels, presence, live (event loop shell) | 1 | leadership, ticker, resilience, shutdown, gateway, presence, live, live-clock (loop parts); `qa_drills.py`, `qa_soak_force.py` restart parts | L |
+| 3 | **Interactions and small features** | interactions router + slash commands + `/admin/register`, panels, ui, hub, memes, reddit, newsfeeds (needed by reddit's embed and devvit sources), jokes, polls, snooze, roasts (bag), memeshame, `/ingest`, `/jokes*`, `/admin/refresh-memes`, `/admin/mark-posted`, `/admin/recap` | 1, 2 | interactions, memes, reddit, embed, jokes, panels, hub, roasts, overrides; poll and snooze parts of flows and paths | L |
+| 4 | **Rooms, attendance, stats, cleanup** | voice (rooms), attendance, activity, cleanup, nights, games | 1–3 | activity, discord-errors (room parts), flows and paths (room, recap and cleanup parts), time-driven (cleanup), `qa_rooms.py`, `qa_stats.py`, `qa_timing.py` (rooms) | M |
+| 5 | **Game-night core** | gamenight: stages, votes, secrecy, holds and maybes, deadlines, nudges, chases, roasts, call-off, reopen, ready now, running late, events, starts and grace, rendering of all cards and private copies, plan picker, modals; streaks; late | 1–4 | flows, paths, maybe-matrix, time, playnow, starts, ticker, streaks, traces, time-driven (night parts), interruption (night parts); `qa_all.py`, `qa_maybe_matrix.py`, `qa_slowpoke.py`, `qa_leaveby.py`, `qa_late_ui.py`, `qa_timing.py` | XL |
+| 6 | **Showing up, Coming?, ghost calls, spontaneous play** | gamenight `showedUp`/`calledIn`/`comingGone`/ghost calls (text path; voicemail audio from WP8 when present, else the text fallback), spontaneous, live wiring of early/lobby/pull-in, text helpers from lines.ts (`spokenName`, `comingLine`), `/news/names`, `/news/name`, `/admin/gamenight lobby\|ghostcall` | 2, 4, 5 | readtheroom, coming, calls, early, spontaneous, live-clock, interruption (spontaneous parts); `qa_spontaneous.py` | L |
+| 7 | **News and downtime** | newscard, news (collect, filter, ripen, queue, article, backtest), downtime (sources, cards, reminders), `/news/queue`, `/news/article`, `/admin/news` | 1–3 (newsfeeds), 2 (jobs, background) | news, downtime (text parts), embed | L |
+| 8 | **Voice playback (optional, can be left out)** | voicelink, voiceconn (Discord voice + DAVE), botvoice, tts (Edge WebSocket + Sec-MS-GEC, Gemini), edgetoken, opusogg (Ogg Opus encode, WebM→PCM), clips, jingles, voices, spoken pools in lines; ghost-call voicemail audio; `/admin/voicedrill`; downtime spoken lines | 2, 5, 6 | botvoice, tts, downtime (spoken parts), calls (voicemail audio), leadership (leave voice on term end) | L (XL if a DAVE-capable voice stack must be written) |
+
+**Leaving WP8 out:** `botVoice.say`/moments become no-ops, and `enabled` is effectively false. The voicemail falls back to its text line (already the code's failure path). `/admin/voicedrill` answers 403 or `{queued:false}`. The `voice` job does nothing. The `bot_voice` setting and the 🔇 toggle can stay (the HQ panel shows it), and `voice_clips`, `lone_birds` and `settings.voice:gemini:*` stay unused.
+
+**Riskiest packages:**
+1. **WP5 game-night core.** 3,200 lines of interlocking rules: CAS state machine, holds and deadlines with `awakeTime`, secrecy, nudge loudness and SILENT, and the exact card texts and button layouts that the recordings pin byte for byte. Most owner rules live here.
+2. **WP2 runtime core.** At-most-once posting across blue/green depends on the advisory-lock term, the uninterruptible claim → post → record regions, the shutdown order and catch-up ticks. A port that lets a claim be interrupted, or retries a POST on 5xx, posts twice.
+3. **WP6 showing up / spontaneous.** Driven by in-memory presence and timers (30 s settle, due + 500 ms timers, 1-min heartbeat), with many "never ping" rules and tidy-up claims. Hard to test without the seeded clock and RNG.
+4. **WP8 voice.** Needs Discord voice with DAVE end-to-end encryption plus an unofficial Edge TTS protocol (a token algorithm ported from Python). Rust support for DAVE is unknown (not checked); that is why WP8 is separate.
+5. **WP1 harness parity.** The recordings depend on the seeded RNG sequence (Effect `Random` seeded from sha1 of the test name, Fisher–Yates draws) and on canonical body hashing. If Rust can't reproduce the shuffle sequence, every bag-dependent recording (roasts, voice casting) needs a declared exception.
