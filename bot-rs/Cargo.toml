@@ -16,6 +16,7 @@ laravel_db = { package = "laravel-rust-database", version = "=0.2.0" }
 ed25519-dalek = "2"
 futures-core = "0.3"
 hex = "0.4"
+jiff = "1" # WP7: feed dates (RFC 2822), already in the tree through the framework
 mimalloc = "0.1"
 opus2 = "0.4"
 regex = "1"

@@ -363,6 +363,7 @@ dependencies = [
  "futures-core",
  "futures-util",
  "hex",
+ "jiff 1.1.0",
  "laravel-rust",
  "laravel-rust-database",
  "mimalloc",
