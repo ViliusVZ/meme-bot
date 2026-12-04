@@ -42,5 +42,9 @@
  },
  "interruption.test.json": {
   "🐦 the lone early bird: interrupted during its claim, the line is still queued (once per night, never claimed and lost)": "Runs after WP7's news cases, which this file doesn't port yet: in Node they leave news_stories, news_cache and one settings row (news_writer) in tables this file doesn't empty, where Rust still has the early start's four game-night settings. Same: every call, and the lone bird's own rows (lone_birds, voice_segments, game_nights, games, fleeting, memes)."
+ },
+ "time-driven.test.json": {
+  "two of us in the Lobby: the question comes after 30 s, not before": "Test-clock scheduling: the Live loop handles the snapshot's moves in a different clock step (Node's beat lands at +29 s, Rust's at +31 s), so voice_segments.last_seen differs. The calls (one question to #game-night after 30 s, none before) and the lobby_prompts row are the same.",
+  "a job that hangs is cut off after 60 s and reported once; the jobs after it still run": "The alert DM's body: Node appends the JS stack trace of the timeout; Rust has none. One DM, same first line and job name; the second cut-off is counted, not re-sent, on both. Rust also leaves the cut-off statement waiting on the lock (1 waiting, Node 0): reported to WP2."
  }
 }

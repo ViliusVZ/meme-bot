@@ -18,9 +18,13 @@
  },
  "two of us in the Lobby: the question comes after 30 s, not before": {
   "calls": [
-   "-- not ported --"
+   "POST https://discord.com/api/v10/channels/gn/messages e2565c7c8696"
   ],
-  "db": {}
+  "db": {
+   "games": "8:a906c10ebcec",
+   "lobby_prompts": "1:9534426ff779",
+   "voice_segments": "2:3a4f75c706ca"
+  }
  },
  "a private copy follows its card for 14 minutes after the last tap, then it's let go": {
   "calls": [
@@ -71,9 +75,19 @@
  },
  "a job that hangs is cut off after 60 s and reported once; the jobs after it still run": {
   "calls": [
-   "-- not ported --"
+   "GET https://www.reddit.com/r/ProgrammerHumor/top/.rss?t=week&limit=100 -",
+   "GET https://discord.com/api/v10/guilds/guild/channels -",
+   "POST https://discord.com/api/v10/users/@me/channels e68e7f1412ff",
+   "POST https://discord.com/api/v10/channels/90001/messages 3b3041862825",
+   "GET https://discord.com/api/v10/users/@me -",
+   "GET https://discord.com/api/v10/channels/gn/messages?limit=100 -",
+   "GET https://discord.com/api/v10/guilds/guild/channels -"
   ],
-  "db": {}
+  "db": {
+   "games": "8:a906c10ebcec",
+   "recaps": "1:79498e3fd9ad",
+   "settings": "1:cf6f23e23099"
+  }
  },
  "alerts: the window is 3 hours, not 2: the same problem at 2 h is still only counted": {
   "calls": [

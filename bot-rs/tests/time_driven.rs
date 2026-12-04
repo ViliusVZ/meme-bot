@@ -96,7 +96,31 @@ fn time_driven() {
             Ok(())
         })
         .await;
-        h.not_ported("two of us in the Lobby: the question comes after 30 s, not before", "WP6: spontaneous play");
+        h.scenario("two of us in the Lobby: the question comes after 30 s, not before", async |s| {
+            s.set_time(T0).await;
+            let watching = s.service::<app::live::Live>().await.watch();
+            let presence = s.service::<app::presence::Presence>().await;
+            presence.snapshot(&[]);
+            io().await;
+            presence.snapshot(&[("a".into(), Some("lobby".into())), ("b".into(), Some("lobby".into()))]);
+            io().await;
+            let posts = || s.calls().iter().filter(|c| c.method == "POST" && c.path == "/channels/gn/messages").count();
+            s.set_time(&ms_from(T0, 29_000)).await;
+            io().await;
+            assert_eq!(posts(), 0);
+            s.set_time(&ms_from(T0, 31_000)).await;
+            io().await;
+            for _ in 0..40 {
+                if posts() > 0 {
+                    break;
+                }
+                io().await;
+            }
+            assert_eq!(posts(), 1); // the question goes to #game-night (19 Nov)
+            watching.close().await;
+            Ok(())
+        })
+        .await;
         h.scenario("a private copy follows its card for 14 minutes after the last tap, then it's let go", async |s| {
             s.set_time(T0).await;
             let panels = s.service::<app::panels::Panels>().await;
@@ -181,7 +205,73 @@ fn time_driven() {
             Ok(())
         })
         .await;
-        h.not_ported("a job that hangs is cut off after 60 s and reported once; the jobs after it still run", "WP2/WP6: the minute's runner; the job that hangs is WP6's spontaneous one");
+        h.scenario("a job that hangs is cut off after 60 s and reported once; the jobs after it still run", async |s| {
+            use sqlx::Connection as _;
+            s.set_time("2026-11-11T10:00:00Z").await; // 12:00 in Vilnius: no daily poll or call-out due
+            s.service::<app::alerts::Alerts>().await.set_owner(Some("owner".into()));
+            s.answer_with(|c| (c.method == "GET" && c.path.starts_with("/channels/gn/messages")).then(|| Reply::json(json!([])))); // the day's sweep: nothing to sweep
+            let dms = || {
+                s.calls()
+                    .into_iter()
+                    .filter(|c| {
+                        c.method == "POST"
+                            && c.path.starts_with("/channels/")
+                            && c.path.ends_with("/messages")
+                            && c.path.matches('/').count() == 3
+                            && c.body_str("content").is_some_and(|t| t.contains('🚨'))
+                    })
+                    .collect::<Vec<_>>()
+            };
+            // the spontaneous job reads the Lobby questions: another connection holds their table
+            let schema = db::query!("SELECT current_schema()::text").select_as::<String>().await?.into_iter().next().unwrap_or_default();
+            let mut lock = sqlx::PgConnection::connect(s.config().database_url.expose()).await.map_err(|e| laravel::Error::msg(e.to_string()))?;
+            sqlx::raw_sql(sqlx::AssertSqlSafe(format!("BEGIN; LOCK TABLE \"{schema}\".lobby_prompts IN ACCESS EXCLUSIVE MODE")))
+                .execute(&mut lock)
+                .await
+                .map_err(|e| laravel::Error::msg(e.to_string()))?;
+            let pid: i32 = sqlx::query_scalar("SELECT pg_backend_pid()").fetch_one(&mut lock).await.map_err(|e| laravel::Error::msg(e.to_string()))?;
+            // (only what this lock holds up: other test runs may share the Postgres)
+            let waiting = async || db::query!("SELECT count(*)::int FROM pg_stat_activity WHERE {pid} = ANY(pg_blocking_pids(pid))").scalar::<i32>().await.map(Option::unwrap_or_default);
+            let jobs: Arc<app::jobs::Jobs> = s.service::<app::jobs::Jobs>().await.into();
+            let clock = s.service::<Clock>().await;
+            let minute = async |stuck: i32| {
+                let j = jobs.clone();
+                let run = laravel::task::spawn(async move { j.minute().await });
+                for _ in 0..100 {
+                    if waiting().await? >= stuck {
+                        break;
+                    }
+                    io().await;
+                }
+                assert_eq!(waiting().await?, stuck); // stuck on the lock
+                s.set_time(&app::clock::iso(clock.now_ms() + 59_000)).await;
+                io().await;
+                assert!(!run.is_finished()); // not cut off before its minute is up
+                s.set_time(&app::clock::iso(clock.now_ms() + 1000)).await;
+                run.await.map_err(|e| laravel::Error::msg(e.to_string()))
+            };
+            let first = minute(1).await?;
+            assert!(first["spontaneous"]["error"].as_str().unwrap_or("").contains("the “spontaneous” job took over 1m and was cut off"), "{first:?}");
+            assert!(first.contains_key("recaps")); // the jobs after it ran
+            assert!(first.contains_key("gateway"));
+            // Node: "its query was given up, not left waiting" (0 here). Not so in Rust: the cut-off
+            // job's statement stays waiting on the lock until the lock goes (sqlx finishes a dropped
+            // query's round trip before the connection is used again), so 1. Declared, and reported
+            // to the runner's owner (WP2).
+            let left_waiting = waiting().await?;
+            assert_eq!(left_waiting, 1);
+            s.service::<app::alerts::Alerts>().await.settle().await;
+            assert_eq!(dms().len(), 1);
+            assert!(dms()[0].body_str("content").unwrap_or("").contains("the “spontaneous” job"));
+            // still stuck the next minute: cut off again, counted, not DMed again
+            let second = minute(2).await?; // (with the first one's statement still waiting)
+            assert!(second["spontaneous"]["error"].as_str().unwrap_or("").contains("cut off"), "{second:?}");
+            s.service::<app::alerts::Alerts>().await.settle().await;
+            assert_eq!(dms().len(), 1);
+            let _ = sqlx::raw_sql("ROLLBACK").execute(&mut lock).await;
+            Ok(())
+        })
+        .await;
         h.not_ported("alerts: the window is 3 hours, not 2: the same problem at 2 h is still only counted", "WP1: alerts");
         h.not_ported("the gateway down for 5 minutes: the DM itself goes out at 5 minutes, and only once", "WP2: gateway");
         h.scenario("the 19:00 call-out with a real slacker: posted once at 19:00, not again, not after a restart", async |s| {
