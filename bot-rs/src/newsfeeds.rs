@@ -915,7 +915,23 @@ impl RedditNews {
         match result {
             Err(_) => Err(FeedFailure::Timeout),
             Ok(Err(e)) => Err(FeedFailure::Network(e.to_string())),
-            Ok(Ok(res)) if res.status != 200 => Err(FeedFailure::Status { url: url.to_owned(), status: res.status }),
+            Ok(Ok(res)) if res.status != 200 => {
+                // what Reddit said besides the status (debug: the test bot's LOG_LEVEL turns it on)
+                let h = |n: &str| res.header(n).unwrap_or("-").to_owned();
+                let text = res.text();
+                tracing::debug!(
+                    status = res.status,
+                    server = h("server"),
+                    content_type = h("content-type"),
+                    used = h("x-ratelimit-used"),
+                    remaining = h("x-ratelimit-remaining"),
+                    reset = h("x-ratelimit-reset"),
+                    timing = h("server-timing"),
+                    "reddit refused {url}: {}",
+                    text.chars().take(200).collect::<String>().replace('\n', " ")
+                );
+                Err(FeedFailure::Status { url: url.to_owned(), status: res.status })
+            }
             Ok(Ok(res)) => Ok(res.text()),
         }
     }

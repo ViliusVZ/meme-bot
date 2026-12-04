@@ -36,6 +36,10 @@ struct Keep(Logs);
 
 impl<S: Subscriber> Layer<S> for Keep {
     fn on_event(&self, event: &Event<'_>, _ctx: Context<'_, S>) {
+        // Node's logger starts at Info (Effect's default minimum), so its recordings hold no debug lines
+        if *event.metadata().level() > tracing::Level::INFO {
+            return;
+        }
         let mut fields = Fields::default();
         event.record(&mut fields);
         let mut line = format!("level={} message={}", event.metadata().level(), quote(&fields.message));

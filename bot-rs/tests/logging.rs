@@ -16,6 +16,8 @@ fn logging() {
             tracing::info!("leader: took over");
             tracing::info!(what = "gn:2026-11-11:yes", who = "vithis", "interaction 412 ms");
             tracing::info!("token {:?}", Secret::new("discord-secret-token"));
+            // below Info is not kept: Node logs from Info up (Effect's default minimum)
+            tracing::debug!("reddit refused something");
             let lines = s.logs();
             assert_eq!(lines.len(), 3, "{lines:?}");
             assert!(lines[0].starts_with("level=INFO ") && lines[0].contains(r#"message="leader: took over""#), "{}", lines[0]);
