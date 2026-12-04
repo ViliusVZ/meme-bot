@@ -393,7 +393,8 @@ async fn stories_where(condition: &str, binds: Vec<Value>) -> laravel::Result<Ve
         q = match b {
             Value::String(s) => q.bind(s),
             Value::Number(n) => q.bind(n.as_i64().unwrap_or(0)),
-            Value::Array(items) => q.bind(items.iter().map(|v| v.as_str().unwrap_or_default().to_owned()).collect::<Vec<String>>()),
+            // a list goes as JSON text (laravel binds a Vec as jsonb, which `= ANY` won't take): the SQL unpacks it with `ids($n)`
+            v @ Value::Array(_) => q.bind(crate::json::json_text(&v)),
             _ => q,
         };
     }
@@ -707,8 +708,18 @@ impl News {
         &self.config.news_subreddits
     }
 
+    /// news.ts's `save`: a new row gets the column default (the database's `now()`), a replaced one
+    /// the bot's clock (`onConflictDoUpdate({ set: { value, updated_at: at } })`).
     async fn save(&self, key: &str, value: &Value) -> laravel::Result<()> {
-        settings::put(&self.clock, key, value).await
+        let text = crate::json::json_text(value);
+        let at = self.clock.now_iso();
+        db::query!(
+            "INSERT INTO settings (key, value) VALUES ({key}, {text}::jsonb)
+             ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = {at}::timestamptz"
+        )
+        .insert()
+        .await?;
+        Ok(())
     }
 
     async fn read<T: for<'de> Deserialize<'de>>(key: &str) -> laravel::Result<Option<T>> {
@@ -954,7 +965,7 @@ impl News {
                 unique.push(id);
             }
         }
-        let known: HashMap<String, Story> = stories_where("id = ANY($1)", vec![json!(unique)]).await?.into_iter().map(|s| (s.id.clone(), s)).collect();
+        let known: HashMap<String, Story> = stories_where("id = ANY(ARRAY(SELECT jsonb_array_elements_text($1::jsonb)))", vec![json!(unique)]).await?.into_iter().map(|s| (s.id.clone(), s)).collect();
         let mut removed = HashSet::new();
         let mut rows: Vec<Story> = Vec::new();
         let mut have: HashSet<String> = HashSet::new();
@@ -1047,8 +1058,8 @@ impl News {
         if ids.is_empty() {
             return Ok(());
         }
-        let ids = ids.to_vec();
-        db::query!("UPDATE news_stories SET state = {state}, reason = {reason} WHERE id = ANY({ids})").update().await?;
+        let ids = crate::json::json_text(&json!(ids));
+        db::query!("UPDATE news_stories SET state = {state}, reason = {reason} WHERE id = ANY(ARRAY(SELECT jsonb_array_elements_text({ids}::jsonb)))").update().await?;
         Ok(())
     }
 
@@ -1068,7 +1079,7 @@ impl News {
     }
 
     async fn merge(&self, t: i64) -> laravel::Result<usize> {
-        let open = stories_where("state = ANY($1) AND created_at >= $2", vec![json!(["candidate", "ready", "posted"]), json!(t - 7 * DAY_SEC)]).await?;
+        let open = stories_where("state = ANY(ARRAY(SELECT jsonb_array_elements_text($1::jsonb))) AND created_at >= $2", vec![json!(["candidate", "ready", "posted"]), json!(t - 7 * DAY_SEC)]).await?;
         let mut order: Vec<String> = Vec::new();
         let mut groups: HashMap<String, Vec<&Story>> = HashMap::new();
         for s in &open {

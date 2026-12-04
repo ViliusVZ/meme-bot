@@ -96,10 +96,10 @@
   "db": {}
  },
  "POST /admin/news: a bad token, and with no news channel configured an empty answer and nothing fetched": {
-  "calls": [
-   "-- not ported --"
-  ],
-  "db": {}
+  "calls": [],
+  "db": {
+   "games": "8:44c5a8b0c098"
+  }
  },
  "the admin lobby action runs the early birds too, as live.ts does (plan 07's QA)": {
   "calls": [

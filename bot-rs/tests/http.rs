@@ -88,7 +88,16 @@ fn http() {
         ] {
             h.not_ported(name, WP3);
         }
-        h.not_ported("POST /admin/news: a bad token, and with no news channel configured an empty answer and nothing fetched", "WP7: /admin/news");
+        // WP7
+        h.scenario("POST /admin/news: a bad token, and with no news channel configured an empty answer and nothing fetched", async |s| {
+            let bad = s.app.post("/admin/news").token("i").json(json!({})).await;
+            bad.assert_status(401);
+            assert_eq!(bad.text(), "nope");
+            s.app.post("/admin/news").token("a").json(json!({ "fallback": true })).await.assert_status(200).assert_exact_json(json!({}));
+            assert!(s.calls().is_empty());
+            Ok(())
+        })
+        .await;
         h.not_ported("the admin lobby action runs the early birds too, as live.ts does (plan 07's QA)", WP3);
     });
 }

@@ -15,8 +15,9 @@
 //! gets a reminder an hour before, replying to the card. The card and the reminder are not silent
 //! and mention the three of us (once each per downtime; edits notify nobody).
 //!
-//! The line said aloud when a card or a reminder goes out is botvoice.ts's and lines.ts's (WP8):
-//! it goes through [`Aloud`], which WP8 registers; until then nothing is said.
+//! The line said aloud when a card or a reminder goes out is the bot's voice's (botvoice.ts, WP8):
+//! it goes through [`Aloud`] (botvoice.ts `say`), which WP8 registers; until then nothing is said.
+//! The lines themselves ([`spoken_for`]) are lines.rs's.
 
 use std::collections::HashSet;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -541,13 +542,25 @@ pub fn reminder_text(start: i64, end: Option<i64>, trio: &[String]) -> String {
     format!("⏰ WoW Forever goes down <t:{start}:R> (<t:{start}:t>){lasting}.{ping}")
 }
 
-/// The bot's voice for the downtime lines (botvoice.ts and lines.ts `DOWNTIME`, WP8).
+/// What's said aloud when a card goes out (`spokenFor`): plain, no emoji or markdown.
+#[must_use]
+pub fn spoken_for(i: &Incident, now: i64) -> String {
+    use crate::lines::downtime as line;
+    match (i.kind(), i.start_at) {
+        (Kind::Players, _) => line::PLAYERS.into(),
+        (Kind::Realms, _) => line::REALMS.into(),
+        (Kind::Notice, None) => line::LATER.into(),
+        (Kind::Notice, Some(s)) if s <= now => line::NOW.into(),
+        (Kind::Notice, Some(s)) if s - now <= 2 * 3600 => line::SOON.replacen("{when}", &spoken_in(s - now), 1),
+        (Kind::Notice, Some(_)) => line::LATER.into(),
+    }
+}
+
+/// The bot's voice (botvoice.ts `say`, WP8): one line in a voice channel, through its 🔇 toggle.
 #[async_trait]
 pub trait Aloud: Send + Sync {
-    /// Say the card's line (`spokenFor`) in `channel`; true when it was queued.
-    async fn card(&self, channel: &str, incident: &Incident, now: i64, what: &str) -> bool;
-    /// Say the reminder's line (`DOWNTIME.soon` with [`spoken_in`] of `secs`); true when queued.
-    async fn reminder(&self, channel: &str, secs: i64, what: &str) -> bool;
+    /// Say `line` in `channel`; true when it was queued (a failure is logged, and false).
+    async fn say(&self, channel: &str, line: &str, what: &str) -> bool;
 }
 
 // ---------------------------------------------------------------- the service
@@ -1201,7 +1214,7 @@ impl Downtime {
                 out.push("posted", key.clone());
                 tracing::info!("downtime: posted {key} {id}");
                 if let (Some(aloud), Some(channel)) = (&self.aloud, self.our_channel())
-                    && aloud.card(&channel, &i, t, &format!("downtime {key}")).await
+                    && aloud.say(&channel, &spoken_for(&i, t), &format!("downtime {key}")).await
                 {
                     out.push("spoken", key.clone());
                 }
@@ -1245,7 +1258,7 @@ impl Downtime {
             }
             out.push("reminded", key.clone());
             if let (Some(aloud), Some(channel)) = (&self.aloud, self.our_channel())
-                && aloud.reminder(&channel, s - t, &format!("downtime reminder {key}")).await
+                && aloud.say(&channel, &crate::lines::downtime::SOON.replacen("{when}", &spoken_in(s - t), 1), &format!("downtime reminder {key}")).await
             {
                 out.push("spoken", format!("{key} reminder"));
             }

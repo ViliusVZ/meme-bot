@@ -279,10 +279,10 @@
   "db": {}
  },
  "the spoken lines: plain, no emoji or markdown": {
-  "calls": [
-   "-- not ported --"
-  ],
-  "db": {}
+  "calls": [],
+  "db": {
+   "games": "8:44c5a8b0c098"
+  }
  },
  "the replay (test bot only): the notice, then gone; elsewhere it isn't there": {
   "calls": [

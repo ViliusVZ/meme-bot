@@ -9,7 +9,7 @@ use app::background::Background;
 use app::clock::{Clock, parse_ms};
 use app::config::AppConfig;
 use app::discord::{DiscordApi, IS_COMPONENTS_V2};
-use app::downtime::{Downtime, FORUM, FORUM_LATEST, ForumTopic, LAUNCHER, REALMS, ReplayInput, Window, burst_of, is_downtime_notice, notice_window, quoted_notice};
+use app::downtime::{Downtime, FORUM, FORUM_LATEST, ForumTopic, Incident, LAUNCHER, REALMS, ReplayInput, Window, burst_of, is_downtime_notice, notice_window, quoted_notice, spoken_for};
 use app::localtime::LocalTime;
 use app::newscard::SILENT;
 use app::outbound::Outbound;
@@ -512,9 +512,23 @@ fn downtime() {
         // ---------------------------------------------------------------- aloud
         h.not_ported(
             "said aloud where we are when the card goes out, only with someone in voice and the 🔇 toggle on",
-            "WP8: the bot's voice (botvoice.ts) and its lines (lines.ts DOWNTIME); downtime.rs says them through its Aloud hook",
+            "WP8: the bot's voice (botvoice.ts: its queue, the 🔇 toggle, the voice connection); downtime.rs says spoken_for's line through its Aloud hook",
         );
-        h.not_ported("the spoken lines: plain, no emoji or markdown", "WP8: spokenFor is built from lines.ts DOWNTIME; spoken_in and lasting are in downtime.rs, the line itself is WP8's");
+        h.scenario("the spoken lines: plain, no emoji or markdown", async |_| {
+            let base = Incident { source: "launcher".into(), state: "open".into(), notice: Some(EN_GB.into()), start_at: Some(s_), end_at: Some(e_), last_seen: s_, ..Incident::default() };
+            assert_eq!(spoken_for(&base, s_ - 30 * 60), "Heads up: WoW servers go down for maintenance in about 30 minutes.");
+            assert_eq!(spoken_for(&base, s_ - 60 * 60), "Heads up: WoW servers go down for maintenance in about 1 hour.");
+            assert_eq!(spoken_for(&base, s_ + 60), "Heads up: WoW servers are down for maintenance right now.");
+            assert_eq!(spoken_for(&base, s_ - 5 * 3600), "Heads up: Blizzard announced WoW server maintenance. Details in the news channel.");
+            assert_eq!(spoken_for(&Incident { notice: None, source: "forum".into(), ..base.clone() }, s_), "Heads up: players say the WoW servers are going down.");
+            for at in [s_ - 30 * 60, s_ + 60, s_ - 5 * 3600] {
+                let line = spoken_for(&base, at);
+                // no markdown, and no emoji (every character is plain ASCII)
+                assert!(line.is_ascii() && !line.contains(['*', '_', '#', '<', '>', '`']), "{line}");
+            }
+            Ok(())
+        })
+        .await;
 
         // ---------------------------------------------------------------- the test bot's replay
         h.scenario("the replay (test bot only): the notice, then gone; elsewhere it isn't there", async |s| {
