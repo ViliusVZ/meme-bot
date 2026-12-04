@@ -82,6 +82,7 @@ pub fn configure() -> ApplicationBuilder {
                 jobs.register("wow-news", move || { let n = news.clone(); async move { n.check().await.map_err(crate::alerts::Problem::error) } });
                 jobs.register("downtime", move || std::future::ready(Ok(downtime.check())));
                 crate::gamenight::register_jobs(&jobs, &app.resolve::<crate::gamenight::GameNight>().await?, &app.resolve::<crate::late::LateSlips>().await?);
+                { let voice = app.resolve::<crate::botvoice::BotVoice>().await?; jobs.register("voice", move || { let voice = voice.clone(); async move { voice.prewarm().await.map(|n| serde_json::json!(n)).map_err(crate::alerts::Problem::error) } }); }
                 jobs.register("gateway", move || std::future::ready(Ok(alerts.watch_gateway(presence.is_ready()).map_or_else(|| serde_json::json!({}), |mins| serde_json::json!({ "gatewayDown": mins })))));
                 crate::voice::register_jobs(&jobs, &app).await?; // WP4: rooms, recaps, cleanup
                 Ok(jobs)
@@ -101,6 +102,7 @@ pub fn configure() -> ApplicationBuilder {
             app.singleton_as(async |_| Ok(Arc::new(crate::outbound::LiveWebSockets) as Arc<dyn crate::outbound::WebSockets>));
             app.singleton_as(async |app| Ok(Arc::new(crate::tts::LiveTts::new((*app.resolve::<Clock>().await?).clone(), app.resolve::<dyn Outbound>().await?, app.resolve::<dyn crate::outbound::WebSockets>().await?, app.resolve::<AppConfig>().await?.gemini_api_key.clone())) as Arc<dyn crate::tts::Tts>));
             app.singleton(async |app| Ok(crate::clips::Clips::new(app.resolve::<dyn crate::tts::Tts>().await?, (*app.resolve::<Clock>().await?).clone())));
+            crate::botvoice::services(app);
         })
         .with_ticks(|ticks, _| {
             // ---- WP2: the leader's term (the gateway, the minute clock, live voice), and shutdown
@@ -122,6 +124,8 @@ pub fn configure() -> ApplicationBuilder {
             routing.routes(|r| { routes::interactions::routes(r); routes::admin::routes(r); routes::jokes::routes(r); });
             // ---- WP7: /news/*
             routing.routes(routes::news::routes);
+            // ---- WP8: /admin/voicedrill
+            routing.routes(routes::voicedrill::routes);
         })
         .booted(async |app| {
             // a missing variable stops startup, naming them all (config.ts)
