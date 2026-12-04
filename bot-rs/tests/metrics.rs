@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use app::background::Background;
-use app::metrics::{ALERTS_HELD, ALERTS_SENT, BACKGROUND_IN_FLIGHT, DISCORD_CALLS, Metrics};
+use app::metrics::{ALERTS_HELD, ALERTS_SENT, BACKGROUND_IN_FLIGHT, DISCORD_CALLS, JOB_TIME, JOBS_FAILED, JOBS_RUN, Metrics};
 use app::testing::{ClockMode, Harness, Options, Reply, Stub};
 use serde_json::json;
 
@@ -65,16 +65,23 @@ fn metrics() {
         ..Options::default()
     };
     Harness::run("metrics.test.json", options, async |h| {
-        h.stand_in(
-            "a minute counts each job run and how long it took; a failing job is counted as failed",
-            "WP2: the minute's job runner",
-            async |s| {
-                // the minute's Reddit refill (reddit.ts) noted its time
-                let at = 1_793_927_100_000_i64;
-                let clock = s.service::<app::clock::Clock>().await;
-                app::settings::put(&clock, "reddit_refill", &json!({ "ok": at, "tried": at })).await
-            },
-        )
+        h.scenario("a minute counts each job run and how long it took; a failing job is counted as failed", async |s| {
+            s.answer_with(|c| {
+                if c.path == "/users/@me" {
+                    return Some(Reply::json(json!({ "id": "bot" })));
+                }
+                (c.method == "GET" && c.path.starts_with("/channels/gn/messages")).then(|| Reply::status(403, json!({ "message": "Missing Access", "code": 50001 })))
+            });
+            let metrics = s.service::<Metrics>().await;
+            let (run, failed, ok) = (metrics.counted(JOBS_RUN, &[("job", "gateway")]), metrics.counted(JOBS_FAILED, &[("job", "cleanup")]), metrics.counted(JOBS_FAILED, &[("job", "gateway")]));
+            let timed = metrics.timed(JOB_TIME, &[("job", "gateway")]);
+            s.service::<app::jobs::Jobs>().await.minute().await;
+            assert_eq!(metrics.counted(JOBS_RUN, &[("job", "gateway")]), run + 1);
+            assert_eq!(metrics.timed(JOB_TIME, &[("job", "gateway")]), timed + 1);
+            assert_eq!(metrics.counted(JOBS_FAILED, &[("job", "cleanup")]), failed + 1);
+            assert_eq!(metrics.counted(JOBS_FAILED, &[("job", "gateway")]), ok); // one that worked isn't
+            Ok(())
+        })
         .await;
 
         h.scenario("Discord calls are counted by outcome: ok, or the error's name", async |s| {

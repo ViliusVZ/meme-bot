@@ -9,15 +9,29 @@
 //! `uninterruptible`) runs in a task of its own and goes on. Node's interrupt waited for that region
 //! to end; an aborted task's handle doesn't, so "everything is done" is waited for (up to 10 s).
 //!
-//! WP5's part is game night's sequences: the late slips (an ETA, the late watcher's), the card, the
-//! start, the roast, a night locked in, the re-nudge, a hold resumed, the two last calls. The other
-//! packages' sequences are named with their owners.
+//! Every sequence of the Node file is here: game night's (WP5), spontaneous play's (WP6), the rooms
+//! and the 03:00 sweep (WP4), the meme jobs, the meme call-out and /meme (WP3), and the news cards
+//! (WP7).
 
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, LazyLock};
 use std::time::{Duration, Instant};
 
+use app::activity::Activity;
+use app::alerts::Alerts;
 use app::attendance::Attendances;
+use app::background::Background;
+use app::cleanup::{Cleanup, snowflake_at};
+use app::config::AppConfig;
+use app::discord::DiscordApi;
+use app::interactions::Interactions;
+use app::localtime::LocalTime;
+use app::memes::MemePosts;
+use app::memeshame::MemeShame;
+use app::news::{ArticleInput, News};
+use app::newsfeeds::RedditNews;
+use app::outbound::Outbound;
+use app::voice::{OpenOptions, Voice};
 use app::botvoice::BotVoice;
 use app::gamenight::{GameNight, Pending};
 use app::late::LateSlips;
@@ -25,7 +39,7 @@ use app::leadership::Speech;
 use app::live::{Change, Where};
 use app::presence::{Activity as Playing, Presence};
 use app::spontaneous::Spontaneous;
-use app::testing::{ClockMode, Harness, Options, Reply, Scenario, Stub, lobby_only, no_voice_state};
+use app::testing::{Call, ClockMode, Harness, Options, Reply, Scenario, Stub, lobby_only, no_voice_state};
 use laravel::db;
 use serde_json::{Value, json};
 
@@ -96,7 +110,22 @@ enum Seq {
     LobbyClosed,
     SessionWrapped,
     EarlyStart,
+    // WP4: a new room, the 03:00 sweep
+    Room,
+    Sweep,
+    // WP3: the weekly games recap, the meme call-out, the daily meme, the Meme of the Week
+    WeeklyRecap,
+    MemeCallOut,
+    DailyMeme,
+    MemeOfTheWeek,
+    // WP7: a WoW news card, a backtest card posted on the test bot
+    NewsCard,
+    BacktestCard,
 }
+
+/// The sweep's card: yesterday's, 15:00 UTC.
+static SWEEP_CARD: LazyLock<String> = LazyLock::new(|| snowflake_at(app::clock::parse_ms("2026-11-05T15:00:00Z"), 1));
+static SWEEP_DELETE: LazyLock<String> = LazyLock::new(|| format!("/channels/gn/messages/{}", *SWEEP_CARD));
 
 impl Seq {
     fn claim(self) -> Trig {
@@ -117,6 +146,12 @@ impl Seq {
             Self::LobbyClosed => trig("lobby_prompts", "UPDATE", Some("NEW.state = 'expired'")),
             Self::SessionWrapped => trig("sessions", "UPDATE", Some("NEW.finished AND NOT OLD.finished")),
             Self::EarlyStart => trig("game_nights", "UPDATE", Some("NEW.reminded AND NOT OLD.reminded")),
+            Self::Room => trig("rooms", "INSERT", None),
+            Self::Sweep | Self::WeeklyRecap | Self::MemeOfTheWeek => trig("recaps", "INSERT", None),
+            Self::MemeCallOut => trig("recaps", "INSERT", Some("NEW.period LIKE 'meme-shame:%'")),
+            Self::DailyMeme => trig("memes", "UPDATE", Some("OLD.post_kind IS NULL AND NEW.post_kind IS NOT NULL")),
+            Self::NewsCard => trig("news_stories", "UPDATE", Some("NEW.state = 'posted' AND OLD.state = 'ready'")),
+            Self::BacktestCard => trig("news_cache", "INSERT", Some("NEW.key LIKE 'bt:posted:%'")),
         }
     }
 
@@ -136,17 +171,36 @@ impl Seq {
             Self::LobbyClosed => None,
             Self::SessionWrapped => Some(trig("sessions", "UPDATE", Some("NEW.line IS DISTINCT FROM OLD.line"))),
             Self::EarlyStart => Some(trig("games", "UPDATE", None)),
+            Self::Room => Some(trig("rooms", "UPDATE", Some("OLD.channel_id LIKE 'pending:%'"))),
+            Self::Sweep => Some(trig("game_nights", "UPDATE", Some("OLD.message_id IS NOT NULL AND NEW.message_id IS NULL"))),
+            Self::WeeklyRecap | Self::MemeCallOut | Self::MemeOfTheWeek => None,
+            Self::DailyMeme => Some(trig("memes", "UPDATE", Some("OLD.message_id IS NULL AND NEW.message_id IS NOT NULL"))),
+            Self::NewsCard => Some(trig("news_stories", "UPDATE", Some("OLD.message_id = 'posting' AND NEW.message_id <> 'posting'"))),
+            Self::BacktestCard => Some(trig("news_cache", "UPDATE", Some("NEW.key LIKE 'bt:posted:%'"))),
         }
     }
 
     fn post(self) -> (&'static str, &'static str) {
         match self {
             Self::LockedIn => ("POST", "/guilds/guild/scheduled-events"),
-            Self::ReadyRoom | Self::AutoMove | Self::Pick => ("POST", "/guilds/guild/channels"),
+            Self::ReadyRoom | Self::AutoMove | Self::Pick | Self::Room => ("POST", "/guilds/guild/channels"),
+            Self::Sweep => ("DELETE", SWEEP_DELETE.as_str()),
+            Self::MemeCallOut | Self::DailyMeme | Self::MemeOfTheWeek => ("POST", "/channels/memes/messages"),
+            Self::NewsCard | Self::BacktestCard => ("POST", "/channels/news/messages"),
             Self::PullIn => ("PATCH", "/guilds/guild/members/a"),
             Self::LobbyClosed => ("DELETE", "/channels/gn/messages/q1"),
             Self::SessionWrapped => ("PATCH", "/channels/gn/messages/line-v"),
             _ => ("POST", "/channels/gn/messages"),
+        }
+    }
+
+    /// The sequence's own answers (set in its setup), which still answer while its post is held.
+    fn answer(self, c: &Call) -> Option<Reply> {
+        match self {
+            // the gn channel's history: the bot, and yesterday's card by it
+            Self::Sweep if c.path == "/users/@me" => Some(Reply::json(json!({ "id": "bot" }))),
+            Self::Sweep if c.method == "GET" && c.path.starts_with("/channels/gn/messages") => Some(Reply::json(json!([{ "id": *SWEEP_CARD, "author": { "id": "bot" } }]))),
+            _ => None,
         }
     }
 
@@ -266,6 +320,77 @@ impl Seq {
                 }
                 s.service::<Presence>().await.snapshot(&seats(&TRIO.map(|u| (u, Some("lobby")))));
             }
+            Self::Room => {}
+            Self::WeeklyRecap => {
+                fresh().await?;
+                s.set_time("2026-11-09T08:05:00Z").await; // Monday 10:05
+                let at = app::clock::parse_ms("2026-11-06T17:00:00Z") / 1000;
+                let end = at + 7200;
+                for u in ["a", "b"] {
+                    db::query!("INSERT INTO voice_segments (user_id, channel_id, game, started_at, last_seen, ended_at, open) VALUES ({u}, 'r1', 'R.E.P.O.', {at}, {end}, {end}, false)").insert().await?;
+                }
+            }
+            Self::MemeCallOut => {
+                fresh().await?;
+                for i in 0..5 {
+                    let (id, day, msg) = (format!("t3_d{i}"), format!("2026-11-0{}", 5 - i), format!("msg{i}"));
+                    let (published, posted_at, voted_at) = (format!("{day}T08:00:00Z"), format!("{day}T10:00:00.000Z"), format!("{day}T11:00:00.000Z"));
+                    db::query!(
+                        "INSERT INTO memes (id, title, image, link, author, published, ingested_at, post_kind, day, posted_at, channel_id, message_id)
+                         VALUES ({id}, 'd', 'i', 'l', 'u', {published}, 'x', 'daily', {day}, {posted_at}, 'memes', {msg})"
+                    )
+                    .insert()
+                    .await?;
+                    for u in ["a", "c"] {
+                        db::query!("INSERT INTO votes (meme_id, user_id, kind, voted_at) VALUES ({id}, {u}, 'lol', {voted_at})").insert().await?;
+                    }
+                }
+                s.set_time("2026-11-06T17:05:00Z").await; // Friday 19:05: b hasn't voted on any
+            }
+            Self::Sweep => {
+                fresh().await?;
+                s.set_time("2026-11-06T01:05:00Z").await; // Friday 03:05
+                let card = SWEEP_CARD.as_str();
+                db::query!("INSERT INTO game_nights (day, stage, message_id) VALUES ('2026-11-05', 'off', {card})").insert().await?;
+                s.answer_with(move |c| self.answer(c));
+            }
+            Self::DailyMeme => {
+                fresh_memes().await?;
+                s.set_time("2026-11-10T11:00:00Z").await; // after POST_HOUR_UTC
+                db::query!("INSERT INTO memes (id, title, image, link, author, published, ingested_at, rank) VALUES ('t3_daily', 't3_daily', 'i', 'l', 'u', '2026-11-09T08:00:00Z', 'x', 1)").insert().await?;
+            }
+            Self::MemeOfTheWeek => {
+                fresh_memes().await?;
+                s.set_time("2026-11-08T18:30:00Z").await; // Sunday after 18:00 UTC
+                db::query!(
+                    "INSERT INTO memes (id, title, image, link, author, published, ingested_at, rank, post_kind, day, posted_at)
+                     VALUES ('t3_week', 't3_week', 'i', 'l', 'u', '2026-11-05T08:00:00Z', 'x', 1, 'daily', '2026-11-05', '2026-11-05T10:00:00.000Z')"
+                )
+                .insert()
+                .await?;
+                db::query!("INSERT INTO votes (meme_id, user_id, kind, voted_at) VALUES ('t3_week', 'a', 'fire', '2026-11-05T11:00:00.000Z')").insert().await?;
+            }
+            Self::NewsCard => {
+                sql("DELETE FROM news_stories").await?;
+                sql("DELETE FROM settings").await?;
+                // a story waiting for the writer, with its material read
+                let material = app::json::json_text(&json!({ "text": "", "article": null, "official_post": null, "comments": [], "comment_count": 12 }));
+                let (created, seen) = (t - 4 * 3600, t - 3600);
+                db::query!(
+                    "INSERT INTO news_stories (id, source, sub, title, link, created_at, first_seen, last_seen, state, material)
+                     VALUES ('reddit:t3_5', 'reddit', 'classicwow', 'XP cut', 'https://www.reddit.com/r/classicwow/comments/5/xp/', {created}, {seen}, {seen}, 'ready', {material}::jsonb)"
+                )
+                .insert()
+                .await?;
+            }
+            Self::BacktestCard => {
+                sql("DELETE FROM news_cache").await?;
+                // a backtest day's queue, as the backtest leaves it
+                let story = json!({ "id": "reddit:t3_7", "source": "reddit", "subreddit": "r/classicwow", "title": "XP cut", "link": "https://www.reddit.com/r/classicwow/comments/7/xp/", "points_to": "", "posted_hours_ago": 5, "text": "", "article": null, "official_post": null, "comments": [], "comment_count": 12, "sub": "classicwow", "created_at": t - 30 * 3600, "official": null });
+                let day = json!({ "day": "2026-11-09", "at": t - 3600, "posts": 1, "over": 1, "stories": [story], "missing": [] });
+                let sheet = app::json::json_text(&json!({ "at": t, "today": "2026-11-10", "levels": {}, "days": [day] }));
+                db::query!("INSERT INTO news_cache (key, value, at) VALUES ('backtest:sheet', {sheet}::jsonb, {t})").insert().await?;
+            }
         }
         Ok(())
     }
@@ -277,7 +402,22 @@ impl Seq {
         let late: Arc<LateSlips> = s.service::<LateSlips>().await.into();
         let sp: Arc<Spontaneous> = s.service::<Spontaneous>().await.into();
         let t = now(s).await;
+        let voice: Arc<Voice> = s.service::<Voice>().await.into();
+        let activity: Arc<Activity> = s.service::<Activity>().await.into();
+        let shame: Arc<MemeShame> = s.service::<MemeShame>().await.into();
+        let cleanup: Arc<Cleanup> = s.service::<Cleanup>().await.into();
+        let posts: Arc<MemePosts> = s.service::<MemePosts>().await.into();
+        // the news channel configured for this call (this file's configuration has none)
+        let news = match self {
+            Self::NewsCard => Some(news_with(s, |c| c.news_channel_id = Some("news".into())).await),
+            Self::BacktestCard => Some(news_with(s, |c| (c.news_channel_id, c.news_backtest_post) = (Some("news".into()), true)).await),
+            _ => None,
+        };
         laravel::task::spawn(async move {
+            // (the jobs' own start, a moment before their claim: Node's quickOne)
+            if matches!(self, Self::WeeklyRecap | Self::MemeCallOut | Self::Sweep | Self::MemeOfTheWeek) {
+                tokio::time::sleep(Duration::from_millis(1)).await;
+            }
             // (a failure is the test's to see in what's done, as Node's fiber's failure was)
             let _ = match self {
                 Self::EtaSlip => attendance.declare(DAY, "b", 15).await.map(|_| ()).map_err(|e| format!("{e:?}")),
@@ -309,6 +449,15 @@ impl Seq {
                 Self::LobbyClosed => sp.react(&seats(&[("a", None), ("b", None), ("c", None)]), Some(t), None).await.map(|_| ()).map_err(|e| e.js()),
                 Self::SessionWrapped => sp.minute(Some(t)).await.map(|_| ()).map_err(|e| e.js()),
                 Self::EarlyStart => g.early_birds(Some(&seats(&TRIO.map(|u| (u, Some("lobby"))))), Some(t)).await.map(|_| ()).map_err(|e| e.text()),
+                Self::Room => voice.open_room("Palworld", Some("🐑"), OpenOptions::default()).await.map(|_| ()).map_err(|e| e.to_string()),
+                Self::WeeklyRecap => activity.recaps().await.map(|_| ()).map_err(|e| e.to_string()),
+                Self::MemeCallOut => shame.evening().await.map(|_| ()).map_err(|e| e.detail().to_owned()),
+                Self::Sweep => cleanup.nightly().await.map(|_| ()).map_err(|e| e.to_string()),
+                Self::DailyMeme => posts.post_daily().await.map(|_| ()).map_err(|e| e.detail().to_owned()),
+                Self::MemeOfTheWeek => posts.weekly_recap().await.map(|_| ()).map_err(|e| e.detail().to_owned()),
+                // (a refusal is an answer, as Node's catchTag("NewsRefused"))
+                Self::NewsCard => article(news.as_deref(), json!({ "id": "reddit:t3_5" })).await,
+                Self::BacktestCard => article(news.as_deref(), json!({ "id": "reddit:t3_7", "day": "2026-11-09" })).await,
             };
         })
     }
@@ -389,6 +538,33 @@ impl Seq {
                 let n = night().await?;
                 assert_eq!((n.reminded, n.start_at), (false, Some(now(s).await + 3600)));
                 assert_eq!(posts(Some("/channels/gn/messages")), 0);
+            }
+            Self::Room => {
+                assert_eq!(count("rooms").await?, 0);
+                assert_eq!(posts(None), 0);
+            }
+            Self::WeeklyRecap | Self::MemeCallOut | Self::MemeOfTheWeek => {
+                assert_eq!(count("recaps").await?, 0);
+                assert_eq!(posts(None), 0);
+            }
+            Self::Sweep => {
+                assert_eq!(count("recaps").await?, 0);
+                assert!(s.calls().iter().all(|c| c.method != "DELETE"));
+            }
+            Self::DailyMeme => {
+                let r = one("SELECT post_kind, message_id FROM memes").await?;
+                assert_eq!((r["post_kind"].clone(), r["message_id"].clone()), (Value::Null, Value::Null));
+                assert_eq!(posts(None), 0);
+            }
+            Self::NewsCard => {
+                let r: Vec<Value> = rows("SELECT state, message_id FROM news_stories").await?.into_iter().map(|r| json!([r["state"], r["message_id"]])).collect();
+                assert_eq!(r, [json!(["ready", null])]);
+                assert_eq!(posts(None), 0);
+            }
+            Self::BacktestCard => {
+                let keys: Vec<Value> = rows("SELECT key FROM news_cache").await?.into_iter().map(|r| r["key"].clone()).collect();
+                assert_eq!(keys, [json!("backtest:sheet")]);
+                assert_eq!(posts(None), 0);
             }
         }
         Ok(())
@@ -473,6 +649,30 @@ impl Seq {
             Self::EarlyStart => {
                 let plays = db::query!("SELECT plays FROM games WHERE name = 'R.E.P.O.'::citext").select_as::<i32>().await?;
                 check(n.reminded && n.start_at == Some(t) && plays == [3], format!("{n:?} {plays:?}"))
+            }
+            Self::Room => {
+                let r = rows("SELECT game, channel_id FROM rooms").await?;
+                let made = r.len() == 1 && r[0]["game"] == "Palworld" && r[0]["channel_id"].as_str().is_some_and(|c| !c.starts_with("pending:"));
+                check(made, format!("{r:?}"))
+            }
+            Self::WeeklyRecap => periods(&["games-week:2026-11-02"]).await?,
+            Self::MemeCallOut => periods(&["meme-shame:2026-11-06", "meme-shamed:b:2026-11-06"]).await?,
+            Self::MemeOfTheWeek => periods(&["week:2026-11-08"]).await?,
+            Self::Sweep => {
+                let r = one("SELECT message_id FROM game_nights").await?;
+                check(r.is_object() && r["message_id"].is_null(), format!("{r}"))
+            }
+            Self::DailyMeme => {
+                let r = one("SELECT post_kind, message_id FROM memes").await?;
+                check(r["post_kind"] == "daily" && r["message_id"].is_string(), format!("{r}"))
+            }
+            Self::NewsCard => {
+                let r = one("SELECT state, message_id FROM news_stories").await?;
+                check(r["state"] == "posted" && r["message_id"].as_str().is_some_and(|m| m != "posting"), format!("{r}"))
+            }
+            Self::BacktestCard => {
+                let claims: Vec<Value> = rows("SELECT value->>'message_id' AS message_id FROM news_cache WHERE key LIKE 'bt:posted:%'").await?.into_iter().map(|r| json!(r["message_id"] == "posting")).collect();
+                check(claims == [json!(false)], format!("{claims:?}"))
             }
         })
     }
@@ -594,10 +794,11 @@ async fn interrupt_at(s: &Scenario, seq: Seq, step: Step) -> laravel::Result<Arc
         let (method, path) = seq.post();
         let seen = arrived.clone();
         s.answer_with(move |c| {
-            (c.method == method && c.path == path).then(|| {
-                seen.store(true, Ordering::SeqCst);
-                Reply::json(json!({ "id": "held-post" })).after(Duration::from_millis(300))
-            })
+            if c.method != method || c.path != path {
+                return seq.answer(c); // (its own answers still answer everything else)
+            }
+            seen.store(true, Ordering::SeqCst);
+            Some(Reply::json(json!({ "id": "held-post" })).after(Duration::from_millis(300)))
         });
     }
     let later = Arc::new(Pending::default());
@@ -684,13 +885,58 @@ async fn define(h: &mut Harness, name: &str, seq: Seq) {
     }
 }
 
-/// Another package's sequence: each of its scenarios, not ported here.
-fn theirs(h: &mut Harness, name: &str, record: bool, owner: &str) {
-    h.not_ported(&format!("{name}: interrupted before its claim, nothing is done"), owner);
-    let steps: &[&str] = if record { &["claim", "post", "record"] } else { &["claim", "post"] };
-    for step in steps {
-        h.not_ported(&format!("{name}: interrupted during the {step}, everything is done, once"), owner);
+/// The recaps claimed, sorted.
+async fn periods(want: &[&str]) -> laravel::Result<Result<(), String>> {
+    let mut got: Vec<String> = db::query!("SELECT period FROM recaps").select_as::<String>().await?;
+    got.sort();
+    Ok(check(got == want, format!("{got:?}")))
+}
+
+/// (the meme jobs' tables: each case clears what it uses)
+async fn fresh_memes() -> laravel::Result<()> {
+    for t in ["recaps", "votes", "memes"] {
+        sql(&format!("DELETE FROM {t}")).await?;
     }
+    Ok(())
+}
+
+/// The bot's News with its configuration changed for one call (`Layer.fresh(News.layer)`).
+async fn news_with(s: &Scenario, change: impl FnOnce(&mut AppConfig)) -> Arc<News> {
+    let mut config: AppConfig = (*s.service::<AppConfig>().await).clone();
+    change(&mut config);
+    let clock: app::clock::Clock = (*s.service::<app::clock::Clock>().await).clone();
+    let outbound: Arc<dyn Outbound> = s.service::<dyn Outbound>().await.into();
+    let reddit = Arc::new(RedditNews::new(&config, outbound.clone(), clock.clone()));
+    Arc::new(News::new(
+        config,
+        clock,
+        outbound,
+        s.service::<dyn DiscordApi>().await.into(),
+        reddit,
+        s.service::<Alerts>().await.into(),
+        s.service::<Background>().await.into(),
+        s.service::<LocalTime>().await.into(),
+    ))
+}
+
+/// The outside writer's write-up of `story` (`{id, day?}`), posted as its card.
+async fn article(news: Option<&News>, story: Value) -> Result<(), String> {
+    let mut v = json!({
+        "headline": "Dungeon XP cut for boosted runs",
+        "what": "Blizzard lowered XP from boosted dungeon runs.",
+        "mood": { "label": "mostly against", "line": "Most are against it.", "takes": ["It hits friends levelling together.", "Some say it was overdue."] },
+        "why": "Dungeons together pay less if one of us runs ahead.",
+    });
+    if let (Some(o), Some(extra)) = (v.as_object_mut(), story.as_object()) {
+        o.extend(extra.clone());
+    }
+    let input = ArticleInput::decode(&v)?;
+    news.expect("its News").article_for(&input).await.map(|_| ()).map_err(|e| format!("{e:?}"))
+}
+
+/// /meme, from a.
+fn meme_command() -> Value {
+    json!({ "type": 2, "token": "tok", "data": { "name": "meme" }, "member": { "user": { "id": "a", "username": "a" } } })
 }
 
 #[test]
@@ -703,7 +949,7 @@ fn interruption() {
         ..Options::default()
     };
     Harness::run("interruption.test.json", options, async |h| {
-        theirs(h, "a new game room (placeholder → channel → its id)", true, "WP4: rooms");
+        define(h, "a new game room (placeholder → channel → its id)", Seq::Room).await;
         define(h, "the Lobby question (claim → post → its message id)", Seq::LobbyQuestion).await;
         define(h, "a late slip (the ETA → the slip → its id)", Seq::EtaSlip).await;
         define(h, "a session's quiet line (claim → post → its message id)", Seq::QuietLine).await;
@@ -711,46 +957,17 @@ fn interruption() {
         define(h, "the start (its claim → the start ping → the night counted as played)", Seq::Start).await;
         define(h, "the roast (the due roasts read → its claim → the roast)", Seq::Roast).await;
         define(h, "the late watcher's slip (its claim → the slip → its id)", Seq::WatcherSlip).await;
-        // (the voice time each of these sets up takes ids from voice_segments, which the later
-        // cases' recordings see: stood in)
-        for step in ["interrupted before its claim, nothing is done", "interrupted during the claim, everything is done, once", "interrupted during the post, everything is done, once"] {
-            h.stand_in(&format!("the weekly recap (its claim → the recap): {step}"), "WP3: meme recaps", async |_| {
-                let at = app::clock::parse_ms("2026-11-06T17:00:00Z") / 1000;
-                let end = at + 7200;
-                for u in ["a", "b"] {
-                    db::query!("INSERT INTO voice_segments (user_id, channel_id, game, started_at, last_seen, ended_at, open) VALUES ({u}, 'r1', 'R.E.P.O.', {at}, {end}, {end}, false)")
-                        .insert()
-                        .await?;
-                }
-                Ok(())
-            })
-            .await;
-        }
-        theirs(h, "the meme call-out (the day's claim → the person's claim → the call-out)", false, "WP3: meme shame");
-        theirs(h, "the 03:00 sweep (its claim → the deletes → the cleared ids)", true, "WP4: the 03:00 sweep");
+        define(h, "the weekly recap (its claim → the recap)", Seq::WeeklyRecap).await;
+        define(h, "the meme call-out (the day's claim → the person's claim → the call-out)", Seq::MemeCallOut).await;
+        define(h, "the 03:00 sweep (its claim → the deletes → the cleared ids)", Seq::Sweep).await;
         define(h, "a room got ready ahead (its claim → the room → its id)", Seq::ReadyRoom).await;
         define(h, "an auto-move (its claim → the room → its id)", Seq::AutoMove).await;
         define(h, "a pull-in (its claim → the move → the note)", Seq::PullIn).await;
         define(h, "a pick on the Lobby question (the pick → the room → its id)", Seq::Pick).await;
         define(h, "a night locked in (the stage → the event → its id → the ping)", Seq::LockedIn).await;
         define(h, "a re-nudge (its claim → the ping → its id)", Seq::Renudge).await;
-        theirs(h, "the daily meme (its claim → the post → its id)", true, "WP3: the daily meme");
-        // (the rows these two leave in tables this file doesn't empty, which the later night cases'
-        // recordings see, are stood in)
-        h.not_ported("the Meme of the Week (its claim → the post): interrupted before its claim, nothing is done", "WP3: meme recaps");
-        h.not_ported("the Meme of the Week (its claim → the post): interrupted during the claim, everything is done, once", "WP3: meme recaps");
-        h.stand_in("the Meme of the Week (its claim → the post): interrupted during the post, everything is done, once", "WP3: meme recaps", async |_| {
-            db::query!(
-                "INSERT INTO memes (id, title, image, link, author, published, ingested_at, rank, post_kind, day, posted_at)
-                 VALUES ('t3_week', 't3_week', 'i', 'l', 'u', '2026-11-05T08:00:00Z', 'x', 1, 'daily', '2026-11-05', '2026-11-05T10:00:00.000Z')"
-            )
-            .insert()
-            .await?;
-            db::query!("INSERT INTO votes (meme_id, user_id, kind, voted_at) VALUES ('t3_week', 'a', 'fire', '2026-11-05T11:00:00.000Z')").insert().await?;
-            db::query!("INSERT INTO recaps (period, posted_at) VALUES ('week:2026-11-08', '2026-11-08T18:30:00.000Z')").insert().await?;
-            Ok(())
-        })
-        .await;
+        define(h, "the daily meme (its claim → the post → its id)", Seq::DailyMeme).await;
+        define(h, "the Meme of the Week (its claim → the post)", Seq::MemeOfTheWeek).await;
         h.scenario("a name the news writer placed: interrupted while its answer is written, the alias is written too (phase 5 audit)", async |s| {
             sql("DELETE FROM game_aliases").await?;
             sql("DELETE FROM activity_guesses").await?;
@@ -809,24 +1026,59 @@ fn interruption() {
             .await
         })
         .await;
-        h.not_ported("/meme: interrupted during its claim, the reply's message id is still recorded (phase 7 audit)", "WP3: /meme");
-        // (the meme this one leaves, in a table this file doesn't empty, the later cases' recordings see: stood in)
-        h.stand_in("/meme: its reply's message id is recorded even when the background work is cut off during the lookup (phase 7 audit)", "WP3: /meme", async |_| {
-            for t in ["recaps", "votes", "memes"] {
-                sql(&format!("DELETE FROM {t}")).await?;
-            }
-            db::query!(
-                "INSERT INTO memes (id, title, image, link, author, published, ingested_at, rank, post_kind, posted_at, channel_id, message_id, requested_by)
-                 VALUES ('t3_bg', 't3_bg', 'i', 'l', 'u', '2026-11-07T08:00:00Z', 'x', 1, 'request', '2026-11-10T19:00:00.000Z', 'c', 'meme-msg', 'a')"
-            )
-            .insert()
+        h.scenario("/meme: interrupted during its claim, the reply's message id is still recorded (phase 7 audit)", async |s| {
+            fresh_memes().await?;
+            db::query!("INSERT INTO memes (id, title, image, link, author, published, ingested_at, rank) VALUES ('t3_ask', 't3_ask', 'i', 'l', 'u', '2026-11-07T08:00:00Z', 'x', 1)").insert().await?;
+            let x: Arc<Interactions> = s.service::<Interactions>().await.into();
+            held_through(trig("memes", "UPDATE", Some("OLD.post_kind IS NULL AND NEW.post_kind IS NOT NULL")), move || {
+                laravel::task::spawn(async move {
+                    let _ = x.handle(&meme_command()).await;
+                })
+            })
             .await?;
+            // the record runs after the reply
+            until_done(async || {
+                let _ = s.settle().await;
+                let r = one("SELECT post_kind, requested_by, message_id FROM memes").await?;
+                Ok(check(r["post_kind"] == "request" && r["requested_by"] == "a" && r["message_id"].is_string(), format!("{r}")))
+            })
+            .await
+        })
+        .await;
+        h.scenario("/meme: its reply's message id is recorded even when the background work is cut off during the lookup (phase 7 audit)", async |s| {
+            fresh_memes().await?;
+            db::query!("INSERT INTO memes (id, title, image, link, author, published, ingested_at, rank) VALUES ('t3_bg', 't3_bg', 'i', 'l', 'u', '2026-11-07T08:00:00Z', 'x', 1)").insert().await?;
+            // the reply's message is looked up in the background, after the reply: hold that lookup
+            let arrived = Arc::new(AtomicBool::new(false));
+            let seen = arrived.clone();
+            s.answer_with(move |c| {
+                (c.method == "GET" && c.path.ends_with("/messages/@original")).then(|| {
+                    seen.store(true, Ordering::SeqCst);
+                    Reply::json(json!({ "id": "meme-msg", "channel_id": "c" })).after(Duration::from_millis(50))
+                })
+            });
+            let x: Arc<Interactions> = s.service::<Interactions>().await.into();
+            let _ = x.handle(&meme_command()).await;
+            let t0 = Instant::now();
+            while !arrived.load(Ordering::SeqCst) && t0.elapsed() < Duration::from_secs(3) {
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+            assert!(arrived.load(Ordering::SeqCst), "the lookup never went out");
+            // shutdown's drain runs out of time: what's left in the background is cut off
+            s.service::<Background>().await.drain(Duration::from_millis(1)).await;
+            until_done(async || {
+                let _ = s.settle().await;
+                let r = one("SELECT post_kind, message_id FROM memes").await?;
+                Ok(check(r["post_kind"] == "request" && r["message_id"] == "meme-msg", format!("{r}")))
+            })
+            .await?;
+            s.answer_with(|_| None);
             Ok(())
         })
         .await;
         define(h, "the early start (its claim, the start moved to now → the silent line → the night counted as played)", Seq::EarlyStart).await;
-        theirs(h, "a WoW news card (its claim → the post → its id)", true, "WP7: news");
-        theirs(h, "a backtest card posted on the test bot (its claim → the post → its id)", true, "WP7: news");
+        define(h, "a WoW news card (its claim → the post → its id)", Seq::NewsCard).await;
+        define(h, "a backtest card posted on the test bot (its claim → the post → its id)", Seq::BacktestCard).await;
         h.scenario("🐦 the lone early bird: interrupted during its claim, the line is still queued (once per night, never claimed and lost)", async |s| {
             let v: Arc<BotVoice> = s.service::<BotVoice>().await.into();
             let t = now(s).await;

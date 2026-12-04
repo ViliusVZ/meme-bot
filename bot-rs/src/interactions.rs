@@ -15,6 +15,7 @@ use std::sync::{Arc, RwLock};
 use futures_util::future::BoxFuture;
 use serde::Deserialize;
 use serde_json::{Value, json};
+use tracing::Instrument as _;
 
 use crate::alerts::{Alerts, Problem};
 use crate::background::Background;
@@ -459,6 +460,12 @@ impl Interactions {
     ///
     /// The body isn't an interaction, or a handler failed (the route apologises).
     pub async fn handle(self: &Arc<Self>, raw: &Value) -> Answer {
+        // one trace a tap, saying what was tapped and by whom (architecture §14)
+        let span = tracing::info_span!("Interactions.handle", tapped = tracing::field::Empty, by = tracing::field::Empty);
+        self.handle_in(raw).instrument(span).await
+    }
+
+    async fn handle_in(self: &Arc<Self>, raw: &Value) -> Answer {
         let i: Interaction = serde_json::from_value(raw.clone()).map_err(|e| malformed(&js_slice(&e.to_string(), 300)))?;
         if i.kind == 1.0 {
             return Ok(json!({ "type": R::PONG }));
@@ -470,6 +477,12 @@ impl Interactions {
             .or_else(|| i.user.clone())
             .ok_or_else(|| Problem::text("TypeError: Cannot read properties of undefined (reading 'username')"))?;
         let cid = i.data.as_ref().and_then(|d| d.custom_id.clone()).unwrap_or_default();
+        let tapped = match i.data.as_ref() {
+            Some(d) if d.custom_id.is_some() => cid.clone(),
+            Some(d) if d.name.as_deref().is_some_and(|n| !n.is_empty()) => format!("/{}", d.name.as_deref().unwrap_or_default()),
+            _ => format!("type {}", i.kind),
+        };
+        tracing::Span::current().record("tapped", tapped.as_str()).record("by", user.username.as_str());
         let tap = Arc::new(Tap {
             parts: cid.split(':').map(str::to_owned).collect(),
             cid,
@@ -764,7 +777,9 @@ async fn meme_command(ix: Arc<Interactions>, tap: Arc<Tap>) -> Answer {
         meme.post_kind = Some("request".into());
         meme.requested_by = Some(tap.user.id.clone());
         let (ix2, token, id) = (ix.clone(), tap.token.clone(), meme.id.clone());
-        ix.later(None, async move {
+        // the lookup and its record run to the end even when shutdown's drain cuts the background
+        // work off (Node: Effect.uninterruptible), or the claimed meme would never get its message id
+        ix.later(None, crate::voice::uninterruptible(async move {
             match ix2.original(&token).await {
                 Ok((message_id, channel)) => {
                     if let Err(e) = ix2.memes.set_message(&id, channel.as_deref(), &message_id).await {
@@ -774,7 +789,7 @@ async fn meme_command(ix: Arc<Interactions>, tap: Arc<Tap>) -> Answer {
                 Err(e) => tracing::info!("no @original {}", e.detail()),
             }
             Ok::<_, Problem>(())
-        });
+        }));
         let empty: Voters = Default::default();
         Ok(message(ui::meme_message(&meme, &Tally::default(), &ix.config.subreddit, &empty)))
     })

@@ -13,6 +13,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use serde_json::{Map, Value};
+use tracing::Instrument as _;
 
 use crate::alerts::{Alerts, Problem};
 use crate::clock::Clock;
@@ -97,6 +98,11 @@ impl Jobs {
 
     /// Every minute: each job in turn. Returns what each did (`{error}` for one that failed).
     pub async fn minute(&self) -> Map<String, Value> {
+        // one trace a minute, each job a span under it (architecture §14)
+        self.each_job().instrument(tracing::info_span!("minute")).await
+    }
+
+    async fn each_job(&self) -> Map<String, Value> {
         let mut out = Map::new();
         for name in self.names() {
             let job = self.jobs.lock().unwrap_or_else(std::sync::PoisonError::into_inner).get(name).cloned();
@@ -124,7 +130,8 @@ impl Jobs {
     /// One job, in a task of its own (so a panic is a failure, not the end of the clock), cut off
     /// at [`JOB_LIMIT`]. Dropping this (the term ends) stops the job too.
     async fn run_one(&self, name: &str, job: &Job) -> Result<Value, Problem> {
-        let mut task = AbortOnDrop(crate::config::spawn(job()));
+        // (the span is made here, under the minute's, and goes along into the job's task)
+        let mut task = AbortOnDrop(crate::config::spawn(job().instrument(tracing::info_span!("job", job = name))));
         match self.clock.timeout(JOB_LIMIT, &mut task.0).await {
             Ok(Ok(result)) => result,
             Ok(Err(join)) => Err(Problem::error(panic_text(join))),

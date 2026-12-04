@@ -13,6 +13,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use async_trait::async_trait;
+use tracing::Instrument as _;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
@@ -376,14 +377,15 @@ impl DiscordApi for Rest {
     }
 
     async fn followup(&self, token: &str, body: Value) -> Option<WebhookResult> {
-        self.webhook("POST", self.hook(token), Some(&body)).await
+        // (spans name the call, never its token: the token is in the URL)
+        self.webhook("POST", self.hook(token), Some(&body)).instrument(tracing::info_span!("Discord.followup")).await
     }
 
     async fn edit_original(&self, token: &str, body: Value) -> Option<WebhookResult> {
-        self.webhook("PATCH", format!("{}/messages/@original", self.hook(token)), Some(&body)).await
+        self.webhook("PATCH", format!("{}/messages/@original", self.hook(token)), Some(&body)).instrument(tracing::info_span!("Discord.editOriginal")).await
     }
 
     async fn original_message(&self, token: &str) -> Option<WebhookResult> {
-        self.webhook("GET", format!("{}/messages/@original", self.hook(token)), None).await
+        self.webhook("GET", format!("{}/messages/@original", self.hook(token)), None).instrument(tracing::info_span!("Discord.originalMessage")).await
     }
 }

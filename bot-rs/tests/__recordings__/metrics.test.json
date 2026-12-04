@@ -1,9 +1,15 @@
 {
  "a minute counts each job run and how long it took; a failing job is counted as failed": {
   "calls": [
-   "-- not ported --"
+   "GET https://www.reddit.com/r/ProgrammerHumor/top/.rss?t=week&limit=100 -",
+   "GET https://discord.com/api/v10/guilds/guild/channels -",
+   "GET https://discord.com/api/v10/users/@me -",
+   "GET https://discord.com/api/v10/channels/gn/messages?limit=100 -"
   ],
-  "db": {}
+  "db": {
+   "games": "8:44c5a8b0c098",
+   "settings": "1:5ea7cb991fd2"
+  }
  },
  "Discord calls are counted by outcome: ok, or the error's name": {
   "calls": [

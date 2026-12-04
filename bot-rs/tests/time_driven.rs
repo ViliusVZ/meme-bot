@@ -8,6 +8,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+use app::alerts::{Alerts, Problem};
 use app::cleanup::Cleanup;
 use app::clock::Clock;
 use app::config::AppConfig;
@@ -49,6 +50,15 @@ async fn fresh_shame(s: &Scenario) -> Arc<MemeShame> {
         time: (*s.service::<LocalTime>().await).clone(),
         clock: (*s.service::<Clock>().await).clone(),
     })
+}
+
+/// Every message posted to a channel (the owner's DMs among them), as its text.
+fn alert_dms(s: &Scenario) -> Vec<String> {
+    s.calls()
+        .iter()
+        .filter(|c| c.method == "POST" && c.path.starts_with("/channels/") && c.path.ends_with("/messages") && c.path.matches('/').count() == 3)
+        .map(|c| c.body.as_ref().map_or_else(String::new, |b| b["content"].as_str().map_or_else(|| b["content"].to_string(), str::to_owned)))
+        .collect()
 }
 
 fn ours<T>(r: Result<T, app::alerts::Problem>) -> laravel::Result<T> {
@@ -137,7 +147,26 @@ fn time_driven() {
             Ok(())
         })
         .await;
-        h.not_ported("the same problem within 3 hours is counted, not re-sent; after 3 hours it's sent with the count", "WP1: alerts");
+        h.scenario("the same problem within 3 hours is counted, not re-sent; after 3 hours it's sent with the count", async |s| {
+            s.set_time(T0).await;
+            let alerts = s.service::<Alerts>().await;
+            alerts.set_owner(Some("owner".into()));
+            let boom = || alerts.failed("posting the card", &Problem::error("boom"), &[]);
+            boom();
+            alerts.settle().await;
+            s.set_time(&ms_from(T0, 3_600_000)).await;
+            boom();
+            alerts.settle().await;
+            assert_eq!(alert_dms(s).len(), 1); // counted, not sent
+            s.set_time(&ms_from(T0, 3 * 3_600_000 + 1000)).await;
+            boom();
+            alerts.settle().await;
+            let dms = alert_dms(s);
+            assert_eq!(dms.len(), 2);
+            assert!(dms[1].contains("1 more time since the last DM about it"), "{}", dms[1]);
+            Ok(())
+        })
+        .await;
         h.scenario("Reddit is fetched again 6 hours after the last good refill, and not before", async |s| {
             s.set_time(T0).await;
             s.answer_with(|c| Some(if c.path.contains("reddit.com") { Reply::text(200, FEED) } else { Reply::json(json!({ "id": "1" })) }));
@@ -161,7 +190,21 @@ fn time_driven() {
             Ok(())
         })
         .await;
-        h.not_ported("the gateway down for 5 minutes is worth one DM, not before, and once", "WP2: gateway");
+        h.scenario("the gateway down for 5 minutes is worth one DM, not before, and once", async |s| {
+            s.set_time(T0).await;
+            let alerts = s.service::<Alerts>().await;
+            alerts.set_owner(Some("owner".into()));
+            assert_eq!(alerts.watch_gateway(false), None); // down since now
+            s.set_time(&ms_from(T0, 5 * 60_000 - 1000)).await;
+            assert_eq!(alerts.watch_gateway(false), None);
+            s.set_time(&ms_from(T0, 5 * 60_000)).await;
+            assert_eq!(alerts.watch_gateway(false), Some(5));
+            s.set_time(&ms_from(T0, 20 * 60_000)).await;
+            assert_eq!(alerts.watch_gateway(false), None); // once per outage
+            alerts.settle().await; // (the DM is out before the recording is taken)
+            Ok(())
+        })
+        .await;
 
         h.scenario("the 03:00 sweep runs once a night: not at 02:59, once at 03:00, not again, not after a restart", async |s| {
             s.answer_with(|c| (c.method == "GET" && c.path.starts_with("/channels/gn/messages")).then(|| Reply::json(json!([]))));
@@ -272,8 +315,46 @@ fn time_driven() {
             Ok(())
         })
         .await;
-        h.not_ported("alerts: the window is 3 hours, not 2: the same problem at 2 h is still only counted", "WP1: alerts");
-        h.not_ported("the gateway down for 5 minutes: the DM itself goes out at 5 minutes, and only once", "WP2: gateway");
+        h.scenario("alerts: the window is 3 hours, not 2: the same problem at 2 h is still only counted", async |s| {
+            s.set_time(T0).await;
+            let alerts = s.service::<Alerts>().await;
+            alerts.set_owner(Some("owner".into()));
+            let boom = || alerts.failed("posting the card", &Problem::error("boom"), &[]);
+            boom();
+            alerts.settle().await;
+            s.set_time(&ms_from(T0, 2 * 3_600_000 + 1000)).await;
+            boom();
+            alerts.settle().await;
+            assert_eq!(alert_dms(s).len(), 1); // still inside the 3 hours
+            s.set_time(&ms_from(T0, 3 * 3_600_000 + 1000)).await;
+            boom();
+            alerts.settle().await;
+            assert_eq!(alert_dms(s).len(), 2);
+            Ok(())
+        })
+        .await;
+        h.scenario("the gateway down for 5 minutes: the DM itself goes out at 5 minutes, and only once", async |s| {
+            s.set_time(T0).await;
+            let alerts = s.service::<Alerts>().await;
+            alerts.set_owner(Some("owner".into()));
+            alerts.watch_gateway(false); // down since now
+            s.set_time(&ms_from(T0, 5 * 60_000 - 1000)).await;
+            alerts.watch_gateway(false);
+            alerts.settle().await;
+            assert!(alert_dms(s).is_empty());
+            s.set_time(&ms_from(T0, 5 * 60_000)).await;
+            alerts.watch_gateway(false);
+            alerts.settle().await;
+            let dms = alert_dms(s);
+            assert_eq!(dms.len(), 1);
+            assert!(dms[0].contains("no gateway connection for 5 min"), "{}", dms[0]);
+            s.set_time(&ms_from(T0, 20 * 60_000)).await;
+            alerts.watch_gateway(false);
+            alerts.settle().await;
+            assert_eq!(alert_dms(s).len(), 1);
+            Ok(())
+        })
+        .await;
         h.scenario("the 19:00 call-out with a real slacker: posted once at 19:00, not again, not after a restart", async |s| {
             // five daily memes on the five days before; a and c voted on every one, b on none
             for i in 0..5 {

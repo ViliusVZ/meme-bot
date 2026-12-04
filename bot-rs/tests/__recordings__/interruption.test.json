@@ -1,27 +1,36 @@
 {
  "a new game room (placeholder → channel → its id): interrupted before its claim, nothing is done": {
-  "calls": [
-   "-- not ported --"
-  ],
-  "db": {}
+  "calls": [],
+  "db": {
+   "games": "8:44c5a8b0c098"
+  }
  },
  "a new game room (placeholder → channel → its id): interrupted during the claim, everything is done, once": {
   "calls": [
-   "-- not ported --"
+   "POST https://discord.com/api/v10/guilds/guild/channels ba884d10abfa"
   ],
-  "db": {}
+  "db": {
+   "games": "8:44c5a8b0c098",
+   "rooms": "1:1987cbc41d60"
+  }
  },
  "a new game room (placeholder → channel → its id): interrupted during the post, everything is done, once": {
   "calls": [
-   "-- not ported --"
+   "POST https://discord.com/api/v10/guilds/guild/channels ba884d10abfa"
   ],
-  "db": {}
+  "db": {
+   "games": "8:44c5a8b0c098",
+   "rooms": "1:688304fcd078"
+  }
  },
  "a new game room (placeholder → channel → its id): interrupted during the record, everything is done, once": {
   "calls": [
-   "-- not ported --"
+   "POST https://discord.com/api/v10/guilds/guild/channels ba884d10abfa"
   ],
-  "db": {}
+  "db": {
+   "games": "8:44c5a8b0c098",
+   "rooms": "1:1987cbc41d60"
+  }
  },
  "the Lobby question (claim → post → its message id): interrupted before its claim, nothing is done": {
   "calls": [],
@@ -308,64 +317,116 @@
   }
  },
  "the weekly recap (its claim → the recap): interrupted before its claim, nothing is done": {
-  "calls": [
-   "-- not ported --"
-  ],
-  "db": {}
+  "calls": [],
+  "db": {
+   "games": "8:20142a6ccc67",
+   "settings": "1:51c00d6e9e0f",
+   "voice_segments": "2:fab1e9a747ec"
+  }
  },
  "the weekly recap (its claim → the recap): interrupted during the claim, everything is done, once": {
   "calls": [
-   "-- not ported --"
+   "POST https://discord.com/api/v10/channels/gn/messages c8847c5a9cae"
   ],
-  "db": {}
+  "db": {
+   "games": "8:20142a6ccc67",
+   "recaps": "1:5c42aff4e925",
+   "settings": "1:51c00d6e9e0f",
+   "voice_segments": "2:c16631665d1e"
+  }
  },
  "the weekly recap (its claim → the recap): interrupted during the post, everything is done, once": {
   "calls": [
-   "-- not ported --"
+   "POST https://discord.com/api/v10/channels/gn/messages c8847c5a9cae"
   ],
-  "db": {}
+  "db": {
+   "games": "8:20142a6ccc67",
+   "recaps": "1:5c42aff4e925",
+   "settings": "1:51c00d6e9e0f",
+   "voice_segments": "2:fd572a9e731b"
+  }
  },
  "the meme call-out (the day's claim → the person's claim → the call-out): interrupted before its claim, nothing is done": {
-  "calls": [
-   "-- not ported --"
-  ],
-  "db": {}
+  "calls": [],
+  "db": {
+   "games": "8:20142a6ccc67",
+   "memes": "5:359eb4394653",
+   "settings": "1:51c00d6e9e0f",
+   "votes": "10:f7e428a9e52c"
+  }
  },
  "the meme call-out (the day's claim → the person's claim → the call-out): interrupted during the claim, everything is done, once": {
   "calls": [
-   "-- not ported --"
+   "POST https://discord.com/api/v10/channels/memes/messages cb06d0e3c901"
   ],
-  "db": {}
+  "db": {
+   "games": "8:20142a6ccc67",
+   "memes": "5:359eb4394653",
+   "recaps": "2:9643825dc198",
+   "roast_bags": "1:0f472a3ea0df",
+   "settings": "1:51c00d6e9e0f",
+   "votes": "10:f7e428a9e52c"
+  }
  },
  "the meme call-out (the day's claim → the person's claim → the call-out): interrupted during the post, everything is done, once": {
   "calls": [
-   "-- not ported --"
+   "POST https://discord.com/api/v10/channels/memes/messages f9e459047ff0"
   ],
-  "db": {}
+  "db": {
+   "games": "8:20142a6ccc67",
+   "memes": "5:359eb4394653",
+   "recaps": "2:9643825dc198",
+   "roast_bags": "1:8ddff92379a2",
+   "settings": "1:51c00d6e9e0f",
+   "votes": "10:f7e428a9e52c"
+  }
  },
  "the 03:00 sweep (its claim → the deletes → the cleared ids): interrupted before its claim, nothing is done": {
-  "calls": [
-   "-- not ported --"
-  ],
-  "db": {}
+  "calls": [],
+  "db": {
+   "game_nights": "1:fd271a70ce3b",
+   "games": "8:20142a6ccc67",
+   "settings": "1:51c00d6e9e0f"
+  }
  },
  "the 03:00 sweep (its claim → the deletes → the cleared ids): interrupted during the claim, everything is done, once": {
   "calls": [
-   "-- not ported --"
+   "GET https://discord.com/api/v10/users/@me -",
+   "GET https://discord.com/api/v10/channels/gn/messages?limit=100 -",
+   "DELETE https://discord.com/api/v10/channels/gn/messages/1567916399001600001 -"
   ],
-  "db": {}
+  "db": {
+   "game_nights": "1:fe3dc14817da",
+   "games": "8:20142a6ccc67",
+   "recaps": "1:7e69b80a481d",
+   "settings": "1:51c00d6e9e0f"
+  }
  },
  "the 03:00 sweep (its claim → the deletes → the cleared ids): interrupted during the post, everything is done, once": {
   "calls": [
-   "-- not ported --"
+   "GET https://discord.com/api/v10/users/@me -",
+   "GET https://discord.com/api/v10/channels/gn/messages?limit=100 -",
+   "DELETE https://discord.com/api/v10/channels/gn/messages/1567916399001600001 -"
   ],
-  "db": {}
+  "db": {
+   "game_nights": "1:fe3dc14817da",
+   "games": "8:20142a6ccc67",
+   "recaps": "1:7e69b80a481d",
+   "settings": "1:51c00d6e9e0f"
+  }
  },
  "the 03:00 sweep (its claim → the deletes → the cleared ids): interrupted during the record, everything is done, once": {
   "calls": [
-   "-- not ported --"
+   "GET https://discord.com/api/v10/users/@me -",
+   "GET https://discord.com/api/v10/channels/gn/messages?limit=100 -",
+   "DELETE https://discord.com/api/v10/channels/gn/messages/1567916399001600001 -"
   ],
-  "db": {}
+  "db": {
+   "game_nights": "1:fe3dc14817da",
+   "games": "8:20142a6ccc67",
+   "recaps": "1:7e69b80a481d",
+   "settings": "1:51c00d6e9e0f"
+  }
  },
  "a room got ready ahead (its claim → the room → its id): interrupted before its claim, nothing is done": {
   "calls": [],
@@ -669,46 +730,82 @@
   }
  },
  "the daily meme (its claim → the post → its id): interrupted before its claim, nothing is done": {
-  "calls": [
-   "-- not ported --"
-  ],
-  "db": {}
+  "calls": [],
+  "db": {
+   "game_night_votes": "1:b37c045ea7a5",
+   "games": "8:20142a6ccc67",
+   "memes": "1:e2e33bedacb2",
+   "settings": "1:51c00d6e9e0f"
+  }
  },
  "the daily meme (its claim → the post → its id): interrupted during the claim, everything is done, once": {
   "calls": [
-   "-- not ported --"
+   "POST https://discord.com/api/v10/channels/memes/messages f2116e141a15"
   ],
-  "db": {}
+  "db": {
+   "game_night_votes": "1:b37c045ea7a5",
+   "games": "8:20142a6ccc67",
+   "memes": "1:9408232b63be",
+   "settings": "1:51c00d6e9e0f"
+  }
  },
  "the daily meme (its claim → the post → its id): interrupted during the post, everything is done, once": {
   "calls": [
-   "-- not ported --"
+   "POST https://discord.com/api/v10/channels/memes/messages f2116e141a15"
   ],
-  "db": {}
+  "db": {
+   "game_night_votes": "1:b37c045ea7a5",
+   "games": "8:20142a6ccc67",
+   "memes": "1:f6cfd792c4bb",
+   "settings": "1:51c00d6e9e0f"
+  }
  },
  "the daily meme (its claim → the post → its id): interrupted during the record, everything is done, once": {
   "calls": [
-   "-- not ported --"
+   "POST https://discord.com/api/v10/channels/memes/messages f2116e141a15"
   ],
-  "db": {}
+  "db": {
+   "game_night_votes": "1:b37c045ea7a5",
+   "games": "8:20142a6ccc67",
+   "memes": "1:9408232b63be",
+   "settings": "1:51c00d6e9e0f"
+  }
  },
  "the Meme of the Week (its claim → the post): interrupted before its claim, nothing is done": {
-  "calls": [
-   "-- not ported --"
-  ],
-  "db": {}
+  "calls": [],
+  "db": {
+   "game_night_votes": "1:b37c045ea7a5",
+   "games": "8:20142a6ccc67",
+   "memes": "1:7d751880cc55",
+   "settings": "1:51c00d6e9e0f",
+   "votes": "1:27fd349c6e9d"
+  }
  },
  "the Meme of the Week (its claim → the post): interrupted during the claim, everything is done, once": {
   "calls": [
-   "-- not ported --"
+   "POST https://discord.com/api/v10/channels/memes/messages 85d5dbe24a80"
   ],
-  "db": {}
+  "db": {
+   "game_night_votes": "1:b37c045ea7a5",
+   "games": "8:20142a6ccc67",
+   "memes": "1:7d751880cc55",
+   "recaps": "1:146271b47b81",
+   "settings": "1:51c00d6e9e0f",
+   "votes": "1:27fd349c6e9d"
+  }
  },
  "the Meme of the Week (its claim → the post): interrupted during the post, everything is done, once": {
   "calls": [
-   "-- not ported --"
+   "POST https://discord.com/api/v10/channels/memes/messages 85d5dbe24a80"
   ],
-  "db": {}
+  "db": {
+   "game_night_votes": "1:b37c045ea7a5",
+   "games": "8:20142a6ccc67",
+   "memes": "1:7d751880cc55",
+   "recaps": "1:146271b47b81",
+   "settings": "1:51c00d6e9e0f",
+   "votes": "1:27fd349c6e9d"
+  }
  },
  "a name the news writer placed: interrupted while its answer is written, the alias is written too (phase 5 audit)": {
   "calls": [],
@@ -1172,15 +1269,31 @@
  },
  "/meme: interrupted during its claim, the reply's message id is still recorded (phase 7 audit)": {
   "calls": [
-   "-- not ported --"
+   "-- background reads --",
+   "GET https://discord.com/api/v10/webhooks/app/tok/messages/@original -"
   ],
-  "db": {}
+  "db": {
+   "activity_guesses": "1:0e82556f3e84",
+   "game_aliases": "1:1731edb01033",
+   "game_night_votes": "3:f98beaf65529",
+   "games": "9:fa5c08387b7a",
+   "memes": "1:9bc174350963",
+   "settings": "2:9705f89f8e99"
+  }
  },
  "/meme: its reply's message id is recorded even when the background work is cut off during the lookup (phase 7 audit)": {
   "calls": [
-   "-- not ported --"
+   "-- background reads --",
+   "GET https://discord.com/api/v10/webhooks/app/tok/messages/@original -"
   ],
-  "db": {}
+  "db": {
+   "activity_guesses": "1:0e82556f3e84",
+   "game_aliases": "1:1731edb01033",
+   "game_night_votes": "3:f98beaf65529",
+   "games": "9:fa5c08387b7a",
+   "memes": "1:d188e12f3e47",
+   "settings": "2:9705f89f8e99"
+  }
  },
  "the early start (its claim, the start moved to now → the silent line → the night counted as played): interrupted before its claim, nothing is done": {
   "calls": [],
@@ -1275,52 +1388,123 @@
   }
  },
  "a WoW news card (its claim → the post → its id): interrupted before its claim, nothing is done": {
-  "calls": [
-   "-- not ported --"
-  ],
-  "db": {}
+  "calls": [],
+  "db": {
+   "activity_guesses": "1:0e82556f3e84",
+   "fleeting": "3:13c818a09085",
+   "game_aliases": "1:1731edb01033",
+   "game_night_votes": "3:f98beaf65529",
+   "games": "9:fa5c08387b7a",
+   "memes": "1:d188e12f3e47",
+   "news_stories": "1:09a9c4fcb641"
+  }
  },
  "a WoW news card (its claim → the post → its id): interrupted during the claim, everything is done, once": {
   "calls": [
-   "-- not ported --"
+   "POST https://discord.com/api/v10/channels/news/messages b4d7d77a3a94"
   ],
-  "db": {}
+  "db": {
+   "activity_guesses": "1:0e82556f3e84",
+   "fleeting": "3:13c818a09085",
+   "game_aliases": "1:1731edb01033",
+   "game_night_votes": "3:f98beaf65529",
+   "games": "9:fa5c08387b7a",
+   "memes": "1:d188e12f3e47",
+   "news_stories": "1:943c67fe5c9d",
+   "settings": "1:f506ef1886a9"
+  }
  },
  "a WoW news card (its claim → the post → its id): interrupted during the post, everything is done, once": {
   "calls": [
-   "-- not ported --"
+   "POST https://discord.com/api/v10/channels/news/messages b4d7d77a3a94"
   ],
-  "db": {}
+  "db": {
+   "activity_guesses": "1:0e82556f3e84",
+   "fleeting": "3:13c818a09085",
+   "game_aliases": "1:1731edb01033",
+   "game_night_votes": "3:f98beaf65529",
+   "games": "9:fa5c08387b7a",
+   "memes": "1:d188e12f3e47",
+   "news_stories": "1:4c166a6da712",
+   "settings": "1:f506ef1886a9"
+  }
  },
  "a WoW news card (its claim → the post → its id): interrupted during the record, everything is done, once": {
   "calls": [
-   "-- not ported --"
+   "POST https://discord.com/api/v10/channels/news/messages b4d7d77a3a94"
   ],
-  "db": {}
+  "db": {
+   "activity_guesses": "1:0e82556f3e84",
+   "fleeting": "3:13c818a09085",
+   "game_aliases": "1:1731edb01033",
+   "game_night_votes": "3:f98beaf65529",
+   "games": "9:fa5c08387b7a",
+   "memes": "1:d188e12f3e47",
+   "news_stories": "1:943c67fe5c9d",
+   "settings": "1:f506ef1886a9"
+  }
  },
  "a backtest card posted on the test bot (its claim → the post → its id): interrupted before its claim, nothing is done": {
-  "calls": [
-   "-- not ported --"
-  ],
-  "db": {}
+  "calls": [],
+  "db": {
+   "activity_guesses": "1:0e82556f3e84",
+   "fleeting": "3:13c818a09085",
+   "game_aliases": "1:1731edb01033",
+   "game_night_votes": "3:f98beaf65529",
+   "games": "9:fa5c08387b7a",
+   "memes": "1:d188e12f3e47",
+   "news_cache": "1:ab656d2a2430",
+   "news_stories": "1:943c67fe5c9d",
+   "settings": "1:f506ef1886a9"
+  }
  },
  "a backtest card posted on the test bot (its claim → the post → its id): interrupted during the claim, everything is done, once": {
   "calls": [
-   "-- not ported --"
+   "POST https://discord.com/api/v10/channels/news/messages 3a70ee90e4ed"
   ],
-  "db": {}
+  "db": {
+   "activity_guesses": "1:0e82556f3e84",
+   "fleeting": "3:13c818a09085",
+   "game_aliases": "1:1731edb01033",
+   "game_night_votes": "3:f98beaf65529",
+   "games": "9:fa5c08387b7a",
+   "memes": "1:d188e12f3e47",
+   "news_cache": "2:4b0862098962",
+   "news_stories": "1:943c67fe5c9d",
+   "settings": "1:f506ef1886a9"
+  }
  },
  "a backtest card posted on the test bot (its claim → the post → its id): interrupted during the post, everything is done, once": {
   "calls": [
-   "-- not ported --"
+   "POST https://discord.com/api/v10/channels/news/messages 3a70ee90e4ed"
   ],
-  "db": {}
+  "db": {
+   "activity_guesses": "1:0e82556f3e84",
+   "fleeting": "3:13c818a09085",
+   "game_aliases": "1:1731edb01033",
+   "game_night_votes": "3:f98beaf65529",
+   "games": "9:fa5c08387b7a",
+   "memes": "1:d188e12f3e47",
+   "news_cache": "2:6810e7aa5391",
+   "news_stories": "1:943c67fe5c9d",
+   "settings": "1:f506ef1886a9"
+  }
  },
  "a backtest card posted on the test bot (its claim → the post → its id): interrupted during the record, everything is done, once": {
   "calls": [
-   "-- not ported --"
+   "POST https://discord.com/api/v10/channels/news/messages 3a70ee90e4ed"
   ],
-  "db": {}
+  "db": {
+   "activity_guesses": "1:0e82556f3e84",
+   "fleeting": "3:13c818a09085",
+   "game_aliases": "1:1731edb01033",
+   "game_night_votes": "3:f98beaf65529",
+   "games": "9:fa5c08387b7a",
+   "memes": "1:d188e12f3e47",
+   "news_cache": "2:4b0862098962",
+   "news_stories": "1:943c67fe5c9d",
+   "settings": "1:f506ef1886a9"
+  }
  },
  "🐦 the lone early bird: interrupted during its claim, the line is still queued (once per night, never claimed and lost)": {
   "calls": [],
@@ -1332,7 +1516,9 @@
    "game_nights": "1:d5e86a79408c",
    "games": "9:fa5c08387b7a",
    "memes": "1:d188e12f3e47",
-   "settings": "4:e682f19e109f",
+   "news_cache": "2:4b0862098962",
+   "news_stories": "1:943c67fe5c9d",
+   "settings": "1:f506ef1886a9",
    "voice_segments": "1:85218fcef9f8"
   }
  }

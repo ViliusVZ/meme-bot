@@ -1428,22 +1428,33 @@ impl News {
             return refuse(409, format!("today's {} cards are out; it stays queued until it ages out", crate::json::js_number_text(self.daily())));
         }
         let origin = Origin { blizzard: s.source == "blizzard", sub: s.sub.clone(), link: s.link.clone(), created_at: s.created_at, official: official_of(&s) };
-        // claim → post → its id; a refused post gives the claim back
-        let (id, writeup) = (&s.id, json_text(&checked.to_json()));
-        let claim = db::query!("UPDATE news_stories SET state = 'posted', message_id = 'posting', posted_at = {t}, writeup = {writeup}::jsonb WHERE id = {id} AND state = 'ready'").update().await?;
-        if claim == 0 {
-            return refuse(409, format!("{} was just written or skipped", input.id));
-        }
-        let msg = match self.discord.create_message(&channel, card(&origin, &checked, None)).await {
-            Ok(m) => m,
-            Err(e) => {
-                db::query!("UPDATE news_stories SET state = 'ready', message_id = NULL, posted_at = NULL, writeup = NULL WHERE id = {id}").update().await?;
-                return Err(Self::discord_refused(&e));
+        // claim → post → its id is never cut short (architecture §15: it runs to the end in a task of
+        // its own, as Node's Effect.uninterruptible); a refused post gives the claim back
+        let (id, writeup) = (s.id.clone(), json_text(&checked.to_json()));
+        let (discord, body) = (self.discord.clone(), card(&origin, &checked, None));
+        let posted = crate::voice::uninterruptible(async move {
+            let claim = db::query!("UPDATE news_stories SET state = 'posted', message_id = 'posting', posted_at = {t}, writeup = {writeup}::jsonb WHERE id = {id} AND state = 'ready'").update().await?;
+            if claim == 0 {
+                return Ok::<_, laravel::Error>(None);
             }
-        };
-        let message_id = msg.id;
-        db::query!("UPDATE news_stories SET message_id = {message_id} WHERE id = {id}").update().await?;
-        Ok(json!({ "posted": true, "message_id": message_id }))
+            match discord.create_message(&channel, body).await {
+                Ok(msg) => {
+                    let message_id = msg.id;
+                    db::query!("UPDATE news_stories SET message_id = {message_id} WHERE id = {id}").update().await?;
+                    Ok(Some(Ok(message_id)))
+                }
+                Err(e) => {
+                    db::query!("UPDATE news_stories SET state = 'ready', message_id = NULL, posted_at = NULL, writeup = NULL WHERE id = {id}").update().await?;
+                    Ok(Some(Err(e)))
+                }
+            }
+        })
+        .await?;
+        match posted {
+            None => refuse(409, format!("{} was just written or skipped", input.id)),
+            Some(Err(e)) => Err(Self::discord_refused(&e)),
+            Some(Ok(message_id)) => Ok(json!({ "posted": true, "message_id": message_id })),
+        }
     }
 
     // ---------------------------------------------------------------- the backtest
@@ -1570,21 +1581,33 @@ impl News {
         let origin = Origin { blizzard: story.q.source == "blizzard", sub: story.sub.clone(), link: story.q.link.clone(), created_at: story.created_at, official: story.official.clone() };
         let at = self.clock.now_sec();
         let claim_value = json_text(&json!({ "message_id": "posting", "headline": checked.headline, "writeup": checked.to_json() }));
-        let claim = db::query!("INSERT INTO news_cache (key, value, at) VALUES ({key}, {claim_value}::jsonb, {at}) ON CONFLICT DO NOTHING RETURNING key").insert_returning().await?;
-        if claim.is_none() {
-            return again();
-        }
         let note = format!("backtest · {} {day}", self.time.weekday(day));
-        let msg = match self.discord.create_message(&channel, card(&origin, &checked, Some(&note))).await {
-            Ok(m) => m,
-            Err(e) => {
-                db::query!("DELETE FROM news_cache WHERE key = {key}").delete().await?;
-                return Err(Self::discord_refused(&e));
+        let (discord, body) = (self.discord.clone(), card(&origin, &checked, Some(&note)));
+        let (headline, writeup) = (checked.headline.clone(), checked.to_json());
+        // claim → post → its id, never cut short (as above); a refused post gives the claim back
+        let posted = crate::voice::uninterruptible(async move {
+            let claim = db::query!("INSERT INTO news_cache (key, value, at) VALUES ({key}, {claim_value}::jsonb, {at}) ON CONFLICT DO NOTHING RETURNING key").insert_returning().await?;
+            if claim.is_none() {
+                return Ok::<_, laravel::Error>(None);
             }
-        };
-        let value = json_text(&json!({ "message_id": msg.id, "headline": checked.headline, "writeup": checked.to_json() }));
-        db::query!("UPDATE news_cache SET value = {value}::jsonb WHERE key = {key}").update().await?;
-        Ok(json!({ "posted": true, "message_id": msg.id }))
+            match discord.create_message(&channel, body).await {
+                Ok(msg) => {
+                    let value = json_text(&json!({ "message_id": msg.id, "headline": headline, "writeup": writeup }));
+                    db::query!("UPDATE news_cache SET value = {value}::jsonb WHERE key = {key}").update().await?;
+                    Ok(Some(Ok(msg.id)))
+                }
+                Err(e) => {
+                    db::query!("DELETE FROM news_cache WHERE key = {key}").delete().await?;
+                    Ok(Some(Err(e)))
+                }
+            }
+        })
+        .await?;
+        match posted {
+            None => again(),
+            Some(Err(e)) => Err(Self::discord_refused(&e)),
+            Some(Ok(message_id)) => Ok(json!({ "posted": true, "message_id": message_id })),
+        }
     }
 
     /// GET /news/queue: the stories waiting for a write-up, best first; `day`: a backtest day's.
