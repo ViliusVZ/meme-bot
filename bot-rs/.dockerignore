@@ -1,0 +1,6 @@
+target
+.env
+.env.*
+assets
+lowprio.cmd
+SPIKE.md

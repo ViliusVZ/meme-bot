@@ -57,5 +57,8 @@ async fn spike_db(console: &mut Console) -> laravel::Result<()> {
     let after = GameNight::find(day.to_owned()).await?.map(|n| n.stage);
     console.line(format!("tx result: {failed:?}; stage after rollback: {after:?}"));
 
+    crate::jobs::MarkSetting { key: "spike_job".into() }.dispatch().await?;
+    console.line("dispatched MarkSetting");
+
     Ok(())
 }
