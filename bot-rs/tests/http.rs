@@ -10,7 +10,8 @@ use app::testing::{ClockMode, Harness, Options, Scenario, Stub};
 use laravel::testing::prelude::*;
 use serde_json::json;
 
-const WP5_COPY: &str = "WP5: the admin \"copy\" action (a private copy of a game-night card) is what fails here";
+/// A private copy of a card that doesn't exist: the admin route's failure of ours.
+const COPY_MISSING: &str = r#"{"action":"copy","day":"2026-01-01","user":"a"}"#;
 const WP6_LOBBY: &str = "WP6: the admin \"lobby\" action (spontaneous.rs)";
 const TOO_LARGE: &str = "FastifyError [FST_ERR_CTP_BODY_TOO_LARGE]: Request body is too large";
 
@@ -99,7 +100,19 @@ fn http() {
         })
         .await;
 
-        h.not_ported("admin routes: a bad token, an unknown action, an internal failure", WP5_COPY);
+        h.scenario("admin routes: a bad token, an unknown action, an internal failure", async |s| {
+            let bad = s.app.post("/admin/gamenight").header("authorization", "Bearer i").body(json!({ "action": "reset" }).to_string()).await;
+            bad.assert_status(401);
+            assert_eq!(bad.text(), "nope");
+            let unknown = s.app.post("/admin/gamenight").header("authorization", "Bearer a").body(json!({ "action": "dance" }).to_string()).await;
+            unknown.assert_status(400).assert_exact_json(json!({ "error": "action?" }));
+            // a private copy of a card that doesn't exist: our failure, answered 500 with what went wrong
+            let broken = s.app.post("/admin/gamenight").header("authorization", "Bearer a").body(COPY_MISSING.to_owned()).await;
+            broken.assert_status(500);
+            assert!(broken.json().get("error").is_some(), "{}", broken.text());
+            Ok(())
+        })
+        .await;
 
         h.scenario("an unknown route answers like Fastify's 404", async |s| {
             s.app.get("/nope").await.assert_status(404).assert_exact_json(not_found("GET", "/nope"));
@@ -118,7 +131,27 @@ fn http() {
         })
         .await;
 
-        h.not_ported("a failure of ours is reported to the owner; a request that's too large isn't", WP5_COPY);
+        h.scenario("a failure of ours is reported to the owner; a request that's too large isn't", async |s| {
+            let alerts = s.service::<Alerts>().await;
+            alerts.set_owner(Some("owner".into()));
+            signed(s);
+            let huge = json!({ "type": 1, "pad": "x".repeat(1_100_000) }).to_string();
+            interaction(s, &huge, None).await;
+            alerts.settle().await;
+            assert!(dms(s).is_empty());
+            s.app.post("/admin/gamenight").header("authorization", "Bearer a").body(COPY_MISSING.to_owned()).await;
+            alerts.settle().await;
+            assert_eq!(dms(s).len(), 1);
+            // (the DM quotes Node's stack trace there: declared in recordings.allowed.json; the subject and error match)
+            let sent: Vec<String> = s.calls().iter().filter(|c| c.path == "/channels/40000/messages").filter_map(|c| c.body_str("content").map(str::to_owned)).collect();
+            assert_eq!(sent.len(), 1);
+            // (the test client sends an absolute URI, which admin.rs quotes whole; behind Caddy it's the path, as in Node)
+            assert!(sent[0].starts_with("🚨 **POST ") && sent[0].contains("/admin/gamenight** failed
+```
+") && sent[0].contains("no game night for 2026-01-01"), "{}", sent[0]);
+            Ok(())
+        })
+        .await;
 
         h.scenario("paths match as Fastify's did: HEAD for a GET route, case and a trailing slash count", async |s| {
             s.app.request(laravel::http::Method::HEAD, "/health").await.assert_status(200);

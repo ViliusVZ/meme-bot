@@ -17,5 +17,8 @@
   "the time step sends no reminder; after 15 min with one pick it closes, the others going with the group": "WP6: the Node test seeds these votes' voted_at with the wall clock (new Date().toISOString(), not the test clock), so game_night_votes' hash is the time of the run: Node's own recording changes from run to run (two runs on 4 Dec differ here). Everything else (calls, every other table) is the same.",
   "two in a room after the third said not tonight: no game night, the card stays off": "WP6: the Node test seeds these votes' voted_at with the wall clock (new Date().toISOString(), not the test clock), so game_night_votes' hash is the time of the run: Node's own recording changes from run to run (two runs on 4 Dec differ here). Everything else (calls, every other table) is the same.",
   "a maybe asked again after the hold who never answers shows as “🤔 Maybe, then no answer”": "WP6: the Node test seeds these votes' voted_at with the wall clock (new Date().toISOString(), not the test clock), so game_night_votes' hash is the time of the run: Node's own recording changes from run to run (two runs on 4 Dec differ here). Everything else (calls, every other table) is the same."
+ },
+ "http.test.json": {
+  "a failure of ours is reported to the owner; a request that's too large isn't": "WP5: the owner's DM quotes the error with Node's JavaScript stack trace (file paths and line numbers of gamenight.ts and Effect's internals), which the Rust bot has no equivalent of. Same DM count, same subject (POST /admin/gamenight), same error (no game night for 2026-01-01); the test checks those."
  }
 }

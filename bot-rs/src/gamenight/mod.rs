@@ -29,6 +29,7 @@
 //! registered with the job runner in `app.rs`, in the Node order (`jobs::ORDER`).
 
 pub mod act;
+pub mod admin;
 pub mod calls; // WP6
 pub mod flow;
 pub mod nudges;

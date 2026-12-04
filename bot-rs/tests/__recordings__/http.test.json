@@ -24,10 +24,10 @@
   }
  },
  "admin routes: a bad token, an unknown action, an internal failure": {
-  "calls": [
-   "-- not ported --"
-  ],
-  "db": {}
+  "calls": [],
+  "db": {
+   "games": "8:44c5a8b0c098"
+  }
  },
  "an unknown route answers like Fastify's 404": {
   "calls": [],
@@ -43,9 +43,12 @@
  },
  "a failure of ours is reported to the owner; a request that's too large isn't": {
   "calls": [
-   "-- not ported --"
+   "POST https://discord.com/api/v10/users/@me/channels e68e7f1412ff",
+   "POST https://discord.com/api/v10/channels/40000/messages 64c70745ee0a"
   ],
-  "db": {}
+  "db": {
+   "games": "8:44c5a8b0c098"
+  }
  },
  "paths match as Fastify's did: HEAD for a GET route, case and a trailing slash count": {
   "calls": [],

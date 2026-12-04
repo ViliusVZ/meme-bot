@@ -968,6 +968,7 @@ pub fn services(app: &mut laravel::container::Registrar) {
         let actions = AdminActions::default();
         actions.wp3();
         crate::voice::admin_actions(&actions); // WP4: stats, watch, room, rooms
+        crate::gamenight::admin::admin_actions(&actions); // WP5: start, plan, reset, copy, precise, late, vote
         crate::spontaneous::admin_actions(&actions); // WP6: lobby
         Ok(actions)
     });
