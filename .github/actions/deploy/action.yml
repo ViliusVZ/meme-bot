@@ -52,7 +52,7 @@ runs:
       run: |
         # Caddy may still send a request or two to the old colour while it notices it stopped
         for i in $(seq 1 30); do
-          if body=$(curl -fsS "$URL"); then
+          if body=$(curl -fsS --max-time 5 "$URL"); then
             echo "$body"
             got=$(jq -r '.version // ""' <<<"$body")
             if [ -z "$VERSION" ] || [ "$got" = "$VERSION" ]; then exit 0; fi

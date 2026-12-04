@@ -77,6 +77,11 @@ pub fn configure() -> ApplicationBuilder {
         .with_ticks(|_ticks, _| {
             // ---- WP2: the minute tick, exact timers, the gateway
         })
+        // behind Caddy, whose health checks send the container's name as Host: any host, as the Node
+        // bot (the framework's default trusts only APP_URL's host and answers 400 to the rest)
+        .with_middleware(|middleware, _| {
+            middleware.trust_hosts(["*"]);
+        })
         .with_routing(|routing, _| {
             routing.routes(routes::health::routes);
             // ---- WP3: /interactions, /ingest, /admin/*, /jokes*
