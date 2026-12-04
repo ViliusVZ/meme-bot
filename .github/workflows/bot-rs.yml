@@ -87,16 +87,17 @@ jobs:
         env: { IMG: "${{ steps.meta.outputs.image }}" }
         run: |
           docker pull -q "$IMG" >/dev/null
-          image=$(docker image inspect -f '{{.Size}}' "$IMG")
+          unpacked=$(docker run --rm --entrypoint du "$IMG" -sxb / | cut -f1)
           binary=$(docker run --rm --entrypoint stat "$IMG" -c %s /app/bot-rs)
-          compressed=$(docker buildx imagetools inspect "$IMG" --format '{{json .Manifest}}' | jq '[.layers[]?.size] | add // empty' || true)
+          compressed=$(docker buildx imagetools inspect --raw "$IMG" | jq '[.layers[].size] | add')
+          mb() { awk -v b="$1" 'BEGIN { printf "%.1f", b / 1e6 }'; }
           {
             echo "### bot-rs image"
             echo "| | MB |"
             echo "|---|---|"
-            echo "| image (unpacked) | $((image / 1000000)) |"
-            [ -n "$compressed" ] && echo "| image (compressed, pulled by the VPS) | $((compressed / 1000000)) |"
-            echo "| binary (stripped) | $((binary / 1000000)) |"
+            echo "| image, compressed (what the VPS pulls) | $(mb "$compressed") |"
+            echo "| image, unpacked | $(mb "$unpacked") |"
+            echo "| binary, stripped | $(mb "$binary") |"
           } | tee -a "$GITHUB_STEP_SUMMARY"
 
   deploy-dev:

@@ -1,6 +1,5 @@
 # syntax=docker/dockerfile:1
 # bot-rs: the Laravel for Rust bot. Built in CI (never on the VPS), same blue/green compose as bot/.
-# NOT BUILT YET: the spike PC has no Docker; first CI run is the first real build.
 
 FROM rust:1.100-slim-trixie AS build
 # cmake + a C compiler build libopus (songbird's Opus, opus2 -> libopus_sys "static")
@@ -13,12 +12,16 @@ COPY .cargo .cargo
 RUN mkdir -p src database/migrations database/schema \
     && echo 'fn main() {}' > src/main.rs && echo '' > src/lib.rs \
     && cargo build --release --locked \
-    && rm -rf src target/release/bot-rs target/release/deps/bot_rs-* target/release/deps/app-* target/release/deps/libapp-* \
-              target/release/.fingerprint/bot-rs-*
-# 2. the app
+    && cargo clean --release -p bot-rs \
+    && rm -rf src
+# 2. the app. "cargo clean -p" above, not rm patterns: they depend on cargo's target layout, which
+# changed, and a missed one shipped the empty placeholder binary once. The size check makes sure
+# that can't happen silently again.
 COPY src src
 COPY database database
-RUN cargo build --release --locked && strip target/release/bot-rs
+RUN cargo build --release --locked && strip target/release/bot-rs \
+    && size=$(stat -c %s target/release/bot-rs) && echo "bot-rs: $size bytes" \
+    && if [ "$size" -lt 5000000 ]; then echo "bot-rs is only $size bytes: the placeholder, not the app"; exit 1; fi
 
 FROM debian:trixie-slim
 # ca-certificates: twilight/reqwest use rustls with the system's roots
