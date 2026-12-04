@@ -1,8 +1,10 @@
 name: Bot
 
-# Every push to main that touches the bot: test → build image → deploy to the test bot → deploy to
-# production. Deploys are blue/green on the VPS (server repo: host/deploy-app.sh), so a bad build
-# never replaces a working one, and nothing is dropped while switching.
+# Every push to main that touches the bot: test → build image → deploy to production. The test bot
+# slot (meme-bot-dev) belongs to the Rust rewrite now (bot-rs.yml); the Node bot goes back there
+# only when a manual run asks for it (node_to_dev, with target dev), as the way back. Deploys are
+# blue/green on the VPS (server repo: host/deploy-app.sh), so a bad build never replaces a working
+# one, and nothing is dropped while switching.
 on:
   push:
     branches: [main]
@@ -14,6 +16,10 @@ on:
         type: choice
         options: [both, dev, prod]
         default: both
+      node_to_dev:
+        description: Put the Node bot on the test bot slot (meme-bot-dev), replacing the Rust bot there (the way back)
+        type: boolean
+        default: false
       skip_busy_wait:
         description: Deploy production even while someone is playing (one-off, when the owner says so)
         type: boolean
@@ -76,11 +82,13 @@ jobs:
 
   deploy-dev:
     needs: build
-    # the test bot (on until production is the only deployment that matters: DEV_ENABLED)
-    if: vars.DEV_ENABLED == 'true' && (github.event_name == 'push' || inputs.target != 'prod')
+    # the test bot runs the Rust rewrite now (bot-rs.yml): the Node bot goes there only by hand
+    if: vars.DEV_ENABLED == 'true' && github.event_name == 'workflow_dispatch' && inputs.node_to_dev && inputs.target != 'prod'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: dev
+    # never two deploys of the test bot at once (bot-rs.yml deploys there too)
+    concurrency: { group: deploy-meme-bot-dev, cancel-in-progress: false }
     steps:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/deploy
