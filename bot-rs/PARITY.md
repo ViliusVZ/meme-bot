@@ -104,13 +104,13 @@ voice states through `/admin/discord`: nothing below runs until WP3 brings that 
 | `qa_soak_force.py` | WP2, WP3 (`/admin/recap`, guard), WP5 (`plan reset tick`) | `/health`, `/admin/recap`, `/admin/gamenight` | waits for WP5 |
 | `qa_stats.py` | WP4 (`stats`) | `/admin/gamenight stats` with stand-ins | **passed** 4 Dec (17/17) |
 | `qa_rooms.py` | WP3 (guard), WP4 (`room rooms`) | `/admin/gamenight` | **passed** 4 Dec (10/10) |
-| `qa_timing.py` | WP3, WP4 (`room rooms`), WP5 (`plan reset vote`) | `/admin/gamenight` | WP4's part is in; waits for WP5's `plan reset vote` (no WP5 admin actions yet) |
-| `qa_all.py` | WP3 (polls: `poll-render poll-vote`), WP4 (`room rooms`), WP5 (`plan vote copy late reset tick`) | `/admin/gamenight` | waits for WP5 |
-| `qa_maybe_matrix.py` | WP3, WP5 (`plan vote copy reset tick`) | `/admin/gamenight`, reads cards back | waits for WP5 |
-| `qa_slowpoke.py` | WP3, WP5 (`plan vote`) | `/admin/discord`, `/admin/gamenight` | waits for WP5 |
-| `qa_leaveby.py` | WP3, WP5 (`plan vote`) | `/admin/gamenight` | waits for WP5 |
-| `qa_late_ui.py` | WP3, WP5 (`plan tick vote`, late) | `/admin/gamenight` | waits for WP5 |
-| `qa_admin_timing.py` | WP3, WP5 (`copy plan reset vote`) | `/admin/gamenight` | waits for WP5 |
+| `qa_timing.py` | WP3, WP4 (`room rooms`), WP5 (`plan reset vote`) | `/admin/gamenight` | **passed** 4 Dec (13/13) |
+| `qa_all.py` | WP3 (polls: `poll-render poll-vote`), WP4 (`room rooms`), WP5 (`plan vote copy late reset tick`) | `/admin/gamenight` | **78/79** 4 Dec, two checks older than Node's code (see results) |
+| `qa_maybe_matrix.py` | WP3, WP5 (`plan vote copy reset tick`) | `/admin/gamenight`, reads cards back | not run: it refuses while today has a night, and the test bot had its own 4 Dec night; run it on a day before 17:00 |
+| `qa_slowpoke.py` | WP3, WP5 (`plan vote`) | `/admin/discord`, `/admin/gamenight` | **ran** 4 Dec, output as expected (no asserts) |
+| `qa_leaveby.py` | WP3, WP5 (`plan vote`) | `/admin/gamenight` | admin steps **ran** 4 Dec; its real clicks not done (no Discord browser) |
+| `qa_late_ui.py` | WP3, WP5 (`plan tick vote`, late) | `/admin/gamenight` | admin steps **ran** 4 Dec; its real clicks not done (no Discord browser) |
+| `qa_admin_timing.py` | WP3, WP5 (`copy plan reset vote`) | `/admin/gamenight` | **ran** 4 Dec: copy 46 ms, vote 906 ms median (Node: 43–47, 908–913) |
 | `qa_spontaneous.py` | WP3, WP6 (`lobby reset`) | `/admin/gamenight` | waits for WP6 |
 | `qa_baseline.sh` | everything above | runs every suite, tap timings, memory | last, at the parity run |
 
@@ -127,6 +127,7 @@ Not covered by any script, checked by hand on the test bot: `/admin/voicedrill` 
 
 | Date (UTC) | Trunk | Script | Result | Notes |
 |---|---|---|---|---|
+| 2026-12-04 19:05 | 859de6a | WP5: `qa_all.py`, `qa_timing.py`, `qa_admin_timing.py`, `qa_slowpoke.py`, `qa_leaveby.py` and `qa_late_ui.py` (admin steps) | qa_all 78/79 (with D3's grace cleared), qa_timing 13/13, timings as Node's | `qa_all.py` as written stops at "after 10 min, everyone not in voice gets one late slip": since 26 Nov (1c9444a) a night locked and started within 10 min gets a 10-min on-the-spot grace (`gn:grace:<day>`), and the script (last changed 9 Nov) locks D3 and starts it at once, so Node holds those slips too. A scratch copy that deletes D3's grace before that tick ran everything: 78 passed; the one failure expects the pre-20-Nov private panel ("Change to I'm in"/"Change to Maybe"), which Node's one-tap card (fb6fc6b) no longer has. `qa_late_ui.py`: the grace held the slips, then one slip each; the `late` action: not-your-slip, +15/+30 set the ETAs and edited the slip; `offcard` called the night off. `qa_leaveby.py`: the 🏁 hint, lock-in with "until 22:30", "already over" after. `qa_maybe_matrix.py` not run (the test bot's own night today). Host-watch paused; QA days reset, the room and the helpers' posts deleted afterwards. |
 | 2026-12-04 17:55 | 78ce806 | `qa_stats.py`, `qa_rooms.py` | 17 passed + 10 passed, 0 failed | WP4's admin actions (d880505). `require_idle()` passed; host-watch paused for the run. `qa_timing.py` not run: its rooms part is preceded by `plan`/`reset`/`vote` (WP5). |
 | 2026-12-04 17:25 | 401a14c | WP3 checks (`qa_all.py`'s poll section, `require_idle()`, `/admin/discord`, auth, `tap`, `tick`, `/admin/refresh-memes`) | 17 passed, 0 failed | `require_idle()` now runs through `/admin/discord`. Redraw: 27 memes, none failed; before the admin routes lost the framework's 30 s limit (4549c31) it answered 503. `tick` ran all 17 jobs, no errors. |
 | 2026-12-04 16:05 | 48251e2 | `qa_drills.py lock-lost` | 4 passed, 0 failed | stepped down → took over in 3 s. `require_idle()` replaced by a manual check (`/health` not busy, gateway voice snapshot 0 in voice) because `/admin/discord` isn't there yet. Production's connections (2, same pids) and its leader-lock pid were unchanged before and after. |
