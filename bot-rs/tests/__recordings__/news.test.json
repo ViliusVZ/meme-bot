@@ -1020,9 +1020,11 @@
    "GET https://www.reddit.com/r/wowforever/hot/.rss?limit=25 -",
    "GET https://www.reddit.com/r/wowforever/top/.rss?t=day&limit=25 -",
    "GET https://www.reddit.com/r/wowforever/top/.rss?t=month&limit=<id> -",
+   "POST https://discord.com/api/v10/channels/gn/messages 6581584b8782",
    "POST https://worldofwarcraft.blizzard.com/en-gb/graphql cd2766e3da61"
   ],
   "db": {
+   "game_nights": "1:df4b397fd2d7",
    "games": "8:44c5a8b0c098",
    "settings": "4:0eadb0e7e62a"
   }
@@ -1061,6 +1063,7 @@
    "GET https://www.reddit.com/r/wow/hot/.rss?limit=25 -"
   ],
   "db": {
+   "game_nights": "1:df4b397fd2d7",
    "games": "8:44c5a8b0c098",
    "settings": "1:abb0ad65d5a9"
   }
@@ -1079,6 +1082,7 @@
    "GET https://www.reddit.com/r/wow/hot/.rss?limit=25 -"
   ],
   "db": {
+   "game_nights": "1:df4b397fd2d7",
    "games": "8:44c5a8b0c098",
    "settings": "3:c72e3439328d"
   }
@@ -1097,6 +1101,7 @@
    "GET https://www.reddit.com/r/wow/hot/.rss?limit=25 -"
   ],
   "db": {
+   "game_nights": "1:df4b397fd2d7",
    "games": "8:44c5a8b0c098",
    "settings": "3:e812cc5d122a"
   }
