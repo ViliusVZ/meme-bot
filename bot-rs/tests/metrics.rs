@@ -3,9 +3,59 @@
 
 use app::alerts::{Alerts, Problem};
 use app::discord::DiscordApi;
-use app::metrics::{ALERTS_HELD, ALERTS_SENT, DISCORD_CALLS, Metrics};
+use std::io::{BufRead, BufReader, Write};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use app::background::Background;
+use app::metrics::{ALERTS_HELD, ALERTS_SENT, BACKGROUND_IN_FLIGHT, DISCORD_CALLS, Metrics};
 use app::testing::{ClockMode, Harness, Options, Reply, Stub};
 use serde_json::json;
+
+/// A collector on a free local port: answers every request 200 and keeps its request line.
+fn collector() -> (String, Arc<Mutex<Vec<String>>>) {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    let sent = Arc::new(Mutex::new(Vec::new()));
+    let keep = sent.clone();
+    std::thread::spawn(move || {
+        for stream in listener.incoming().flatten() {
+            let mut reader = BufReader::new(stream.try_clone().unwrap());
+            let mut line = String::new();
+            let _ = reader.read_line(&mut line);
+            let (mut length, mut header) = (0usize, String::new());
+            while reader.read_line(&mut header).is_ok_and(|n| n > 2) {
+                if let Some(v) = header.to_ascii_lowercase().strip_prefix("content-length:") {
+                    length = v.trim().parse().unwrap_or(0);
+                }
+                header.clear();
+            }
+            let mut body = vec![0; length];
+            let _ = std::io::Read::read_exact(&mut reader, &mut body);
+            let parts: Vec<&str> = line.split_whitespace().take(2).collect();
+            keep.lock().unwrap().push(parts.join(" "));
+            let mut out = stream;
+            let _ = out.write_all(b"HTTP/1.1 200 OK
+content-type: application/x-protobuf
+content-length: 0
+connection: close
+
+");
+        }
+    });
+    (url, sent)
+}
+
+/// The application as production configures it, with this OTLP_URL.
+fn otlp_app(otlp_url: Option<&str>) -> laravel::Application {
+    let mut over = vec![("APP_NAME", "meme-bot")];
+    if let Some(url) = otlp_url {
+        over.push(("OTLP_URL", url));
+    }
+    let env = app::testing::test_env(None, &over);
+    let vars = app::config::otel_env(|k| env.iter().find(|(x, _)| x == k).map(|(_, v)| v.clone()));
+    app::testing::configure_with(&env).with_envs(vars).create()
+}
 
 #[test]
 fn metrics() {
@@ -59,8 +109,66 @@ fn metrics() {
         })
         .await;
 
-        h.not_ported("background work in flight: up while a task runs, back down when it's done", "WP1, next commit");
-        h.not_ported("OTLP_URL set: spans go to the collector (sent on shutdown at the latest)", "WP1, next commit");
-        h.not_ported("OTLP_URL unset: no exporter at all, and nothing is sent anywhere", "WP1, next commit");
+        h.scenario("background work in flight: up while a task runs, back down when it's done", async |s| {
+            let (open, gate) = tokio::sync::oneshot::channel::<()>();
+            let background = s.service::<Background>().await;
+            let metrics = s.service::<Metrics>().await;
+            background.run("background work", async move {
+                let _ = gate.await;
+                Ok::<(), Problem>(())
+            });
+            assert_eq!(metrics.gauge_value(BACKGROUND_IN_FLIGHT), 1);
+            let _ = open.send(());
+            s.settle().await?;
+            assert_eq!(metrics.gauge_value(BACKGROUND_IN_FLIGHT), 0);
+            Ok(())
+        })
+        .await;
+
+        h.scenario("OTLP_URL set: spans go to the collector (sent on shutdown at the latest)", async |_| {
+            let (url, sent) = collector();
+            let app = otlp_app(Some(&url));
+            assert_eq!(app.config().opentelemetry.endpoint.as_deref(), Some(format!("{url}/v1/traces").as_str()));
+            // the logger (and with it the exporter) is the process's; this test file installs it once
+            std::thread::spawn(move || {
+                let guard = app.init_logging().expect("installing the logger");
+                tracing::info_span!("a job").in_scope(|| {});
+                drop(guard); // shutdown exports what's waiting
+            })
+            .join()
+            .unwrap();
+            let got = sent.lock().unwrap().clone();
+            assert!(got.contains(&"POST /v1/traces".to_owned()), "{got:?}");
+            Ok(())
+        })
+        .await;
+
+        h.scenario("OTLP_URL unset: no exporter at all, and nothing is sent anywhere", async |_| {
+            let (_url, sent) = collector();
+            let app = otlp_app(None);
+            assert_eq!(app.config().opentelemetry.endpoint, None);
+            // stray OTEL_* variables don't switch it on either: OTLP_URL is the one switch
+            let stray = app::config::otel_env(|k| (k == "OTEL_EXPORTER_OTLP_ENDPOINT").then(|| "http://elsewhere".into()));
+            assert_eq!(stray, vec![("OTEL_SDK_DISABLED".to_owned(), "true".to_owned())]);
+            tracing::info_span!("a job").in_scope(|| {});
+            std::thread::sleep(Duration::from_millis(50));
+            assert!(sent.lock().unwrap().is_empty());
+            Ok(())
+        })
+        .await;
+
+        h.scenario("background work in flight: a task interrupted (drain out of time) is counted down too", async |s| {
+            let background = s.service::<Background>().await;
+            let metrics = s.service::<Metrics>().await;
+            let clock = s.service::<app::clock::Clock>().await;
+            let before = metrics.gauge_value(BACKGROUND_IN_FLIGHT);
+            background.run("background work", std::future::pending::<Result<(), Problem>>());
+            assert_eq!(metrics.gauge_value(BACKGROUND_IN_FLIGHT), before + 1);
+            assert_eq!(background.drain(Duration::from_millis(20)).await, 1);
+            clock.sleep(Duration::from_millis(50)).await;
+            assert_eq!(metrics.gauge_value(BACKGROUND_IN_FLIGHT), before);
+            Ok(())
+        })
+        .await;
     });
 }

@@ -9,7 +9,7 @@ publish = false
 name = "app"
 
 [dependencies]
-laravel-rust = { version = "=0.2.0", default-features = false, features = ["database-postgres"] }
+laravel-rust = { version = "=0.2.0", default-features = false, features = ["database-postgres", "opentelemetry"] }
 async-trait = "0.1"
 # the migrator, which `laravel` doesn't re-export (src/db.rs)
 laravel_db = { package = "laravel-rust-database", version = "=0.2.0" }

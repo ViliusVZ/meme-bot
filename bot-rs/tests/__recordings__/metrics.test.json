@@ -26,21 +26,31 @@
   }
  },
  "background work in flight: up while a task runs, back down when it's done": {
-  "calls": [
-   "-- not ported --"
-  ],
-  "db": {}
+  "calls": [],
+  "db": {
+   "games": "8:44c5a8b0c098",
+   "settings": "1:5ea7cb991fd2"
+  }
  },
  "OTLP_URL set: spans go to the collector (sent on shutdown at the latest)": {
-  "calls": [
-   "-- not ported --"
-  ],
-  "db": {}
+  "calls": [],
+  "db": {
+   "games": "8:44c5a8b0c098",
+   "settings": "1:5ea7cb991fd2"
+  }
  },
  "OTLP_URL unset: no exporter at all, and nothing is sent anywhere": {
-  "calls": [
-   "-- not ported --"
-  ],
-  "db": {}
+  "calls": [],
+  "db": {
+   "games": "8:44c5a8b0c098",
+   "settings": "1:5ea7cb991fd2"
+  }
+ },
+ "background work in flight: a task interrupted (drain out of time) is counted down too": {
+  "calls": [],
+  "db": {
+   "games": "8:44c5a8b0c098",
+   "settings": "1:5ea7cb991fd2"
+  }
  }
 }

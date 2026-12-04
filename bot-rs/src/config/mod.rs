@@ -427,6 +427,26 @@ pub fn quiet() -> bool {
     Overrides::current().quiet
 }
 
+/// `OtlpLive` (runtime.ts): OTLP_URL is the one switch for exporting, here to the framework's own
+/// OpenTelemetry exporter. Set: traces go to `{OTLP_URL}/v1/traces` under APP_NAME and REVISION.
+/// Unset: the exporter is off, whatever other OTEL_* variables say.
+///
+/// The framework exports traces only (log lines become span events), over HTTP with protobuf;
+/// the Node bot exported spans, logs and metrics as OTLP JSON. A declared difference.
+#[must_use]
+pub fn otel_env(lookup: impl Fn(&str) -> Option<String>) -> Vec<(String, String)> {
+    let get = |k: &str| lookup(k).filter(|v| !v.is_empty());
+    let Some(url) = get("OTLP_URL") else {
+        return vec![("OTEL_SDK_DISABLED".into(), "true".into())];
+    };
+    vec![
+        ("OTEL_SDK_DISABLED".into(), "false".into()),
+        ("OTEL_EXPORTER_OTLP_ENDPOINT".into(), url),
+        ("OTEL_SERVICE_NAME".into(), get("APP_NAME").unwrap_or_else(|| "meme-bot".into())),
+        ("OTEL_RESOURCE_ATTRIBUTES".into(), format!("service.version={}", get("REVISION").unwrap_or_else(|| "dev".into()))),
+    ]
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

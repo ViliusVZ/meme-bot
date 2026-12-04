@@ -7,7 +7,7 @@ findings: `SPIKE.md`.
 
 - On Windows, opus2 needs CMake on PATH (the VS Build Tools copy):
   `export PATH="$PATH:/c/Program Files (x86)/Microsoft Visual Studio/18/BuildTools/Common7/IDE/CommonExtensions/Microsoft/CMake/CMake/bin"`
-- Build at low priority, 4 jobs: `./lowprio.cmd cargo test -j 4`, `./lowprio.cmd cargo clippy -j 4 --all-targets -- -D warnings`.
+- Build at low priority, 2 jobs: `./lowprio.cmd cargo test -j 2`, `./lowprio.cmd cargo clippy -j 2 --all-targets -- -D warnings`.
 - Never build on the VPS.
 
 ## The test database

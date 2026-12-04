@@ -17,6 +17,7 @@ use crate::config::{AppConfig, EnvSection};
 use crate::discord::DiscordApi;
 use crate::discord::rest::Rest;
 use crate::lifecycle::Lifecycle;
+use crate::localtime::LocalTime;
 use crate::metrics::Metrics;
 use crate::outbound::{Live, Outbound};
 use crate::rng::Rng;
@@ -26,6 +27,8 @@ laravel::db::migrations!(fn migrations = "database/migrations");
 
 pub fn configure() -> ApplicationBuilder {
     Application::configure()
+        // OTLP_URL switches the framework's exporter (read from the process: the container's env)
+        .with_envs(crate::config::otel_env(|k| std::env::var(k).ok()))
         .with_migrations(migrations())
         .with_services(|app| {
             // ---- WP1
@@ -63,6 +66,7 @@ pub fn configure() -> ApplicationBuilder {
                     (*app.resolve::<Clock>().await?).clone(),
                 ))
             });
+            app.singleton(async |app| Ok(LocalTime::new(&*app.resolve::<AppConfig>().await?, (*app.resolve::<Clock>().await?).clone())));
             // ---- WP2
             // ---- WP3
             // ---- WP4
