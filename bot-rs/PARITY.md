@@ -55,6 +55,7 @@ Not covered by any script, checked by hand on the test bot: `/admin/voicedrill` 
 
 | Date (UTC) | Trunk | Script | Result | Notes |
 |---|---|---|---|---|
+| 2026-12-04 17:25 | 401a14c | WP3 checks (`qa_all.py`'s poll section, `require_idle()`, `/admin/discord`, auth, `tap`, `tick`, `/admin/refresh-memes`) | 17 passed, 0 failed | `require_idle()` now runs through `/admin/discord`. Redraw: 27 memes, none failed; before the admin routes lost the framework's 30 s limit (4549c31) it answered 503. `tick` ran all 17 jobs, no errors. |
 | 2026-12-04 16:05 | 48251e2 | `qa_drills.py lock-lost` | 4 passed, 0 failed | stepped down → took over in 3 s. `require_idle()` replaced by a manual check (`/health` not busy, gateway voice snapshot 0 in voice) because `/admin/discord` isn't there yet. Production's connections (2, same pids) and its leader-lock pid were unchanged before and after. |
 | 2026-12-04 16:00 | 48251e2 | `qa_drills.py all-connections` | terminated the test bot's backends; stopped at `/admin/gamenight tick` (404) | production unchanged, as above. Rerun with WP5. |
 | 2026-12-04 16:06 | 48251e2 | `soak_watch.py --minutes 5 --every 30` | 10 samples, no problems | leader, gateway up, clock ≤ 33 s every sample; memory 31.1 → 31.2 MB (its own measure; `docker stats` says ~25 MiB). A real soak (hours) goes with the parity run. |
