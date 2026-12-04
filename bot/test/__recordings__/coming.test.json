@@ -145,7 +145,7 @@
    "PATCH https://discord.com/api/v10/channels/gn/messages/card fafe2fdd5d42"
   ],
   "db": {
-   "game_night_votes": "2:db12dda3f9a0",
+   "game_night_votes": "2:50bc9aa1ddef",
    "game_nights": "1:6ee1fad6611b",
    "games": "1:a62e6e908815",
    "settings": "4:df5d8430b8d1"
@@ -195,11 +195,11 @@
   "calls": [
    "POST https://discord.com/api/v10/channels/gn/messages 9e770f795ec2",
    "POST https://discord.com/api/v10/channels/gn/messages 5260d99732de",
-   "PATCH https://discord.com/api/v10/channels/gn/messages/card c1648d9b33f2",
-   "PATCH https://discord.com/api/v10/channels/gn/messages/coming 35e4efcb52cd"
+   "PATCH https://discord.com/api/v10/channels/gn/messages/coming 35e4efcb52cd",
+   "PATCH https://discord.com/api/v10/channels/gn/messages/card c1648d9b33f2"
   ],
   "db": {
-   "game_night_votes": "4:41c01fb1d912",
+   "game_night_votes": "4:8ed09c0656c3",
    "game_nights": "1:ecb2cefb84a6",
    "games": "1:4d525da4bc74",
    "settings": "3:3fecb0b5317f"

@@ -366,19 +366,6 @@ fn sort_desc(m: &[(String, i64)]) -> Vec<(String, i64)> {
 
 const KINDS: [(&str, &str); 4] = [("week", "Week"), ("month", "Month"), ("year", "Year"), ("all", "All time")];
 
-/// `spontaneous.counted` (WP6's; the same select): unplanned nights that counted, by day.
-async fn counted(from_day: &str, to_day: &str) -> laravel::Result<Vec<(String, String)>> {
-    #[derive(db::FromRow)]
-    struct Row {
-        day: String,
-        game: String,
-    }
-    let rows = db::query!("SELECT day, game::text AS game FROM sessions WHERE counted = true AND day BETWEEN {from_day} AND {to_day} ORDER BY day DESC")
-        .select_as::<Row>()
-        .await?;
-    Ok(rows.into_iter().map(|r| (r.day, r.game)).collect())
-}
-
 /// The `Activity` service.
 #[derive(Clone)]
 pub struct Activity {
@@ -514,7 +501,7 @@ impl Activity {
         let nights = db::query!("SELECT stage, game::text AS game, reminded FROM game_nights WHERE day >= {from_day} AND day <= {to_day}").select_as::<N>().await?;
         let played: Vec<&N> = nights.iter().filter(|n| n.stage == "set" && n.reminded).collect();
         // 🎮 plus the ones nobody planned: we just ended up playing (spontaneous.rs)
-        let unplanned = counted(&from_day, &to_day).await?;
+        let unplanned = crate::spontaneous::counted(&from_day, &to_day).await?;
         let mut night_games: Vec<(String, i64)> = Vec::new();
         for g in played.iter().map(|n| n.game.clone().unwrap_or_else(|| "undefined".into())).chain(unplanned.iter().map(|(_, g)| g.clone())) {
             bump(&mut night_games, &g, 1);

@@ -1,0 +1,398 @@
+{
+ "a round: five rings 5 s apart, a voicemail as a real voice message, then the question with two buttons": {
+  "calls": [
+   "PATCH https://discord.com/api/v10/channels/gn/messages/card 99e4a1dee3e1",
+   "POST https://discord.com/api/v10/channels/gn/messages 783ac8f3b95d",
+   "POST https://discord.com/api/v10/users/@me/channels 0fd41bcb9089",
+   "POST https://discord.com/api/v10/channels/91002/messages c88ad7b48d59",
+   "POST https://discord.com/api/v10/channels/91002/messages 6e9d329c27e7",
+   "POST https://discord.com/api/v10/channels/91002/messages 098df0498140",
+   "POST https://discord.com/api/v10/channels/91002/messages aed67a2757ba",
+   "POST https://discord.com/api/v10/channels/91002/messages 6b270e9701e7",
+   "POST https://discord.com/api/v10/channels/91002/messages 536373a56669",
+   "POST https://discord.com/api/v10/channels/91002/messages e2cb389c5f23"
+  ],
+  "db": {
+   "game_night_votes": "2:27349f3ce78d",
+   "game_nights": "1:3908c67ff396",
+   "games": "1:9aa25fcff709",
+   "roast_bags": "1:05e1914f3728",
+   "settings": "2:1a74500f7a1d"
+  }
+ },
+ "every 15 minutes a new round: the last rings go at once, its question when the new one comes, the voicemails stay": {
+  "calls": [
+   "PATCH https://discord.com/api/v10/channels/gn/messages/card 99e4a1dee3e1",
+   "POST https://discord.com/api/v10/channels/gn/messages cf4d114542d8",
+   "POST https://discord.com/api/v10/users/@me/channels 0fd41bcb9089",
+   "POST https://discord.com/api/v10/channels/91002/messages c88ad7b48d59",
+   "POST https://discord.com/api/v10/channels/91002/messages 6e9d329c27e7",
+   "POST https://discord.com/api/v10/channels/91002/messages 098df0498140",
+   "POST https://discord.com/api/v10/channels/91002/messages aed67a2757ba",
+   "POST https://discord.com/api/v10/channels/91002/messages 6b270e9701e7",
+   "POST https://discord.com/api/v10/channels/91002/messages 536373a56669",
+   "POST https://discord.com/api/v10/channels/91002/messages e2cb389c5f23",
+   "DELETE https://discord.com/api/v10/channels/91002/messages/91003 -",
+   "DELETE https://discord.com/api/v10/channels/91002/messages/91004 -",
+   "DELETE https://discord.com/api/v10/channels/91002/messages/91005 -",
+   "DELETE https://discord.com/api/v10/channels/91002/messages/91006 -",
+   "DELETE https://discord.com/api/v10/channels/91002/messages/91007 -",
+   "POST https://discord.com/api/v10/channels/91002/messages c88ad7b48d59",
+   "POST https://discord.com/api/v10/channels/91002/messages 6e9d329c27e7",
+   "POST https://discord.com/api/v10/channels/91002/messages 098df0498140",
+   "POST https://discord.com/api/v10/channels/91002/messages aed67a2757ba",
+   "POST https://discord.com/api/v10/channels/91002/messages 6b270e9701e7",
+   "POST https://discord.com/api/v10/channels/91002/messages 536373a56669",
+   "POST https://discord.com/api/v10/channels/91002/messages 95210bd8a2d5",
+   "DELETE https://discord.com/api/v10/channels/91002/messages/91009 -"
+  ],
+  "db": {
+   "game_night_votes": "2:27349f3ce78d",
+   "game_nights": "1:3908c67ff396",
+   "games": "1:fc678b8b7e36",
+   "roast_bags": "1:e057957d1c82",
+   "settings": "2:3ef76a9859c3"
+  }
+ },
+ "a tap while it rings stops the rest of the round at once; the rings go, the tapped call becomes the result": {
+  "calls": [
+   "PATCH https://discord.com/api/v10/channels/gn/messages/card 99e4a1dee3e1",
+   "POST https://discord.com/api/v10/channels/gn/messages d271647dbdb7",
+   "POST https://discord.com/api/v10/users/@me/channels 0fd41bcb9089",
+   "POST https://discord.com/api/v10/channels/91002/messages c88ad7b48d59",
+   "POST https://discord.com/api/v10/channels/91002/messages 6e9d329c27e7",
+   "POST https://discord.com/api/v10/channels/91002/messages 098df0498140",
+   "POST https://discord.com/api/v10/channels/91002/messages aed67a2757ba",
+   "POST https://discord.com/api/v10/channels/91002/messages 6b270e9701e7",
+   "POST https://discord.com/api/v10/channels/91002/messages 536373a56669",
+   "POST https://discord.com/api/v10/channels/91002/messages e2cb389c5f23",
+   "DELETE https://discord.com/api/v10/channels/91002/messages/91003 -",
+   "DELETE https://discord.com/api/v10/channels/91002/messages/91004 -",
+   "DELETE https://discord.com/api/v10/channels/91002/messages/91005 -",
+   "DELETE https://discord.com/api/v10/channels/91002/messages/91006 -",
+   "DELETE https://discord.com/api/v10/channels/91002/messages/91007 -",
+   "POST https://discord.com/api/v10/channels/91002/messages c88ad7b48d59",
+   "POST https://discord.com/api/v10/channels/91002/messages 6e9d329c27e7",
+   "PATCH https://discord.com/api/v10/channels/gn/messages/card 902b38e73f79",
+   "DELETE https://discord.com/api/v10/channels/91002/messages/91015 -",
+   "DELETE https://discord.com/api/v10/channels/91002/messages/91016 -"
+  ],
+  "db": {
+   "game_night_votes": "3:c166821d2f0d",
+   "game_nights": "1:3908c67ff396",
+   "games": "1:de64f0aeee6f",
+   "roast_bags": "1:e5d792137dd4",
+   "settings": "2:f450b1427f41"
+  }
+ },
+ "a restart in the middle of a round: it goes on from the step it stopped at, no repeat, no gap": {
+  "calls": [
+   "PATCH https://discord.com/api/v10/channels/gn/messages/card 99e4a1dee3e1",
+   "POST https://discord.com/api/v10/channels/gn/messages 99d2d1088363",
+   "POST https://discord.com/api/v10/users/@me/channels 0fd41bcb9089",
+   "POST https://discord.com/api/v10/channels/91002/messages c88ad7b48d59",
+   "POST https://discord.com/api/v10/channels/91002/messages 6e9d329c27e7",
+   "POST https://discord.com/api/v10/channels/91002/messages 098df0498140",
+   "POST https://discord.com/api/v10/channels/91002/messages aed67a2757ba",
+   "POST https://discord.com/api/v10/channels/91002/messages 6b270e9701e7",
+   "POST https://discord.com/api/v10/channels/91002/messages 536373a56669",
+   "POST https://discord.com/api/v10/channels/91002/messages e2cb389c5f23",
+   "POST https://discord.com/api/v10/channels/91002/messages 098df0498140",
+   "POST https://discord.com/api/v10/channels/91002/messages aed67a2757ba",
+   "POST https://discord.com/api/v10/channels/91002/messages 6b270e9701e7",
+   "POST https://discord.com/api/v10/channels/91002/messages 536373a56669",
+   "POST https://discord.com/api/v10/channels/91002/messages 95210bd8a2d5",
+   "DELETE https://discord.com/api/v10/channels/91002/messages/91009 -"
+  ],
+  "db": {
+   "game_night_votes": "2:27349f3ce78d",
+   "game_nights": "1:3908c67ff396",
+   "games": "1:653b011f6393",
+   "roast_bags": "1:d36f7946840b",
+   "settings": "2:54b455dd8034"
+  }
+ },
+ "two copies of the minute job at once: one round": {
+  "calls": [
+   "PATCH https://discord.com/api/v10/channels/gn/messages/card 99e4a1dee3e1",
+   "POST https://discord.com/api/v10/channels/gn/messages b8ab7301e8f6",
+   "POST https://discord.com/api/v10/users/@me/channels 0fd41bcb9089",
+   "POST https://discord.com/api/v10/channels/91002/messages c88ad7b48d59",
+   "POST https://discord.com/api/v10/channels/91002/messages 6e9d329c27e7",
+   "POST https://discord.com/api/v10/channels/91002/messages 098df0498140",
+   "POST https://discord.com/api/v10/channels/91002/messages aed67a2757ba",
+   "POST https://discord.com/api/v10/channels/91002/messages 6b270e9701e7",
+   "POST https://discord.com/api/v10/channels/91002/messages 536373a56669",
+   "POST https://discord.com/api/v10/channels/91002/messages e2cb389c5f23",
+   "DELETE https://discord.com/api/v10/channels/91002/messages/91003 -",
+   "DELETE https://discord.com/api/v10/channels/91002/messages/91004 -",
+   "DELETE https://discord.com/api/v10/channels/91002/messages/91005 -",
+   "DELETE https://discord.com/api/v10/channels/91002/messages/91006 -",
+   "DELETE https://discord.com/api/v10/channels/91002/messages/91007 -",
+   "POST https://discord.com/api/v10/channels/91002/messages c88ad7b48d59",
+   "POST https://discord.com/api/v10/channels/91002/messages 6e9d329c27e7",
+   "POST https://discord.com/api/v10/channels/91002/messages 098df0498140",
+   "POST https://discord.com/api/v10/channels/91002/messages aed67a2757ba",
+   "POST https://discord.com/api/v10/channels/91002/messages 6b270e9701e7",
+   "POST https://discord.com/api/v10/channels/91002/messages 536373a56669",
+   "POST https://discord.com/api/v10/channels/91002/messages 95210bd8a2d5",
+   "DELETE https://discord.com/api/v10/channels/91002/messages/91009 -"
+  ],
+  "db": {
+   "game_night_votes": "2:27349f3ce78d",
+   "game_nights": "1:3908c67ff396",
+   "games": "1:d58db0d0dce1",
+   "roast_bags": "1:1a4b68aa10cd",
+   "settings": "2:2f50a1937810"
+  }
+ },
+ "no voicemail audio (or Discord refuses it): the line goes as text and the round carries on": {
+  "calls": [
+   "PATCH https://discord.com/api/v10/channels/gn/messages/card 99e4a1dee3e1",
+   "POST https://discord.com/api/v10/channels/gn/messages 494977e58a24",
+   "POST https://discord.com/api/v10/users/@me/channels 0fd41bcb9089",
+   "POST https://discord.com/api/v10/channels/91002/messages c88ad7b48d59",
+   "POST https://discord.com/api/v10/channels/91002/messages 6e9d329c27e7",
+   "POST https://discord.com/api/v10/channels/91002/messages 098df0498140",
+   "POST https://discord.com/api/v10/channels/91002/messages aed67a2757ba",
+   "POST https://discord.com/api/v10/channels/91002/messages 6b270e9701e7",
+   "POST https://discord.com/api/v10/channels/91002/messages e5fd0ee29f6d",
+   "POST https://discord.com/api/v10/channels/91002/messages e2cb389c5f23"
+  ],
+  "db": {
+   "game_night_votes": "2:27349f3ce78d",
+   "game_nights": "1:3908c67ff396",
+   "games": "1:f4d2d2f6b086",
+   "roast_bags": "1:87e8db4318b0",
+   "settings": "2:6703d19e4887"
+  }
+ },
+ "✅ I'm in with the other two at yes: the night is back on, #game-night says so (pinging the two), the calls stop": {
+  "calls": [
+   "PATCH https://discord.com/api/v10/channels/gn/messages/card 99e4a1dee3e1",
+   "POST https://discord.com/api/v10/channels/gn/messages 03460dc5556c",
+   "POST https://discord.com/api/v10/users/@me/channels 0fd41bcb9089",
+   "POST https://discord.com/api/v10/channels/91002/messages c88ad7b48d59",
+   "POST https://discord.com/api/v10/channels/91002/messages 6e9d329c27e7",
+   "POST https://discord.com/api/v10/channels/91002/messages 098df0498140",
+   "POST https://discord.com/api/v10/channels/91002/messages aed67a2757ba",
+   "POST https://discord.com/api/v10/channels/91002/messages 6b270e9701e7",
+   "POST https://discord.com/api/v10/channels/91002/messages 536373a56669",
+   "POST https://discord.com/api/v10/channels/91002/messages e2cb389c5f23",
+   "PATCH https://discord.com/api/v10/channels/gn/messages/91001 a4a5efce9dad",
+   "POST https://discord.com/api/v10/channels/gn/messages a89634dc234b",
+   "PATCH https://discord.com/api/v10/channels/gn/messages/card 4d5c40e69805",
+   "POST https://discord.com/api/v10/channels/gn/messages e2ff9f51c90d",
+   "DELETE https://discord.com/api/v10/channels/91002/messages/91003 -",
+   "DELETE https://discord.com/api/v10/channels/91002/messages/91004 -",
+   "DELETE https://discord.com/api/v10/channels/91002/messages/91005 -",
+   "DELETE https://discord.com/api/v10/channels/91002/messages/91006 -",
+   "DELETE https://discord.com/api/v10/channels/91002/messages/91007 -"
+  ],
+  "db": {
+   "game_night_votes": "3:5cb42f6e4a3f",
+   "game_nights": "1:31dbcb5f8153",
+   "games": "1:04f59327ee1e",
+   "roast_bags": "1:06400a8f1fd9",
+   "settings": "2:86eb4dd583a1"
+  }
+ },
+ "✅ I'm in when someone else said no: noted, the night stays off, she's told why": {
+  "calls": [
+   "PATCH https://discord.com/api/v10/channels/gn/messages/card 514284e51363",
+   "POST https://discord.com/api/v10/channels/gn/messages 99b0b7908e47",
+   "POST https://discord.com/api/v10/users/@me/channels 0fd41bcb9089",
+   "POST https://discord.com/api/v10/channels/91002/messages c88ad7b48d59",
+   "POST https://discord.com/api/v10/channels/91002/messages 6e9d329c27e7",
+   "POST https://discord.com/api/v10/channels/91002/messages 098df0498140",
+   "POST https://discord.com/api/v10/channels/91002/messages aed67a2757ba",
+   "POST https://discord.com/api/v10/channels/91002/messages 6b270e9701e7",
+   "POST https://discord.com/api/v10/channels/91002/messages 536373a56669",
+   "POST https://discord.com/api/v10/channels/91002/messages e2cb389c5f23",
+   "PATCH https://discord.com/api/v10/channels/gn/messages/card 4a1981e17804",
+   "DELETE https://discord.com/api/v10/channels/91002/messages/91003 -",
+   "DELETE https://discord.com/api/v10/channels/91002/messages/91004 -",
+   "DELETE https://discord.com/api/v10/channels/91002/messages/91005 -",
+   "DELETE https://discord.com/api/v10/channels/91002/messages/91006 -",
+   "DELETE https://discord.com/api/v10/channels/91002/messages/91007 -"
+  ],
+  "db": {
+   "game_night_votes": "3:937abcff5544",
+   "game_nights": "1:1808a50ff778",
+   "games": "1:09f64f6fe8b4",
+   "roast_bags": "2:8992e7a0bd5a",
+   "settings": "2:fb2c384eb18a"
+  }
+ },
+ "❌ Not tonight: noted, the night and the roast stay": {
+  "calls": [
+   "PATCH https://discord.com/api/v10/channels/gn/messages/card 99e4a1dee3e1",
+   "POST https://discord.com/api/v10/channels/gn/messages dc7b63efa9fc",
+   "POST https://discord.com/api/v10/users/@me/channels 0fd41bcb9089",
+   "POST https://discord.com/api/v10/channels/91002/messages c88ad7b48d59",
+   "POST https://discord.com/api/v10/channels/91002/messages 6e9d329c27e7",
+   "POST https://discord.com/api/v10/channels/91002/messages 098df0498140",
+   "POST https://discord.com/api/v10/channels/91002/messages aed67a2757ba",
+   "POST https://discord.com/api/v10/channels/91002/messages 6b270e9701e7",
+   "POST https://discord.com/api/v10/channels/91002/messages 536373a56669",
+   "POST https://discord.com/api/v10/channels/91002/messages e2cb389c5f23",
+   "PATCH https://discord.com/api/v10/channels/gn/messages/card 902b38e73f79",
+   "DELETE https://discord.com/api/v10/channels/91002/messages/91003 -",
+   "DELETE https://discord.com/api/v10/channels/91002/messages/91004 -",
+   "DELETE https://discord.com/api/v10/channels/91002/messages/91005 -",
+   "DELETE https://discord.com/api/v10/channels/91002/messages/91006 -",
+   "DELETE https://discord.com/api/v10/channels/91002/messages/91007 -"
+  ],
+  "db": {
+   "game_night_votes": "3:18643a9accd1",
+   "game_nights": "1:3908c67ff396",
+   "games": "1:2686c4ff593b",
+   "roast_bags": "2:c50d39b3e032",
+   "settings": "2:06fbad1a2565"
+  }
+ },
+ "someone else can't answer her call": {
+  "calls": [
+   "PATCH https://discord.com/api/v10/channels/gn/messages/card 99e4a1dee3e1",
+   "POST https://discord.com/api/v10/channels/gn/messages 262f00d929f3",
+   "POST https://discord.com/api/v10/users/@me/channels 0fd41bcb9089",
+   "POST https://discord.com/api/v10/channels/91002/messages c88ad7b48d59",
+   "POST https://discord.com/api/v10/channels/91002/messages 6e9d329c27e7",
+   "POST https://discord.com/api/v10/channels/91002/messages 098df0498140",
+   "POST https://discord.com/api/v10/channels/91002/messages aed67a2757ba",
+   "POST https://discord.com/api/v10/channels/91002/messages 6b270e9701e7",
+   "POST https://discord.com/api/v10/channels/91002/messages 536373a56669",
+   "POST https://discord.com/api/v10/channels/91002/messages e2cb389c5f23"
+  ],
+  "db": {
+   "game_night_votes": "2:27349f3ce78d",
+   "game_nights": "1:3908c67ff396",
+   "games": "1:8404f63d5942",
+   "roast_bags": "2:b9d03d0132ab",
+   "settings": "2:6ed1c31dbf38"
+  }
+ },
+ "she joins one of the other two in voice: counted as I'm in, the night is back on, the calls stop": {
+  "calls": [
+   "PATCH https://discord.com/api/v10/channels/gn/messages/card 99e4a1dee3e1",
+   "POST https://discord.com/api/v10/channels/gn/messages f5656778f4df",
+   "POST https://discord.com/api/v10/users/@me/channels 0fd41bcb9089",
+   "POST https://discord.com/api/v10/channels/91002/messages c88ad7b48d59",
+   "POST https://discord.com/api/v10/channels/91002/messages 6e9d329c27e7",
+   "POST https://discord.com/api/v10/channels/91002/messages 098df0498140",
+   "POST https://discord.com/api/v10/channels/91002/messages aed67a2757ba",
+   "POST https://discord.com/api/v10/channels/91002/messages 6b270e9701e7",
+   "POST https://discord.com/api/v10/channels/91002/messages 536373a56669",
+   "POST https://discord.com/api/v10/channels/91002/messages e2cb389c5f23",
+   "PATCH https://discord.com/api/v10/channels/gn/messages/91001 143b9f4cc0b5",
+   "POST https://discord.com/api/v10/channels/gn/messages 525c407b211d",
+   "PATCH https://discord.com/api/v10/channels/gn/messages/card eb15ffffa4ee",
+   "POST https://discord.com/api/v10/channels/gn/messages e2ff9f51c90d",
+   "DELETE https://discord.com/api/v10/channels/91002/messages/91003 -",
+   "DELETE https://discord.com/api/v10/channels/91002/messages/91004 -",
+   "DELETE https://discord.com/api/v10/channels/91002/messages/91005 -",
+   "DELETE https://discord.com/api/v10/channels/91002/messages/91006 -",
+   "DELETE https://discord.com/api/v10/channels/91002/messages/91007 -",
+   "PATCH https://discord.com/api/v10/channels/91002/messages/91009 b39d82868070"
+  ],
+  "db": {
+   "game_night_votes": "3:66965500dc8a",
+   "game_nights": "1:171fbc9e2972",
+   "games": "1:cc93e9ea74a0",
+   "roast_bags": "2:6dd7e372f930",
+   "settings": "2:bf2390aac68b"
+  }
+ },
+ "in voice but not with them is not an answer": {
+  "calls": [
+   "PATCH https://discord.com/api/v10/channels/gn/messages/card 99e4a1dee3e1",
+   "POST https://discord.com/api/v10/channels/gn/messages e42ec51f0cb7",
+   "POST https://discord.com/api/v10/users/@me/channels 0fd41bcb9089",
+   "POST https://discord.com/api/v10/channels/91002/messages c88ad7b48d59",
+   "POST https://discord.com/api/v10/channels/91002/messages 6e9d329c27e7",
+   "POST https://discord.com/api/v10/channels/91002/messages 098df0498140",
+   "POST https://discord.com/api/v10/channels/91002/messages aed67a2757ba",
+   "POST https://discord.com/api/v10/channels/91002/messages 6b270e9701e7",
+   "POST https://discord.com/api/v10/channels/91002/messages 536373a56669",
+   "POST https://discord.com/api/v10/channels/91002/messages e2cb389c5f23",
+   "DELETE https://discord.com/api/v10/channels/91002/messages/91003 -",
+   "DELETE https://discord.com/api/v10/channels/91002/messages/91004 -",
+   "DELETE https://discord.com/api/v10/channels/91002/messages/91005 -",
+   "DELETE https://discord.com/api/v10/channels/91002/messages/91006 -",
+   "DELETE https://discord.com/api/v10/channels/91002/messages/91007 -",
+   "POST https://discord.com/api/v10/channels/91002/messages c88ad7b48d59",
+   "POST https://discord.com/api/v10/channels/91002/messages 6e9d329c27e7",
+   "POST https://discord.com/api/v10/channels/91002/messages 098df0498140",
+   "POST https://discord.com/api/v10/channels/91002/messages aed67a2757ba",
+   "POST https://discord.com/api/v10/channels/91002/messages 6b270e9701e7",
+   "POST https://discord.com/api/v10/channels/91002/messages 536373a56669",
+   "POST https://discord.com/api/v10/channels/91002/messages 95210bd8a2d5",
+   "DELETE https://discord.com/api/v10/channels/91002/messages/91009 -"
+  ],
+  "db": {
+   "game_night_votes": "2:27349f3ce78d",
+   "game_nights": "1:3908c67ff396",
+   "games": "1:8d732538951e",
+   "roast_bags": "2:7910560600d2",
+   "settings": "2:9bdbaf3ca44c"
+  }
+ },
+ "midnight: the series ends, the rings go, the question loses its buttons, nothing carries into the next day": {
+  "calls": [
+   "PATCH https://discord.com/api/v10/channels/gn/messages/card 99e4a1dee3e1",
+   "POST https://discord.com/api/v10/channels/gn/messages 920d9bec936b",
+   "POST https://discord.com/api/v10/users/@me/channels 0fd41bcb9089",
+   "POST https://discord.com/api/v10/channels/91002/messages c88ad7b48d59",
+   "POST https://discord.com/api/v10/channels/91002/messages 6e9d329c27e7",
+   "POST https://discord.com/api/v10/channels/91002/messages 098df0498140",
+   "POST https://discord.com/api/v10/channels/91002/messages aed67a2757ba",
+   "POST https://discord.com/api/v10/channels/91002/messages 6b270e9701e7",
+   "POST https://discord.com/api/v10/channels/91002/messages 536373a56669",
+   "POST https://discord.com/api/v10/channels/91002/messages e2cb389c5f23",
+   "DELETE https://discord.com/api/v10/channels/91002/messages/91003 -",
+   "DELETE https://discord.com/api/v10/channels/91002/messages/91004 -",
+   "DELETE https://discord.com/api/v10/channels/91002/messages/91005 -",
+   "DELETE https://discord.com/api/v10/channels/91002/messages/91006 -",
+   "DELETE https://discord.com/api/v10/channels/91002/messages/91007 -",
+   "PATCH https://discord.com/api/v10/channels/91002/messages/91009 4aac5b30042c"
+  ],
+  "db": {
+   "game_night_votes": "2:27349f3ce78d",
+   "game_nights": "1:3908c67ff396",
+   "games": "1:a62e6e908815",
+   "roast_bags": "2:88176c3d23c5",
+   "settings": "2:95602dec3280"
+  }
+ },
+ "her DMs are closed: one call per round in #game-night, mentioning only her, no rings, no voicemail": {
+  "calls": [
+   "PATCH https://discord.com/api/v10/channels/gn/messages/card 99e4a1dee3e1",
+   "POST https://discord.com/api/v10/channels/gn/messages 8a73de86d5b3",
+   "POST https://discord.com/api/v10/users/@me/channels 0fd41bcb9089",
+   "POST https://discord.com/api/v10/channels/91002/messages c88ad7b48d59",
+   "POST https://discord.com/api/v10/channels/gn/messages b03eb355218a",
+   "POST https://discord.com/api/v10/channels/gn/messages da436bfb1826",
+   "DELETE https://discord.com/api/v10/channels/gn/messages/91003 -"
+  ],
+  "db": {
+   "game_night_votes": "2:27349f3ce78d",
+   "game_nights": "1:3908c67ff396",
+   "games": "1:b2c43649cac9",
+   "roast_bags": "2:4eed55767c4a",
+   "settings": "2:7d1ca6c4d931"
+  }
+ },
+ "someone not on the list who ghosts gets no calls": {
+  "calls": [
+   "PATCH https://discord.com/api/v10/channels/gn/messages/card b3b8060c8928",
+   "POST https://discord.com/api/v10/channels/gn/messages 785e284bbdc3"
+  ],
+  "db": {
+   "game_night_votes": "2:a6709ed659c2",
+   "game_nights": "1:7a97bb5832d1",
+   "games": "1:2372bf1dba50",
+   "roast_bags": "2:f76fd57be948",
+   "settings": "1:1b4a086ffaeb"
+  }
+ }
+}
