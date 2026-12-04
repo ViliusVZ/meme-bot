@@ -21,7 +21,7 @@ import sys
 HERE = pathlib.Path(__file__).resolve().parent.parent  # bot-rs
 NODE_TEST = HERE.parent / "bot" / "test"
 BEGIN, END = "<!-- scoreboard:begin -->", "<!-- scoreboard:end -->"
-RACE = re.compile(r"\brac(e|es|ing)\b|by timing|timing in|flip|at once|can win|lands first", re.I)
+RACE = re.compile(r"\brac(e|es|ing)\b|by timing|timing in|flip|at once|can win|lands first|test clock.s seconds|wall clock|from run to run", re.I)
 NOT_YET = re.compile(r"not ported|aren't ported|isn't ported|not yet ported|isn't there yet|aren't there yet|until WP\d|lands with WP\d", re.I)
 
 
@@ -109,7 +109,7 @@ def render(rows, totals, problems, stale, races, not_yet, missing_files, commit)
     out.append(f"Allow-list entries that are stale (the scenario now matches or isn't run; delete them): {len(stale) or 'none'}")
     out += [f"- `{f}` › {s} ({why})" for f, s, why in stale]
     out.append("")
-    out.append(f"Allow-list entries for a race that happened to match this run (keep: other runs differ): {len(races) or 'none'}")
+    out.append(f"Allow-list entries for a race or clock jitter that happened to match this run (keep: other runs differ): {len(races) or 'none'}")
     out += [f"- `{f}` › {s}" for f, s in races]
     out.append("")
     out.append(f"Allow-list entries whose reason is only \"not ported yet\" (remove once the package lands): {len(not_yet) or 'none'}")
