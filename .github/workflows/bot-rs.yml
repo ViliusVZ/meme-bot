@@ -121,7 +121,7 @@ jobs:
           else echo "::notice::not deploying ${GITHUB_SHA::12}: the trunk is at ${head::12} now (its own run deploys it)"; echo "newest=false" >> "$GITHUB_OUTPUT"; fi
       - if: steps.head.outputs.newest == 'true'
         uses: actions/checkout@v5
-      # migrations run once, through the gate, before the new colour starts (migrate takes no lock);
+      # migrations run once, through the gate, before the new colour starts;
       # then blue/green, then /health must report this commit
       - if: steps.head.outputs.newest == 'true'
         uses: ./.github/actions/deploy

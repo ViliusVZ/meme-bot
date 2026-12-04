@@ -13,8 +13,8 @@ inputs:
     required: false
     default: "false"
     description: >-
-      "true": run the image's own "migrate --force" once through the gate before switching colours
-      (the Rust bot: its migrator takes no lock, so it can't run on start in both colours)
+      "true": run the image's own "db:migrate" once through the gate before switching colours
+      (the Rust bot migrates as a step of its own, not on start)
   version: { required: false, default: "", description: "If set, the health URL's version must become this" }
 runs:
   using: composite

@@ -12,9 +12,10 @@ Production stays on the Node bot (`bot.yml`). The production job in `bot-rs.yml`
 until the switch-over.
 
 - **Migrations** run once per deploy through the server's deploy gate
-  (`gate migrate <app> <image>`, server repo `host/deploy-gate.sh`): `bot-rs migrate --force` in a
+  (`gate migrate <app> <image>`, server repo `host/deploy-gate.sh`): `bot-rs db:migrate` (the Drizzle
+  adoption and the framework's tables, under the Node bot's advisory lock 4242001) in a
   throwaway container with the app's env files, under a per-app lock, before the new colour starts.
-  The framework's migrator takes no lock, so neither colour runs it on start.
+  Neither colour migrates on start.
 - **Config:** the same files as the Node bot: `bot/deploy/dev.env` (pushed as `config.env`), and
   `db.env` + `secrets.env`, which live only on the server. `compose.yml` here mirrors
   `bot/deploy/compose.yml`; either image runs under either file (both listen on 3000).
