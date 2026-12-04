@@ -66,6 +66,7 @@ pub mod newsfeeds;
 pub mod reddit;
 
 // ---------------------------------------------------------------- WP8 audio and voice
+pub mod bags;
 pub mod botvoice;
 pub mod clips;
 pub mod edgetoken;
