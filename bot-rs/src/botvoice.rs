@@ -41,7 +41,7 @@ use crate::leadership::{Part as TermPart, Speech};
 use crate::lines::{self, EARLY, EARLY_PERSONAL, LATE, LATE_PERSONAL, LOBBY, START, SpokenLine, Values};
 use crate::presence::Presence;
 use crate::rng::Rng;
-use crate::bags::Bags;
+use crate::roasts::Roasts;
 use crate::voiceconn::{VoiceConnection, VoiceConnector, VoiceFailed};
 use crate::voicelink::VoiceLink;
 use crate::voices::{self, CastSpan};
@@ -66,7 +66,6 @@ pub const BIRD_WINDOW: i64 = 3 * 3600;
 pub const START_WAITS: i64 = 3 * 3600;
 /// ms: the speech engine failing is one DM per 6 h at most.
 const SYNTH_ALERT_EVERY: i64 = 6 * 3_600_000;
-const KEY: &str = "bot_voice";
 
 /// A jingle (`JINGLES`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -158,7 +157,7 @@ struct Inner {
     clock: Clock,
     rng: Rng,
     presence: Arc<Presence>,
-    bags: Bags,
+    bags: Roasts,
     clips: Arc<Clips>,
     connector: Arc<dyn VoiceConnector>,
     link: Arc<VoiceLink>,
@@ -201,7 +200,7 @@ enum Ended {
 impl BotVoice {
     #[must_use]
     pub fn new(d: Deps) -> Self {
-        let bags = Bags::new(d.rng.clone());
+        let bags = Roasts::new(d.rng.clone());
         Self {
             inner: Arc::new(Inner {
                 config: d.config,
@@ -241,16 +240,8 @@ impl BotVoice {
     ///
     /// A database error.
     pub async fn enabled(&self) -> laravel::Result<bool> {
-        let value = crate::settings::get(KEY).await?;
-        // { on: boolean, by?: string }
-        let decoded = value.as_ref().and_then(Value::as_object).and_then(|o| {
-            let on = o.get("on")?.as_bool()?;
-            match o.get("by") {
-                None | Some(Value::String(_)) => Some(on),
-                Some(_) => None,
-            }
-        });
-        Ok(decoded.unwrap_or(self.inner.config.bot_voice))
+        // one copy of the setting's rules: the hub's (WP3 landed it first, with the 🔇 tap)
+        crate::hub::voice_enabled(&self.inner.config).await
     }
 
     /// 🔇 Flip it; gives back the new state.
@@ -259,10 +250,7 @@ impl BotVoice {
     ///
     /// A database error.
     pub async fn toggle(&self, by: &str) -> laravel::Result<bool> {
-        let on = !self.enabled().await?;
-        crate::settings::put_db_now(KEY, &json!({ "on": on, "by": by })).await?;
-        tracing::info!("voice: turned {} by {by}", if on { "on" } else { "off" });
-        Ok(on)
+        crate::hub::toggle_voice(&self.inner.config, by).await
     }
 
     // ---------------------------------------------------------------- the queue

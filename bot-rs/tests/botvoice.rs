@@ -287,6 +287,14 @@ async fn count_rows(table: &str) -> laravel::Result<i64> {
     row.expect("a count").try_get("n")
 }
 
+/// The HQ panel's 🔇, tapped by `user`.
+async fn hub_tap(s: &Scenario, user: &str) -> serde_json::Value {
+    let ix: Arc<app::interactions::Interactions> = s.service::<app::interactions::Interactions>().await.into();
+    ix.handle(&json!({ "type": 3, "token": "tok", "member": { "user": { "id": user, "username": user } }, "message": { "id": "m1", "flags": 0 }, "data": { "custom_id": "hub:voice" } }))
+        .await
+        .expect("the tap's answer")
+}
+
 /// A night locked in for `starts_in` seconds after T0 (`night(startsIn)`).
 async fn night(starts_in: i64) -> laravel::Result<()> {
     let start = t0_sec() + starts_in;
@@ -517,7 +525,8 @@ fn botvoice() {
             speaking(s, async || -> laravel::Result<()> {
                 let v = voice(s).await;
                 assert!(v.enabled().await?); // BOT_VOICE=on (the test bot)
-                assert!(!v.toggle("a").await?);
+                let tap = hub_tap(s, "a").await;
+                assert!(tap.to_string().contains("Bot voice: off"), "{tap}");
                 assert!(!v.enabled().await?);
                 v.night_started(DAY, "room", "R.E.P.O.").await;
                 v.latecomer("room", "a", 12).await;
@@ -527,6 +536,7 @@ fn botvoice() {
                 s.advance(Duration::from_secs(60)).await;
                 // someone taps it back on
                 assert!(v.toggle("b").await?);
+                assert!(hub_tap(s, "stranger").await.to_string().contains("for the trio"));
                 assert!(v.enabled().await?);
                 Ok(())
             })
