@@ -29,6 +29,12 @@ pub trait NightHooks: Send + Sync {
     async fn early_birds(&self, _gn: &GameNight) -> Result<Option<String>> {
         Ok(None)
     }
+
+    /// 📞 Her answer to a call (`gn:<day>:call:<yes|no>`): what the call becomes (`answerCall`);
+    /// `None` until WP6 lands (the tap answers as an older button).
+    async fn answer_call(&self, _gn: &GameNight, _day: &str, _user: &str, _yes: bool) -> Result<Option<String>> {
+        Ok(None)
+    }
 }
 
 /// Nothing yet: WP6 fills these in.

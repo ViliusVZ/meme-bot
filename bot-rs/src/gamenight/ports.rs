@@ -1,8 +1,6 @@
 //! What game night uses from other packages, as the smallest interfaces it needs (PLAN: "code
-//! against the smallest interface"). Each trait names its Node service and owner. Until the owner
-//! lands, [`super::interim`] has a stand-in that does what the Node service does for these calls
-//! (the recordings pin their Discord calls and database writes); the owner's service implements
-//! the trait and `app.rs` switches to it.
+//! against the smallest interface"). Each trait names its Node service and owner. WP3's and WP4's
+//! services are behind them in [`super::wired`]; WP6's and WP8's are still [`Silent`].
 
 use std::future::Future;
 use std::pin::Pin;

@@ -960,7 +960,8 @@ pub fn services(app: &mut laravel::container::Registrar) {
             app.resolve::<Polls>().await?,
             app.resolve::<Snoozes>().await?,
         )
-        .with_wp4())
+        .with_wp4()
+        .with_wp5())
     });
     app.singleton(async |_| {
         let actions = AdminActions::default();

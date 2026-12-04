@@ -22,7 +22,7 @@
 //! | [`usual`] | `usualGame`, `usualTimes`, `assumedGame`, `commitYes`, `inVoiceNow`, `withOthers` |
 //! | [`render`] | "rendering": `renderCard`, `yourVote`, `planPickerCard`, the modals |
 //! | [`ports`] | what game night uses from other packages (WP3, WP4, WP6, WP8), as traits |
-//! | [`interim`] | stand-in implementations of those ports until their packages land (see its header) |
+//! | [`wired`] | those ports on WP3's and WP4's services |
 //! | [`seams`] | **WP6**'s parts, as hooks: showing up (`showedUp`, `earlyBirds`), "Coming?" (`calledIn`, `comingGone`, the `coming`/`comingat`/`nottonight` taps), 🛋️ `hangout`, ghost calls (`startCalls`, the `calls` job, `answerCall`) |
 //!
 //! The jobs `close`, `start`, `retry`, `maintain`, `roasts` (and `late`, from `late.rs`) are
@@ -30,7 +30,6 @@
 
 pub mod act;
 pub mod flow;
-pub mod interim;
 pub mod nudges;
 pub mod ports;
 pub mod render;
@@ -40,9 +39,11 @@ pub mod secrecy;
 pub mod settle;
 pub mod starts;
 pub mod store;
+pub mod taps;
 pub mod time;
 pub mod upkeep;
 pub mod usual;
+pub mod wired;
 
 use std::future::Future;
 use std::pin::Pin;
@@ -274,11 +275,11 @@ pub trait Later: Send + Sync {
 }
 
 /// In production: the tap's slow work goes to [`Background`] (reported under the label on failure).
-pub struct InBackground(pub Arc<Background>);
+pub struct InBackground(pub Arc<Background>, pub &'static str);
 
 impl Later for InBackground {
     fn defer(&self, work: Work) {
-        self.0.run("game night", work);
+        self.0.run(self.1, work);
     }
 }
 
@@ -388,30 +389,9 @@ impl GameNight {
     }
 }
 
-/// Run these side by side and give back each one's result in order (`Effect.all` with unbounded
-/// concurrency; the crate has no `futures` dependency).
-pub(crate) async fn join_all<F: Future>(futs: Vec<F>) -> Vec<F::Output> {
-    let mut futs: Vec<Pin<Box<F>>> = futs.into_iter().map(Box::pin).collect();
-    let mut out: Vec<Option<F::Output>> = futs.iter().map(|_| None).collect();
-    std::future::poll_fn(|cx| {
-        let mut pending = false;
-        for (f, slot) in futs.iter_mut().zip(out.iter_mut()) {
-            if slot.is_none() {
-                match f.as_mut().poll(cx) {
-                    std::task::Poll::Ready(v) => *slot = Some(v),
-                    std::task::Poll::Pending => pending = true,
-                }
-            }
-        }
-        if pending { std::task::Poll::Pending } else { std::task::Poll::Ready(()) }
-    })
-    .await;
-    out.into_iter().flatten().collect()
-}
-
 // ---------------------------------------------------------------- wiring
 
-/// Game night's services (`app.rs`, WP5's section): the planner on the interim ports, the late
+/// Game night's services (`app.rs`, WP5's section): the planner on WP3's and WP4's services, the late
 /// slips, and the exact starts for WP2's clock (in place of `NoStarts`).
 pub fn services(app: &mut laravel::container::Registrar) {
     use crate::late::LateSlips;
@@ -423,20 +403,13 @@ pub fn services(app: &mut laravel::container::Registrar) {
         let discord = app.resolve::<dyn DiscordApi>().await?;
         let alerts = app.resolve::<Alerts>().await?;
         let presence = app.resolve::<Presence>().await?;
-        let rooms: Arc<dyn ports::Rooms> = Arc::new(interim::InterimRooms {
-            config: config.clone(),
-            clock: clock.clone(),
-            discord: discord.clone(),
-            presence: presence.clone(),
-            alerts: alerts.clone(),
-        });
         let ports = ports::Ports {
-            games: Arc::new(interim::InterimGames { clock: clock.clone() }),
-            attendances: Arc::new(interim::InterimAttendances { config: config.clone(), clock: clock.clone(), discord: discord.clone(), rooms: rooms.clone() }),
-            rooms,
-            panels: Arc::new(interim::InterimPanels::new(clock.clone(), discord.clone())),
-            roasts: Arc::new(interim::InterimRoasts { rng: (*app.resolve::<crate::rng::Rng>().await?).clone() }),
-            snoozes: Arc::new(interim::InterimSnoozes { config: config.clone(), clock: clock.clone() }),
+            games: Arc::new(wired::WiredGames(app.resolve::<crate::games::Games>().await?)),
+            attendances: Arc::new(wired::WiredAttendances(app.resolve::<crate::attendance::Attendances>().await?)),
+            rooms: Arc::new(wired::WiredRooms(app.resolve::<crate::voice::Voice>().await?)),
+            panels: Arc::new(wired::WiredPanels(app.resolve::<crate::panels::Panels>().await?)),
+            roasts: Arc::new(wired::WiredRoasts(app.resolve::<crate::roasts::Roasts>().await?)),
+            snoozes: Arc::new(wired::WiredSnoozes(app.resolve::<crate::snooze::Snoozes>().await?)),
             spontaneous: Arc::new(ports::Silent),
             bot_voice: Arc::new(ports::Silent),
             hooks: Arc::new(seams::NoHooks),

@@ -13,9 +13,14 @@ use laravel::db;
 use serde_json::{Map, Value, json};
 
 use crate::config::{allowed_mentions, players};
-use crate::gamenight::interim::slip_for;
+use crate::attendance::slip_for;
 use crate::gamenight::ports::{Attendance, Changes};
 use crate::gamenight::{GameNight, Result, reply_to};
+
+/// A row as WP4's slip renders it.
+fn wp4(a: Attendance) -> crate::attendance::Attendance {
+    crate::attendance::Attendance { day: a.day, user_id: a.user_id, state: a.state, eta: a.eta, message_id: a.message_id, arrived_at: a.arrived_at, roast: a.roast }
+}
 
 /// Grace before a late slip.
 const LATE_AFTER: i64 = 10 * 60;
@@ -76,8 +81,8 @@ impl LateSlips {
         let update_slip = |r: Attendance| {
             let (config, discord, day, p, game, start) = (config.clone(), gn.inner_discord(), n.day.clone(), p.to_owned(), game.clone(), n.start_at);
             async move {
-                if let Some(m) = &r.message_id {
-                    let _ = discord.edit_message(&config.game_channel_id, m, slip_for(&day, &p, &r, &game, Some(start), None)).await;
+                if let Some(m) = r.message_id.clone() {
+                    let _ = discord.edit_message(&config.game_channel_id, &m, slip_for(&day, &p, &wp4(r), &game, Some(start), None)).await;
                 }
             }
         };
@@ -151,7 +156,7 @@ impl LateSlips {
         }
         let fresh = Attendance { day: day.clone(), user_id: p.to_owned(), state: "late".into(), ..Attendance::default() };
         let posted = async {
-            let mut body = slip_for(&day, p, &fresh, n.game.as_deref().unwrap_or(""), Some(n.start_at), Some(room_id));
+            let mut body = slip_for(&day, p, &wp4(fresh), n.game.as_deref().unwrap_or(""), Some(n.start_at), Some(room_id));
             body["allowed_mentions"] = allowed_mentions(&[p.to_owned()]);
             if let Some(r) = reply_to(n.message_id.as_deref()) {
                 body["message_reference"] = r;
