@@ -51,10 +51,13 @@ impl GameNight {
                 if !self.inner.presence.is_ready() {
                     return Ok(Showed::default());
                 }
-                self.trio().into_iter().map(|u| {
-                    let c = self.inner.presence.last_known(&u);
-                    (u, c)
-                }).collect()
+                self.trio()
+                    .into_iter()
+                    .map(|u| {
+                        let c = self.inner.presence.last_known(&u);
+                        (u, c)
+                    })
+                    .collect()
             }
         };
         self.showed_up(&place, t).await
@@ -102,16 +105,8 @@ impl GameNight {
             started_at: i64,
         }
         let l = list(&expected);
-        let segs = db::query!(
-            "SELECT user_id, channel_id, started_at FROM voice_segments WHERE open = true AND user_id IN (SELECT jsonb_array_elements_text({l}::jsonb))"
-        )
-        .select_as::<S>()
-        .await?;
-        let since = expected
-            .iter()
-            .map(|p| segs.iter().find(|x| x.user_id == *p && x.channel_id == channel).map_or(t, |x| x.started_at))
-            .max()
-            .unwrap_or(i64::MIN);
+        let segs = db::query!("SELECT user_id, channel_id, started_at FROM voice_segments WHERE open = true AND user_id IN (SELECT jsonb_array_elements_text({l}::jsonb))").select_as::<S>().await?;
+        let since = expected.iter().map(|p| segs.iter().find(|x| x.user_id == *p && x.channel_id == channel).map_or(t, |x| x.started_at)).max().unwrap_or(i64::MIN);
         if t < since + SETTLE {
             return Ok(Showed { started: None, due: Some(since + SETTLE) });
         }
@@ -153,11 +148,8 @@ impl GameNight {
         let Some(game) = game else { return Ok(none) };
         let game_votes = self.votes(&day, "game").await?;
         let time_votes = self.votes(&day, "time").await?;
-        let showed: Vec<String> = expected
-            .iter()
-            .filter(|p| !ask.is(p, "yes") || n.stage == "off" || (n.stage == "game" && !game_votes.has(p)) || (n.stage == "time" && !time_votes.has(p)))
-            .cloned()
-            .collect();
+        let showed: Vec<String> =
+            expected.iter().filter(|p| !ask.is(p, "yes") || n.stage == "off" || (n.stage == "game" && !game_votes.has(p)) || (n.stage == "time" && !time_votes.has(p))).cloned().collect();
         // the claim: the card catches up to reality, once
         let stage = n.stage.clone();
         let claimed = db::query!(
@@ -191,11 +183,7 @@ impl GameNight {
         } else {
             format!("🎧 Everyone's here, so game night is on: {emoji} **{game}**{why}.")
         };
-        let others: Vec<String> = if how == "card" {
-            Vec::new()
-        } else {
-            sp.recent_games(3).await?.into_iter().filter(|g| g.to_lowercase() != game.to_lowercase()).take(2).collect()
-        };
+        let others: Vec<String> = if how == "card" { Vec::new() } else { sp.recent_games(3).await?.into_iter().filter(|g| g.to_lowercase() != game.to_lowercase()).take(2).collect() };
         let mut buttons = vec![json!({ "type": 2, "style": 2, "label": "We're just hanging out", "custom_id": format!("gn:{day}:hangout"), "emoji": { "name": "🛋️" } })];
         for g in &others {
             buttons.push(json!({
@@ -300,11 +288,9 @@ impl GameNight {
             started_at: i64,
         }
         let l = list(&two);
-        let segs = db::query!(
-            "SELECT user_id, started_at FROM voice_segments WHERE open = true AND channel_id = {channel} AND user_id IN (SELECT jsonb_array_elements_text({l}::jsonb))"
-        )
-        .select_as::<S>()
-        .await?;
+        let segs = db::query!("SELECT user_id, started_at FROM voice_segments WHERE open = true AND channel_id = {channel} AND user_id IN (SELECT jsonb_array_elements_text({l}::jsonb))")
+            .select_as::<S>()
+            .await?;
         let since = two.iter().map(|p| segs.iter().find(|x| x.user_id == *p).map_or(t, |x| x.started_at)).max().unwrap_or(i64::MIN);
         if t < since + SETTLE {
             return Ok(Showed { started: None, due: Some(since + SETTLE) });

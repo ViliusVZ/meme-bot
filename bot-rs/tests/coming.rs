@@ -55,7 +55,8 @@ fn now_iso() -> &'static str {
 
 async fn tap(s: &Scenario, custom_id: &str, user: &str) -> laravel::Result<Value> {
     let x: Arc<Interactions> = s.service::<Interactions>().await.into();
-    let i = json!({ "type": 3, "token": "tok", "channel_id": "gn", "member": { "user": { "id": user, "username": user } }, "message": { "id": "coming", "flags": 0 }, "data": { "custom_id": custom_id } });
+    let i =
+        json!({ "type": 3, "token": "tok", "channel_id": "gn", "member": { "user": { "id": user, "username": user } }, "message": { "id": "coming", "flags": 0 }, "data": { "custom_id": custom_id } });
     x.handle(&i).await.map_err(|e| laravel::Error::msg(e.detail().to_owned()))
 }
 
@@ -151,10 +152,7 @@ fn coming() {
             assert!(content.starts_with("🎧 <@c>, ") && content.ends_with(" are in <#lobby>. Coming?"), "{content}");
             assert!(!content.contains("World of Warcraft"));
             let ids: Vec<Value> = body["components"].as_array().into_iter().flatten().flat_map(|r| r["components"].as_array().cloned().unwrap_or_default()).map(|b| b["custom_id"].clone()).collect();
-            assert_eq!(
-                ids,
-                ["coming:0:c", "coming:15:c", "coming:30:c", "coming:60:c", "comingat:c", "nottonight:c"].iter().map(|a| json!(format!("gn:{DAY}:{a}"))).collect::<Vec<_>>()
-            );
+            assert_eq!(ids, ["coming:0:c", "coming:15:c", "coming:30:c", "coming:60:c", "comingat:c", "nottonight:c"].iter().map(|a| json!(format!("gn:{DAY}:{a}"))).collect::<Vec<_>>());
             let key = format!("gn:called:{DAY}:c");
             let saved = app::settings::get(&key).await?.unwrap_or(Value::Null);
             assert_eq!(saved["two"], json!(["a", "b"]));
@@ -164,7 +162,10 @@ fn coming() {
 
         h.scenario("the two pick a game on the Lobby question: “coming?” now points at their room and names the game", async |s| {
             set_up("off").await?;
-            let q = db::query!("INSERT INTO lobby_prompts (created_at, state, message_id, posted_at, current) VALUES (1, 'open', 'q', 1, true) RETURNING id").insert_returning().await?.expect("the question");
+            let q = db::query!("INSERT INTO lobby_prompts (created_at, state, message_id, posted_at, current) VALUES (1, 'open', 'q', 1, true) RETURNING id")
+                .insert_returning()
+                .await?
+                .expect("the question");
             let id: i32 = q.try_get("id")?;
             s.service::<Spontaneous>().await.answer(id, "a", "g", Some("World of Warcraft")).await.map_err(|e| laravel::Error::msg(e.js()))?;
             let room = db::query!("SELECT channel_id FROM rooms").select_as::<String>().await?.into_iter().next().unwrap_or_default();

@@ -6,8 +6,8 @@
 
 mod gamenight_support;
 
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use app::clock::{iso, parse_ms};
@@ -455,7 +455,9 @@ fn calls() {
 
         h.scenario("her DMs are closed: one call per round in #game-night, mentioning only her, no rings, no voicemail", async |s| {
             s.answer_with(|c| {
-                let dm = c.method == "POST" && c.path != "/channels/gn/messages" && c.path.strip_prefix("/channels/").and_then(|p| p.strip_suffix("/messages")).is_some_and(|id| !id.is_empty() && id.bytes().all(|b| b.is_ascii_digit()));
+                let dm = c.method == "POST"
+                    && c.path != "/channels/gn/messages"
+                    && c.path.strip_prefix("/channels/").and_then(|p| p.strip_suffix("/messages")).is_some_and(|id| !id.is_empty() && id.bytes().all(|b| b.is_ascii_digit()));
                 dm.then(|| Reply::status(403, json!({ "message": "Cannot send messages to this user", "code": 50007 })))
             });
             ghost_night(s, "yes").await?;

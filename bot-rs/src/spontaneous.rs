@@ -156,8 +156,7 @@ struct Session {
     absorbed: bool,
 }
 
-const SESSION_COLUMNS: &str =
-    "day, game::text AS game, channel_id, started_at, active_since, idle_since, together_secs, who::text AS who, message_id, line, counted, finished, absorbed";
+const SESSION_COLUMNS: &str = "day, game::text AS game, channel_id, started_at, active_since, idle_since, together_secs, who::text AS who, message_id, line, counted, finished, absorbed";
 
 fn session_from(row: &db::AnyRow) -> laravel::Result<Session> {
     let who: String = row.try_get("who")?;
@@ -341,9 +340,7 @@ impl Spontaneous {
             game: Option<String>,
         }
         let (from, to) = (t - NIGHT_LIVE, t + WINDOW);
-        let nights = db::query!("SELECT day, start_at, reminded, game::text AS game FROM game_nights WHERE stage = 'set' AND start_at > {from} AND start_at <= {to}")
-            .select_as::<N>()
-            .await?;
+        let nights = db::query!("SELECT day, start_at, reminded, game::text AS game FROM game_nights WHERE stage = 'set' AND start_at > {from} AND start_at <= {to}").select_as::<N>().await?;
         let mut ahead: Vec<&N> = nights.iter().filter(|n| !n.reminded && n.game.is_some()).collect();
         ahead.sort_by_key(|n| n.start_at.unwrap_or(0));
         let night = ahead.first().map(|n| Ahead { day: n.day.clone(), game: n.game.clone().unwrap_or_default(), start_at: n.start_at.unwrap_or(0) });
@@ -351,11 +348,9 @@ impl Spontaneous {
         let mut rooms = BTreeSet::new();
         if !started.is_empty() {
             let days = list(&started);
-            let open = db::query!(
-                "SELECT channel_id FROM rooms WHERE day IN (SELECT jsonb_array_elements_text({days}::jsonb)) AND archived_at IS NULL AND channel_id NOT LIKE 'pending:%'"
-            )
-            .select_as::<String>()
-            .await?;
+            let open = db::query!("SELECT channel_id FROM rooms WHERE day IN (SELECT jsonb_array_elements_text({days}::jsonb)) AND archived_at IS NULL AND channel_id NOT LIKE 'pending:%'")
+                .select_as::<String>()
+                .await?;
             rooms.extend(open);
         }
         let on = nights.iter().any(|n| n.reminded && n.start_at.unwrap_or(0) <= t && n.start_at.unwrap_or(0) > t - NIGHT_ON);
@@ -388,19 +383,15 @@ impl Spontaneous {
                 activity: String,
                 game: String,
             }
-            for a in db::query!(
-                "SELECT activity::text AS activity, game::text AS game FROM game_aliases WHERE activity IN (SELECT value::citext FROM jsonb_array_elements_text({l}::jsonb))"
-            )
-            .select_as::<A>()
-            .await?
+            for a in db::query!("SELECT activity::text AS activity, game::text AS game FROM game_aliases WHERE activity IN (SELECT value::citext FROM jsonb_array_elements_text({l}::jsonb))")
+                .select_as::<A>()
+                .await?
             {
                 game.insert(a.activity.to_lowercase(), a.game);
             }
-            for a in db::query!(
-                "SELECT activity::text FROM activity_guesses WHERE activity IN (SELECT value::citext FROM jsonb_array_elements_text({l}::jsonb)) AND answered = true"
-            )
-            .select_as::<String>()
-            .await?
+            for a in db::query!("SELECT activity::text FROM activity_guesses WHERE activity IN (SELECT value::citext FROM jsonb_array_elements_text({l}::jsonb)) AND answered = true")
+                .select_as::<String>()
+                .await?
             {
                 not_ours.insert(a.to_lowercase());
             }
@@ -437,10 +428,7 @@ impl Spontaneous {
             .into_iter()
             .map(|g| g.to_lowercase())
             .collect();
-        for a in db::query!("SELECT activity::text FROM game_aliases WHERE activity IN (SELECT value::citext FROM jsonb_array_elements_text({l}::jsonb))")
-            .select_as::<String>()
-            .await?
-        {
+        for a in db::query!("SELECT activity::text FROM game_aliases WHERE activity IN (SELECT value::citext FROM jsonb_array_elements_text({l}::jsonb))").select_as::<String>().await? {
             known.insert(a.to_lowercase());
         }
         let mut fresh: Vec<String> = Vec::new();
@@ -509,9 +497,7 @@ impl Spontaneous {
                     game: Option<String>,
                     answered: bool,
                 }
-                let row = db::query!("SELECT activity::text AS activity, game::text AS game, answered FROM activity_guesses WHERE activity = {name}::citext")
-                    .select_one_as::<G>()
-                    .await?;
+                let row = db::query!("SELECT activity::text AS activity, game::text AS game, answered FROM activity_guesses WHERE activity = {name}::citext").select_one_as::<G>().await?;
                 let Some(row) = row else {
                     return Ok(Placed::Refused { status: 404, error: format!("no name \"{name}\" is waiting") });
                 };
@@ -687,9 +673,7 @@ impl Spontaneous {
             choice: String,
             n: i32,
         }
-        let rows = db::query!("SELECT choice, count(*)::int AS n FROM game_night_votes WHERE day = {day} AND stage = 'game' GROUP BY choice ORDER BY n DESC, min(voted_at)")
-            .select_as::<T>()
-            .await?;
+        let rows = db::query!("SELECT choice, count(*)::int AS n FROM game_night_votes WHERE day = {day} AND stage = 'game' GROUP BY choice ORDER BY n DESC, min(voted_at)").select_as::<T>().await?;
         Ok(rows.into_iter().map(|r| (r.choice, r.n)).collect())
     }
 
@@ -777,10 +761,7 @@ impl Spontaneous {
         let btn = |label: &str, custom_id: String, e: &str, style: u8| json!({ "type": 2, "style": style, "label": js_slice(label, 80), "custom_id": custom_id, "emoji": { "name": e } });
         let mut inner = vec![json!({ "type": 10, "content": "### 🎮 Playing something?\n-# Tap the game: I'll open its room and move everyone in the Lobby there." })];
         if !list.is_empty() {
-            let buttons: Vec<Value> = list
-                .iter()
-                .map(|g| btn(g, js_slice(&format!("lob:{id}:g:{g}"), 100), emoji.get(&g.to_lowercase()).map_or("🎮", String::as_str), 1))
-                .collect();
+            let buttons: Vec<Value> = list.iter().map(|g| btn(g, js_slice(&format!("lob:{id}:g:{g}"), 100), emoji.get(&g.to_lowercase()).map_or("🎮", String::as_str), 1)).collect();
             inner.push(json!({ "type": 1, "components": buttons }));
         }
         inner.push(json!({ "type": 1, "components": [btn("Other…", format!("lob:{id}:other"), "✏️", 2), btn("Just hanging out", format!("lob:{id}:chill"), "🛋️", 2)] }));
@@ -882,11 +863,8 @@ impl Spontaneous {
         }
         // the gathering started when the second of us got here (their Lobby stretch, as tracked for stats)
         let (lobby_id, l) = (self.lobby().to_owned(), list(&lobby));
-        let mut starts = db::query!(
-            "SELECT started_at FROM voice_segments WHERE open = true AND channel_id = {lobby_id} AND user_id IN (SELECT jsonb_array_elements_text({l}::jsonb))"
-        )
-        .select_as::<i64>()
-        .await?;
+        let mut starts =
+            db::query!("SELECT started_at FROM voice_segments WHERE open = true AND channel_id = {lobby_id} AND user_id IN (SELECT jsonb_array_elements_text({l}::jsonb))").select_as::<i64>().await?;
         starts.sort_unstable();
         let since = if starts.len() >= 2 { starts[1] } else { t };
         if t < since + GATHER_AFTER {
@@ -1049,16 +1027,8 @@ impl Spontaneous {
             started_at: i64,
         }
         let l = list(&here);
-        let segs = db::query!(
-            "SELECT user_id, channel_id, started_at FROM voice_segments WHERE open = true AND user_id IN (SELECT jsonb_array_elements_text({l}::jsonb))"
-        )
-        .select_as::<S>()
-        .await?;
-        let since = here
-            .iter()
-            .map(|p| segs.iter().find(|s| s.user_id == *p && ids.contains(&s.channel_id)).map_or(t, |s| s.started_at))
-            .max()
-            .unwrap_or(i64::MIN);
+        let segs = db::query!("SELECT user_id, channel_id, started_at FROM voice_segments WHERE open = true AND user_id IN (SELECT jsonb_array_elements_text({l}::jsonb))").select_as::<S>().await?;
+        let since = here.iter().map(|p| segs.iter().find(|s| s.user_id == *p && ids.contains(&s.channel_id)).map_or(t, |s| s.started_at)).max().unwrap_or(i64::MIN);
         if t < since + EARLY_AFTER {
             return Ok(Early { start: None, due: Some(since + EARLY_AFTER) });
         }
@@ -1148,11 +1118,9 @@ impl Spontaneous {
         match what {
             "alias" => {
                 let (Some(activity), Some(game)) = (&p.activity, &p.game) else { return Ok(Some(Notice::Line("🤷".into()))) };
-                db::query!(
-                    "INSERT INTO game_aliases (activity, game, added_by) VALUES ({activity}, {game}, {user}) ON CONFLICT (activity) DO UPDATE SET game = {game}, added_by = {user}"
-                )
-                .insert()
-                .await?;
+                db::query!("INSERT INTO game_aliases (activity, game, added_by) VALUES ({activity}, {game}, {user}) ON CONFLICT (activity) DO UPDATE SET game = {game}, added_by = {user}")
+                    .insert()
+                    .await?;
                 Ok(Some(Notice::Line(format!("👍 From now on, two of you in *{activity}* go straight to **{game}**."))))
             }
             "chill" => {
@@ -1174,9 +1142,7 @@ impl Spontaneous {
 
     async fn pick(&self, p: Prompt, user: &str, game: &str) -> Result<Option<Notice>> {
         let id = p.id;
-        let won = db::query!("UPDATE lobby_prompts SET state = 'picked', by = {user}, game = {game} WHERE id = {id} AND state = 'open' RETURNING id")
-            .update_returning_all()
-            .await?;
+        let won = db::query!("UPDATE lobby_prompts SET state = 'picked', by = {user}, game = {game} WHERE id = {id} AND state = 'open' RETURNING id").update_returning_all().await?;
         if won.is_empty() {
             let now = Self::prompt(id).await?;
             return Ok(Some(Notice::Line(match now {
@@ -1258,11 +1224,8 @@ impl Spontaneous {
         let (room, here) = (r.channel_id.clone(), in_room(r));
         uninterruptible(async move {
             let one = list(std::slice::from_ref(&user));
-            let claimed = db::query!(
-                "UPDATE rooms SET pulled = pulled || {one}::jsonb WHERE channel_id = {room} AND NOT jsonb_exists(pulled, {user}) RETURNING channel_id"
-            )
-            .update_returning_all()
-            .await?;
+            let claimed =
+                db::query!("UPDATE rooms SET pulled = pulled || {one}::jsonb WHERE channel_id = {room} AND NOT jsonb_exists(pulled, {user}) RETURNING channel_id").update_returning_all().await?;
             if claimed.is_empty() {
                 return Ok(());
             }
@@ -1321,15 +1284,11 @@ impl Spontaneous {
     async fn count(&self, s: &mut Session) -> Result<()> {
         let (day, game) = (s.day.clone(), s.game.clone());
         let counted = uninterruptible(async move {
-            let night = db::query!("SELECT day FROM game_nights WHERE day = {day} AND stage = 'set' AND reminded = true AND game = {game}::citext")
-                .select_as::<String>()
-                .await?;
+            let night = db::query!("SELECT day FROM game_nights WHERE day = {day} AND stage = 'set' AND reminded = true AND game = {game}::citext").select_as::<String>().await?;
             if !night.is_empty() {
                 return Ok::<bool, Error>(false);
             }
-            let claimed = db::query!("UPDATE sessions SET counted = true WHERE day = {day} AND game = {game}::citext AND counted = false RETURNING day")
-                .update_returning_all()
-                .await?;
+            let claimed = db::query!("UPDATE sessions SET counted = true WHERE day = {day} AND game = {game}::citext AND counted = false RETURNING day").update_returning_all().await?;
             if !claimed.is_empty() {
                 db::query!("UPDATE games SET plays = plays + 1 WHERE name = {game}::citext").update().await?;
             }
@@ -1364,9 +1323,7 @@ impl Spontaneous {
         let (s, here) = (s.clone(), here.to_vec());
         uninterruptible(async move {
             let (day, game) = (s.day.clone(), s.game.clone());
-            let claimed = db::query!("UPDATE sessions SET message_id = 'posting' WHERE day = {day} AND game = {game}::citext AND message_id IS NULL RETURNING day")
-                .update_returning_all()
-                .await?;
+            let claimed = db::query!("UPDATE sessions SET message_id = 'posting' WHERE day = {day} AND game = {game}::citext AND message_id IS NULL RETURNING day").update_returning_all().await?;
             if claimed.is_empty() {
                 return Ok(());
             }
@@ -1394,14 +1351,7 @@ impl Spontaneous {
         let sql = format!(
             "INSERT INTO sessions (day, game, channel_id, started_at) VALUES ($1, $2, $3, $4) ON CONFLICT (day, game) DO UPDATE SET channel_id = $3, finished = false, idle_since = NULL WHERE sessions.absorbed = false RETURNING {SESSION_COLUMNS}"
         );
-        let rows = db::default_connection()?
-            .query(sqlx::AssertSqlSafe(sql))
-            .bind(day.clone())
-            .bind(r.game.clone())
-            .bind(r.channel_id.clone())
-            .bind(t)
-            .select()
-            .await?;
+        let rows = db::default_connection()?.query(sqlx::AssertSqlSafe(sql)).bind(day.clone()).bind(r.game.clone()).bind(r.channel_id.clone()).bind(t).select().await?;
         if let Some(row) = rows.first() {
             return Ok(Some(session_from(row)?));
         }
@@ -1597,9 +1547,7 @@ impl Spontaneous {
     ///
     /// A database error.
     pub async fn absorb(&self, day: &str, game: &str) -> Result<()> {
-        let sql = format!(
-            "UPDATE sessions SET absorbed = true, finished = true, active_since = NULL WHERE day = $1 AND game = $2::citext AND absorbed = false RETURNING {SESSION_COLUMNS}"
-        );
+        let sql = format!("UPDATE sessions SET absorbed = true, finished = true, active_since = NULL WHERE day = $1 AND game = $2::citext AND absorbed = false RETURNING {SESSION_COLUMNS}");
         let rows = db::default_connection()?.query(sqlx::AssertSqlSafe(sql)).bind(day.to_owned()).bind(game.to_owned()).select().await?;
         let Some(row) = rows.first() else { return Ok(()) };
         let s = session_from(row)?;
@@ -1666,9 +1614,7 @@ pub async fn counted(from_day: &str, to_day: &str) -> laravel::Result<Vec<(Strin
         day: String,
         game: String,
     }
-    let rows = db::query!("SELECT day, game::text AS game FROM sessions WHERE counted = true AND day BETWEEN {from_day} AND {to_day} ORDER BY day DESC")
-        .select_as::<C>()
-        .await?;
+    let rows = db::query!("SELECT day, game::text AS game FROM sessions WHERE counted = true AND day BETWEEN {from_day} AND {to_day} ORDER BY day DESC").select_as::<C>().await?;
     Ok(rows.into_iter().map(|c| (c.day, c.game)).collect())
 }
 
@@ -1844,13 +1790,7 @@ pub fn admin_actions(actions: &crate::routes::admin::AdminActions) {
                 return Ok(answer(Some(Value::Object(sp.minute(Some(t)).await?))));
             }
             // "LOBBY" stands for the configured Lobby, so a script needn't know its id
-            let place: Where = input
-                .r#where
-                .clone()
-                .unwrap_or_default()
-                .into_iter()
-                .map(|(u, c)| (u, c.map(|c| if c == "LOBBY" { config.lobby_channel_id.clone() } else { c })))
-                .collect();
+            let place: Where = input.r#where.clone().unwrap_or_default().into_iter().map(|(u, c)| (u, c.map(|c| if c == "LOBBY" { config.lobby_channel_id.clone() } else { c }))).collect();
             activity.track(&place, Some(t)).await?;
             // as live does: the early birds first (⚔️ all three here before a locked-in night), then spontaneous play
             let early = gn.early_birds(Some(&place), Some(t)).await.map_err(Problem::from)?;

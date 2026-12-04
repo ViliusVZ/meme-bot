@@ -186,7 +186,8 @@ async fn playing(s: &Scenario, user: &str, names: &[&str]) {
 
 async fn tap(s: &Scenario, custom_id: &str, user: &str) -> laravel::Result<()> {
     let x: Arc<Interactions> = s.service::<Interactions>().await.into();
-    let i = json!({ "type": 3, "token": "tok", "channel_id": "lobby", "member": { "user": { "id": user, "username": user } }, "message": { "id": "q1", "flags": 0 }, "data": { "custom_id": custom_id } });
+    let i =
+        json!({ "type": 3, "token": "tok", "channel_id": "lobby", "member": { "user": { "id": user, "username": user } }, "message": { "id": "q1", "flags": 0 }, "data": { "custom_id": custom_id } });
     x.handle(&i).await.map_err(|e| laravel::Error::msg(e.detail().to_owned()))?;
     s.settle().await.map_err(|e| laravel::Error::msg(e.to_string()))
 }

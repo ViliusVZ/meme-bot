@@ -24,24 +24,11 @@ const WOW: &str = "World of Warcraft";
 
 fn options() -> Options {
     Options {
-        tables: vec![
-            "lobby_prompts",
-            "sessions",
-            "fleeting",
-            "voice_segments",
-            "rooms",
-            "game_nights",
-            "game_night_votes",
-            "games",
-            "game_aliases",
-            "ready_rooms",
-            "activity_guesses",
-            "settings",
-        ],
+        tables: vec!["lobby_prompts", "sessions", "fleeting", "voice_segments", "rooms", "game_nights", "game_night_votes", "games", "game_aliases", "ready_rooms", "activity_guesses", "settings"],
         seed: Some("INSERT INTO games (name, emoji, added_at, plays) VALUES ('World of Warcraft', '🐉', 'x', 3), ('R.E.P.O.', '📦', 'x', 5)"),
         discord: Some(Stub { first_id: 9000, routes: vec![lobby_only()], ..Stub::default() }),
         clock: ClockMode::At("2026-11-10T19:00:00Z"), // Tuesday 21:00 in Vilnius
-        env: vec![("NEWS_WRITER_KEY", "w")], // the news writer places names Discord uses
+        env: vec![("NEWS_WRITER_KEY", "w")],          // the news writer places names Discord uses
         ..Options::default()
     }
 }
@@ -182,7 +169,8 @@ fn last_gn_edit(s: &Scenario) -> String {
 
 async fn tap(s: &Scenario, custom_id: &str, user: &str, channel: &str) -> laravel::Result<Value> {
     let x: Arc<Interactions> = s.service::<Interactions>().await.into();
-    let i = json!({ "type": 3, "token": "tok", "channel_id": channel, "member": { "user": { "id": user, "username": user } }, "message": { "id": "q1", "flags": 0 }, "data": { "custom_id": custom_id } });
+    let i =
+        json!({ "type": 3, "token": "tok", "channel_id": channel, "member": { "user": { "id": user, "username": user } }, "message": { "id": "q1", "flags": 0 }, "data": { "custom_id": custom_id } });
     x.handle(&i).await.map_err(|err| laravel::Error::msg(err.detail().to_owned()))
 }
 
@@ -887,12 +875,30 @@ fn spontaneous() {
 
         h.scenario("game detection is off unless PRESENCES=1", async |_s| {
             let base = [
-                "DATABASE_URL", "DISCORD_TOKEN", "DISCORD_PUBLIC_KEY", "DISCORD_APP_ID", "INGEST_SECRET", "ADMIN_SECRET", "GUILD_ID", "CHANNEL_ID", "GAME_CHANNEL_ID", "PLAYERS", "LOBBY_CHANNEL_ID",
+                "DATABASE_URL",
+                "DISCORD_TOKEN",
+                "DISCORD_PUBLIC_KEY",
+                "DISCORD_APP_ID",
+                "INGEST_SECRET",
+                "ADMIN_SECRET",
+                "GUILD_ID",
+                "CHANNEL_ID",
+                "GAME_CHANNEL_ID",
+                "PLAYERS",
+                "LOBBY_CHANNEL_ID",
                 "VOICE_CATEGORY_ID",
             ];
             let load = |presences: Option<&str>| {
-                AppConfig::load(|k| if base.contains(&k) { Some("x".to_owned()) } else if k == "PRESENCES" { presences.map(str::to_owned) } else { None })
-                    .map_err(|err| laravel::Error::msg(format!("{err:?}")))
+                AppConfig::load(|k| {
+                    if base.contains(&k) {
+                        Some("x".to_owned())
+                    } else if k == "PRESENCES" {
+                        presences.map(str::to_owned)
+                    } else {
+                        None
+                    }
+                })
+                .map_err(|err| laravel::Error::msg(format!("{err:?}")))
             };
             assert!(!load(None)?.presences);
             assert!(load(Some("1"))?.presences);
@@ -1006,9 +1012,7 @@ fn spontaneous() {
 
         h.scenario("GET /news/names and POST /news/name: the news writer's key, JSON both ways, a refusal's status with its reason", async |s| {
             let get = async |path: &str, token: &str| s.app.get(path).header("authorization", format!("Bearer {token}")).await;
-            let post = async |path: &str, body: String, token: &str| {
-                s.app.post(path).header("content-type", "application/json").header("authorization", format!("Bearer {token}")).body(body).await
-            };
+            let post = async |path: &str, body: String, token: &str| s.app.post(path).header("content-type", "application/json").header("authorization", format!("Bearer {token}")).body(body).await;
             let t = now(s).await;
             sp(s).await.learn(&["Peak".to_owned(), "Lethal Company".to_owned()], Some(t - 60)).await.map_err(e)?;
             get("/news/names", "x").await.assert_status(401);
@@ -1067,7 +1071,9 @@ fn spontaneous() {
             // while our move is on its way (held 300 ms), the other copy reacts to the same join
             let held = Arc::new(AtomicU8::new(0));
             let first_move = held.clone();
-            s.answer_with(move |c| (c.method == "PATCH" && c.path == "/guilds/guild/members/a" && first_move.fetch_add(1, Ordering::SeqCst) == 0).then(|| Reply::json(json!({})).after(Duration::from_millis(300))));
+            s.answer_with(move |c| {
+                (c.method == "PATCH" && c.path == "/guilds/guild/members/a" && first_move.fetch_add(1, Ordering::SeqCst) == 0).then(|| Reply::json(json!({})).after(Duration::from_millis(300)))
+            });
             let other = async {
                 wait_for("our move on its way", async || Ok(s.calls().iter().any(|c| c.method == "PATCH" && c.path == "/guilds/guild/members/a"))).await?;
                 sp(s).await.react(&w.get(), Some(t0 + 10), Some(&ch)).await.map_err(e)

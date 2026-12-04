@@ -330,11 +330,7 @@ impl GameNight {
         }
         let text = json_text(&Value::Object(fresh));
         let n = c.n;
-        let claimed = db::query!(
-            "UPDATE settings SET value = {text}::jsonb WHERE key = {key} AND (value->>'n')::int = {n} AND value->>'done' IS NULL RETURNING key"
-        )
-        .update_returning_all()
-        .await?;
+        let claimed = db::query!("UPDATE settings SET value = {text}::jsonb WHERE key = {key} AND (value->>'n')::int = {n} AND value->>'done' IS NULL RETURNING key").update_returning_all().await?;
         if claimed.is_empty() {
             return Ok(false);
         }
@@ -367,9 +363,7 @@ impl GameNight {
     /// did that) (`endCalls`).
     async fn end_calls(&self, key: &str, done: &str, said: Option<&str>) -> Result<bool> {
         let patch = json_text(&json!({ "done": done }));
-        let r = db::query!("UPDATE settings SET value = value || {patch}::jsonb WHERE key = {key} AND value->>'done' IS NULL RETURNING value::text AS value")
-            .update_returning_all()
-            .await?;
+        let r = db::query!("UPDATE settings SET value = value || {patch}::jsonb WHERE key = {key} AND value->>'done' IS NULL RETURNING value::text AS value").update_returning_all().await?;
         let Some(row) = r.first() else { return Ok(false) };
         let text: String = row.try_get("value")?;
         let c = Calls::from(&serde_json::from_str::<Value>(&text)?);
@@ -453,7 +447,13 @@ impl GameNight {
             return Ok("📞 Game night is over for today.".into());
         }
         // the round stops here, before anything else happens
-        let said0 = if voice { "voice" } else if yes { "yes" } else { "no" };
+        let said0 = if voice {
+            "voice"
+        } else if yes {
+            "yes"
+        } else {
+            "no"
+        };
         let r = if yes { self.late_yes(day, user).await? } else { self.late_no(day, user).await? };
         let said = match r {
             Late::On if voice => "🎧 You joined them in voice: that counts as I'm in. Game night is back on!".to_owned(),
@@ -507,15 +507,11 @@ impl GameNight {
         // back at the step she sank (compare-and-set: only from off)
         let t = w.now;
         let back = if n.roasted_at.is_some() {
-            db::query!("UPDATE game_nights SET stage = {stage}, stage_at = {t}, note = NULL, paused_until = NULL WHERE day = {day} AND stage = 'off' RETURNING day")
+            db::query!("UPDATE game_nights SET stage = {stage}, stage_at = {t}, note = NULL, paused_until = NULL WHERE day = {day} AND stage = 'off' RETURNING day").update_returning_all().await?
+        } else {
+            db::query!("UPDATE game_nights SET stage = {stage}, stage_at = {t}, note = NULL, paused_until = NULL, roast = NULL, roast_due = NULL WHERE day = {day} AND stage = 'off' RETURNING day")
                 .update_returning_all()
                 .await?
-        } else {
-            db::query!(
-                "UPDATE game_nights SET stage = {stage}, stage_at = {t}, note = NULL, paused_until = NULL, roast = NULL, roast_due = NULL WHERE day = {day} AND stage = 'off' RETURNING day"
-            )
-            .update_returning_all()
-            .await?
         };
         if back.is_empty() {
             return Ok(Late::Moved);
