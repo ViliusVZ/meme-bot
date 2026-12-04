@@ -164,6 +164,16 @@ impl Scenario {
         self.test_clock().advance(by).await;
     }
 
+    /// How many sleeps wait for the test clock to move (a timer counts once its task waits).
+    ///
+    /// # Panics
+    ///
+    /// The file runs on the live clock.
+    #[must_use]
+    pub fn sleepers(&self) -> usize {
+        self.test_clock().sleepers()
+    }
+
     fn test_clock(&self) -> &TestClock {
         self.clock.as_ref().expect("this file runs on the live clock")
     }

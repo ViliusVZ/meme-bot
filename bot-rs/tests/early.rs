@@ -73,6 +73,28 @@ async fn real(ms: u64) {
     tokio::time::sleep(Duration::from_millis(ms)).await;
 }
 
+/// Node's 150 ms of real time for the Live loop to catch up, made sure of: on a busy machine
+/// 150 ms isn't always enough, and a heartbeat that hasn't gone back to sleep when the clock
+/// moves on misses its minute. Waits until the timers waiting on the test clock, the calls and
+/// the tracked voice stop changing (three looks in a row).
+async fn quiet(s: &Scenario) {
+    real(150).await;
+    let look = async || {
+        let tracked = db::query!("SELECT count(*)::text || ':' || coalesce(sum(last_seen), 0)::text FROM voice_segments").select_as::<String>().await.unwrap_or_default();
+        (s.sleepers(), s.calls().len(), tracked)
+    };
+    let (mut last, mut same) = (look().await, 0);
+    for _ in 0..100 {
+        real(50).await;
+        let now = look().await;
+        same = if now == last { same + 1 } else { 0 };
+        if same >= 3 {
+            return;
+        }
+        last = now;
+    }
+}
+
 async fn now(s: &Scenario, t: i64) {
     s.set_time(&iso(t * 1000)).await;
 }
@@ -237,7 +259,7 @@ fn early() {
         h.scenario("2026-11-12 again: the third joins at 18:43:45, the night starts at 18:44:15 with one silent line, and 19:00 brings nothing", async |s| {
             let to = async |t_ms: i64| {
                 s.set_time(&iso(t_ms)).await;
-                real(150).await;
+                quiet(s).await;
             };
             now(s, at("18:14:00")).await;
             lock_in(start()).await?;
@@ -245,11 +267,11 @@ fn early() {
             let watching = live.watch();
             let p = s.service::<Presence>().await;
             p.snapshot(&[]);
-            real(150).await;
+            quiet(s).await;
             let join = async |user: &str, local: &str| {
                 to(at(local) * 1000).await;
                 p.update(user, Some("lobby"));
-                real(150).await;
+                quiet(s).await;
             };
             join("a", "18:29:00").await;
             // Koral alone for 14 minutes: nothing (the heartbeat looks every minute)
@@ -287,7 +309,7 @@ fn early() {
             for u in ["a", "b", "c"] {
                 p.update(u, Some(&room));
             }
-            real(150).await;
+            quiet(s).await;
             for m in 45..=58 {
                 to(at(&format!("18:{m}:00")) * 1000).await;
             }
