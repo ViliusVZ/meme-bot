@@ -16,6 +16,7 @@
   "a voice change that fails is reported, and the next one is still handled": "WP4: the owner's DM quotes the database error. Node's is Drizzle's text (\"Failed query: <Drizzle's own SQL>\nparams: …\" and the cause); the Rust bot's queries are different SQL through sqlx, so its error text differs. Same DM count, same subject (live voice (voice change)), same database end state."
  },
  "flows.test.json": {
-  "three people planning the same day at once: one card, and only whoever claimed it is in": "WP5: three startNight calls race to claim the day; the gn:any:<day> setting holds whoever won, and Node's mask covers game_nights and game_night_votes but not settings, so the settings row is ['a'], ['b'] or ['c'] by timing (Node's own reruns flip between them too). Same rows otherwise."
+  "three people planning the same day at once: one card, and only whoever claimed it is in": "WP5: three startNight calls race to claim the day; the gn:any:<day> setting holds whoever won, and Node's mask covers game_nights and game_night_votes but not settings, so the settings row is ['a'], ['b'] or ['c'] by timing (Node's own reruns flip between them too). Same rows otherwise.",
+  "private poll copies follow the poll too: once it's decided, everyone's copy shows the result": "WP3: a poll tap starts two background jobs at once, as Node's does (interactions.ts: later(polls.refresh) and the panel's track): when the track lands first, the refresh's panel sync also edits the tapper's fresh copy. Node's run (and ours over a slow database) had the track first; on a fast database the refresh can win, so one copy edit moves to the next tap. Same final copies, same card, same rows."
  }
 }
