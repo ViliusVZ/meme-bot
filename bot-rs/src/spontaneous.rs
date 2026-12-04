@@ -298,6 +298,14 @@ impl Spontaneous {
         Self { config, discord, time, games, voice, presence, alerts, moments, clock }
     }
 
+    /// This service with game detection on or off (`h.withConfig({ presences })` in the tests).
+    #[must_use]
+    pub fn with_presences(&self, on: bool) -> Self {
+        let mut s = self.clone();
+        s.config.presences = on;
+        s
+    }
+
     fn trio(&self) -> Vec<String> {
         players(&self.config)
     }
