@@ -103,6 +103,10 @@ pub struct FeatureHooks {
     pub activity: Option<Arc<crate::activity::Activity>>,
     /// WP8: the bot's voice (the lone early bird).
     pub voice: Option<Arc<crate::botvoice::BotVoice>>,
+    /// WP6: early birds (game night), the late watch, spontaneous play.
+    pub game_night: Option<Arc<crate::gamenight::GameNight>>,
+    pub late: Option<Arc<crate::late::LateSlips>>,
+    pub spontaneous: Option<Arc<crate::spontaneous::Spontaneous>>,
 }
 
 impl FeatureHooks {
@@ -116,6 +120,9 @@ impl FeatureHooks {
             rooms: Some(app.resolve::<crate::voice::Voice>().await?),
             activity: Some(app.resolve::<crate::activity::Activity>().await?),
             voice: Some(app.resolve::<crate::botvoice::BotVoice>().await?),
+            game_night: Some(app.resolve::<crate::gamenight::GameNight>().await?),
+            late: Some(app.resolve::<crate::late::LateSlips>().await?),
+            spontaneous: Some(app.resolve::<crate::spontaneous::Spontaneous>().await?),
         })
     }
 }
@@ -147,6 +154,34 @@ impl LiveHooks for FeatureHooks {
         match &self.voice {
             Some(v) => Ok(v.early_bird(place, t).await?),
             None => Ok(None),
+        }
+    }
+
+    async fn late_watch(&self) -> Result<Map<String, Value>, Problem> {
+        match &self.late {
+            Some(l) => Ok(l.watch().await?),
+            None => Ok(Map::new()),
+        }
+    }
+
+    async fn early(&self, place: &Where, t: i64) -> Result<Option<i64>, Problem> {
+        match &self.game_night {
+            Some(g) => Ok(g.early_birds(Some(place), Some(t)).await?.due),
+            None => Ok(None),
+        }
+    }
+
+    async fn react(&self, place: &Where, t: i64, change: Option<&Change>) -> Result<Option<i64>, Problem> {
+        match &self.spontaneous {
+            Some(s) => Ok(s.react(place, Some(t), change).await?),
+            None => Ok(None),
+        }
+    }
+
+    async fn learn(&self, names: &[String]) -> Result<Vec<String>, Problem> {
+        match &self.spontaneous {
+            Some(s) => Ok(s.learn(names, None).await?),
+            None => Ok(Vec::new()),
         }
     }
 }

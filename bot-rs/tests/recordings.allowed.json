@@ -12,5 +12,10 @@
  "flows.test.json": {
   "three people planning the same day at once: one card, and only whoever claimed it is in": "WP5: three startNight calls race to claim the day; the gn:any:<day> setting holds whoever won, and Node's mask covers game_nights and game_night_votes but not settings, so the settings row is ['a'], ['b'] or ['c'] by timing (Node's own reruns flip between them too). Same rows otherwise.",
   "private poll copies follow the poll too: once it's decided, everyone's copy shows the result": "WP3: a poll tap starts two background jobs at once, as Node's does (interactions.ts: later(polls.refresh) and the panel's track): when the track lands first, the refresh's panel sync also edits the tapper's fresh copy. Node's run (and ours over a slow database) had the track first; on a fast database the refresh can win, so one copy edit moves to the next tap. Same final copies, same card, same rows."
+ },
+ "readtheroom.test.json": {
+  "the time step sends no reminder; after 15 min with one pick it closes, the others going with the group": "WP6: the Node test seeds these votes' voted_at with the wall clock (new Date().toISOString(), not the test clock), so game_night_votes' hash is the time of the run: Node's own recording changes from run to run (two runs on 4 Dec differ here). Everything else (calls, every other table) is the same.",
+  "two in a room after the third said not tonight: no game night, the card stays off": "WP6: the Node test seeds these votes' voted_at with the wall clock (new Date().toISOString(), not the test clock), so game_night_votes' hash is the time of the run: Node's own recording changes from run to run (two runs on 4 Dec differ here). Everything else (calls, every other table) is the same.",
+  "a maybe asked again after the hold who never answers shows as “🤔 Maybe, then no answer”": "WP6: the Node test seeds these votes' voted_at with the wall clock (new Date().toISOString(), not the test clock), so game_night_votes' hash is the time of the run: Node's own recording changes from run to run (two runs on 4 Dec differ here). Everything else (calls, every other table) is the same."
  }
 }

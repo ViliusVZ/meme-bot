@@ -29,6 +29,7 @@
 //! registered with the job runner in `app.rs`, in the Node order (`jobs::ORDER`).
 
 pub mod act;
+pub mod calls; // WP6
 pub mod flow;
 pub mod nudges;
 pub mod ports;
@@ -37,6 +38,7 @@ pub mod roast;
 pub mod seams;
 pub mod secrecy;
 pub mod settle;
+pub mod showing; // WP6
 pub mod starts;
 pub mod store;
 pub mod taps;
@@ -410,9 +412,9 @@ pub fn services(app: &mut laravel::container::Registrar) {
             panels: Arc::new(wired::WiredPanels(app.resolve::<crate::panels::Panels>().await?)),
             roasts: Arc::new(wired::WiredRoasts(app.resolve::<crate::roasts::Roasts>().await?)),
             snoozes: Arc::new(wired::WiredSnoozes(app.resolve::<crate::snooze::Snoozes>().await?)),
-            spontaneous: Arc::new(ports::Silent),
+            spontaneous: Arc::new(crate::spontaneous::NightPort(app.resolve::<crate::spontaneous::Spontaneous>().await?)), // WP6
             bot_voice: crate::botvoice::night_port(), // WP8
-            hooks: Arc::new(seams::NoHooks),
+            hooks: Arc::new(seams::Wp6::default()), // WP6
         };
         Ok(GameNight::new(config, clock, discord, alerts, presence, ports))
     });

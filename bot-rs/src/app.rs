@@ -85,6 +85,7 @@ pub fn configure() -> ApplicationBuilder {
                 jobs.register("voice", crate::botvoice::prewarm_job); // WP8: the bot's likely lines made ahead (resolved when it runs)
                 jobs.register("gateway", move || std::future::ready(Ok(alerts.watch_gateway(presence.is_ready()).map_or_else(|| serde_json::json!({}), |mins| serde_json::json!({ "gatewayDown": mins })))));
                 crate::voice::register_jobs(&jobs, &app).await?; // WP4: rooms, recaps, cleanup
+                crate::spontaneous::register_jobs(&jobs, &app).await?; // WP6: calls, spontaneous
                 Ok(jobs)
             });
             // ---- WP3
@@ -93,6 +94,7 @@ pub fn configure() -> ApplicationBuilder {
             crate::voice::services(app);
             // ---- WP5, WP6
             crate::gamenight::services(app);
+            crate::spontaneous::services(app); // WP6
             // ---- WP7
             app.singleton(async |app| Ok(crate::newsfeeds::RedditNews::new(&*app.resolve::<AppConfig>().await?, app.resolve::<dyn Outbound>().await?, (*app.resolve::<Clock>().await?).clone())));
             app.singleton(async |app| Ok(crate::reddit::Reddit::new((*app.resolve::<AppConfig>().await?).clone(), (*app.resolve::<Clock>().await?).clone(), app.resolve::<dyn Outbound>().await?, app.resolve::<crate::newsfeeds::RedditNews>().await?, app.resolve::<Alerts>().await?, app.resolve::<dyn crate::reddit::MemePool>().await.ok())));
@@ -124,6 +126,7 @@ pub fn configure() -> ApplicationBuilder {
             routing.routes(|r| { routes::interactions::routes(r); routes::admin::routes(r); routes::jokes::routes(r); });
             // ---- WP7: /news/*
             routing.routes(routes::news::routes);
+            routing.routes(routes::spontaneous::routes); // WP6
             // ---- WP8: /admin/voicedrill
             routing.routes(routes::voicedrill::routes);
         })

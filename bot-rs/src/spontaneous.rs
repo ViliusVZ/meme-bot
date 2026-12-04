@@ -65,12 +65,7 @@ pub const NAMES_WAITING: i64 = 10;
 pub type Where = crate::live::Where;
 
 /// The move that set a reaction off.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Change {
-    pub user: String,
-    pub from: Option<String>,
-    pub to: Option<String>,
-}
+pub type Change = crate::live::Change;
 
 /// The locked-in night that hasn't started and starts within [`WINDOW`] (or is due).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -472,8 +467,8 @@ impl Spontaneous {
         let rows = db::default_connection()?.query(sqlx::AssertSqlSafe(sql)).select().await?;
         let mut names = Vec::new();
         for r in &rows {
-            let name: String = r.try_get("activity").map_err(laravel::Error::from)?;
-            let at: i64 = r.try_get("at").map_err(laravel::Error::from)?;
+            let name: String = r.try_get("activity")?;
+            let at: i64 = r.try_get("at")?;
             names.push(json!({ "name": name, "first_seen": iso(at * 1000) }));
         }
         Ok(json!({ "games": games, "names": names }))
@@ -519,7 +514,7 @@ impl Spontaneous {
             if let Some(g) = &game {
                 db::query!("INSERT INTO game_aliases (activity, game, added_by) VALUES ({won}, {g}, 'writer') ON CONFLICT DO NOTHING").insert().await?;
             }
-            tracing::info!("name placed {won} → {}{}", game.as_deref().unwrap_or("not ours"), reason.map(|r| format!(" ({r})")).unwrap_or_default());
+            tracing::info!("name placed {won} → {}{}", game.as_deref().unwrap_or("not ours"), reason.filter(|r| !r.is_empty()).map(|r| format!(" ({r})")).unwrap_or_default());
             Ok(Placed::Ok { name: won, game })
         })
         .await
@@ -656,7 +651,7 @@ impl Spontaneous {
         uninterruptible(async move {
             let claim = db::query!("INSERT INTO lobby_prompts (created_at, state, game) VALUES ({t}, 'moved', {game}) ON CONFLICT DO NOTHING RETURNING id").insert_returning().await?;
             let Some(claim) = claim else { return Ok(()) };
-            let id: i32 = claim.try_get("id").map_err(laravel::Error::from)?;
+            let id: i32 = claim.try_get("id")?;
             let moved: Result<()> = async {
                 let emoji = me.games.emoji_for(&game).await?;
                 let r = me.voice.open_room(&game, Some(&emoji), OpenOptions::default()).await?;
@@ -795,7 +790,7 @@ impl Spontaneous {
         uninterruptible(async move {
             let claim = db::query!("INSERT INTO lobby_prompts (created_at, state, activity) VALUES ({t}, 'open', {activity}) ON CONFLICT DO NOTHING RETURNING id").insert_returning().await?;
             let Some(claim) = claim else { return Ok(()) };
-            let id: i32 = claim.try_get("id").map_err(laravel::Error::from)?;
+            let id: i32 = claim.try_get("id")?;
             let posted: Result<()> = async {
                 let body = me.question_message(id, first.as_deref()).await?;
                 let msg = me.discord.create_message(me.ask_in(), body).await?;
@@ -850,7 +845,7 @@ impl Spontaneous {
         Ok(db::default_connection()?.query(sqlx::AssertSqlSafe(sql)).bind(id).select_as::<Prompt>().await?.into_iter().next())
     }
 
-    async fn gathering(&self, place: &Where, open: &[Room], in_room: &dyn Fn(&Room) -> Vec<String>, plan: &Planned, t: i64) -> Result<Option<i64>> {
+    async fn gathering(&self, place: &Where, open: &[Room], in_room: &(dyn Fn(&Room) -> Vec<String> + Sync), plan: &Planned, t: i64) -> Result<Option<i64>> {
         let lobby: Vec<String> = self.trio().into_iter().filter(|p| place_of(place, p) == Some(self.lobby())).collect();
         let cur = Self::current_prompt().await?;
         if lobby.len() < 2 {
@@ -1000,7 +995,7 @@ impl Spontaneous {
         uninterruptible(async move {
             let claim = db::query!("INSERT INTO lobby_prompts (created_at, state) VALUES ({t}, 'open') ON CONFLICT DO NOTHING RETURNING id").insert_returning().await?;
             let Some(claim) = claim else { return Ok(()) };
-            let id: i32 = claim.try_get("id").map_err(laravel::Error::from)?;
+            let id: i32 = claim.try_get("id")?;
             let (day, start) = (night.day.clone(), night.start_at);
             db::query!("INSERT INTO night_cards (prompt_id, day, start_at) VALUES ({id}, {day}, {start})").insert().await?;
             let posted: Result<()> = async {
@@ -1235,7 +1230,7 @@ impl Spontaneous {
 
     /// Someone joined the Lobby: with exactly one game room in use (not a planned night's), bring
     /// them in, once.
-    async fn pull_in(&self, change: &Change, open: &[Room], in_room: &dyn Fn(&Room) -> Vec<String>, plan: &Planned, t: i64) -> Result<()> {
+    async fn pull_in(&self, change: &Change, open: &[Room], in_room: &(dyn Fn(&Room) -> Vec<String> + Sync), plan: &Planned, t: i64) -> Result<()> {
         if plan.on || !plan.rooms.is_empty() {
             return Ok(()); // a planned night's latecomers are late.rs's
         }
@@ -1518,7 +1513,7 @@ impl Spontaneous {
         Ok(done)
     }
 
-    async fn track_sessions(&self, open: &[Room], in_room: &dyn Fn(&Room) -> Vec<String>, plan: &Planned, t: i64) -> Result<()> {
+    async fn track_sessions(&self, open: &[Room], in_room: &(dyn Fn(&Room) -> Vec<String> + Sync), plan: &Planned, t: i64) -> Result<()> {
         let live = sessions_where("finished = false", None, None).await?;
         for r in open {
             if plan.rooms.contains(&r.channel_id) {
@@ -1667,4 +1662,194 @@ pub async fn counted(from_day: &str, to_day: &str) -> laravel::Result<Vec<(Strin
         .select_as::<C>()
         .await?;
     Ok(rows.into_iter().map(|c| (c.day, c.game)).collect())
+}
+
+// ---------------------------------------------------------------- wiring (app.rs, interactions.rs, gamenight)
+
+/// What game night tells spontaneous play and asks it ([`crate::gamenight::ports::Spontaneous`]).
+pub struct NightPort(pub Arc<Spontaneous>);
+
+fn to_fault(e: Error) -> crate::gamenight::Fault {
+    match e {
+        Error::Db(e) => crate::gamenight::Fault::Db(e),
+        Error::Discord(e) => crate::gamenight::Fault::Discord(e),
+        other => crate::gamenight::Fault::Other(Problem::from(other)),
+    }
+}
+
+#[async_trait::async_trait]
+impl crate::gamenight::ports::Spontaneous for NightPort {
+    async fn night_changed(&self, day: &str) -> crate::gamenight::Result<()> {
+        self.0.night_changed(Some(day)).await.map_err(to_fault)
+    }
+    async fn absorb(&self, day: &str, game: &str) -> crate::gamenight::Result<()> {
+        self.0.absorb(day, game).await.map_err(to_fault)
+    }
+    async fn go_back(&self, channel: &str, users: &[String]) -> crate::gamenight::Result<()> {
+        self.0.go_back(channel, users, None, None, None).await.map(|_| ()).map_err(to_fault)
+    }
+    async fn note(&self, channel: &str, text: &str, users: &[String]) -> crate::gamenight::Result<()> {
+        self.0.note(channel, text, users, None).await;
+        Ok(())
+    }
+    async fn left_alone(&self) -> crate::gamenight::Result<bool> {
+        self.0.left_alone().await.map_err(to_fault)
+    }
+    async fn detect(&self, users: &[String]) -> crate::gamenight::Result<Option<(String, Vec<String>)>> {
+        self.0.detect(users).await.map_err(to_fault)
+    }
+    async fn card_game(&self, day: &str) -> crate::gamenight::Result<Option<String>> {
+        self.0.card_game(day).await.map_err(to_fault)
+    }
+    async fn recent_games(&self, n: usize) -> crate::gamenight::Result<Vec<String>> {
+        self.0.recent_games(n).await.map_err(to_fault)
+    }
+}
+
+/// WP6's services: the service itself.
+pub fn services(app: &mut laravel::container::Registrar) {
+    app.singleton(async |app| {
+        Ok(Spontaneous::new(
+            (*app.resolve::<AppConfig>().await?).clone(),
+            app.resolve::<dyn DiscordApi>().await?,
+            (*app.resolve::<LocalTime>().await?).clone(),
+            app.resolve::<Games>().await?,
+            app.resolve::<Voice>().await?,
+            app.resolve::<Presence>().await?,
+            app.resolve::<Alerts>().await?,
+            app.resolve::<dyn Moments>().await?,
+            (*app.resolve::<Clock>().await?).clone(),
+        ))
+    });
+}
+
+/// WP6's minute jobs: `calls` (📞 whoever sank tonight by not voting) and `spontaneous` (🎮
+/// sessions wrap up, stale Lobby questions and notes go).
+///
+/// # Errors
+///
+/// A service couldn't be built.
+pub async fn register_jobs(jobs: &crate::jobs::Jobs, app: &laravel::container::Container) -> laravel::Result<()> {
+    let gn: Arc<crate::gamenight::GameNight> = app.resolve::<crate::gamenight::GameNight>().await?;
+    let sp: Arc<Spontaneous> = app.resolve::<Spontaneous>().await?;
+    jobs.register("calls", move || {
+        let gn = gn.clone();
+        async move {
+            let hooks = gn.ports().hooks.clone();
+            hooks.calls(&gn).await.map(Value::Object).map_err(Problem::from)
+        }
+    });
+    jobs.register("spontaneous", move || {
+        let sp = sp.clone();
+        async move { sp.minute(None).await.map(Value::Object).map_err(Problem::from) }
+    });
+    Ok(())
+}
+
+impl crate::interactions::Interactions {
+    /// WP6's taps: 🎮 the Lobby question (`lob:<id>:g:<game>`, `lob:<id>:other`,
+    /// `lob:<id>:chill`, `lob:<id>:alias`) and ↩ (`lob:back:<users>[:<room>]`).
+    #[must_use]
+    pub fn with_wp6(self) -> Self {
+        use crate::discord::response as R;
+        use crate::interactions::{TRIO_ONLY, ephemeral, message};
+
+        self.on_tap("lob", async |ix, tap| {
+            if !tap.is_player {
+                return Ok(ephemeral(TRIO_ONLY));
+            }
+            let id = tap.part(1).unwrap_or_default().to_owned();
+            let what = tap.part(2).unwrap_or_default().to_owned();
+            let rest = tap.parts.get(3..).map(|r| r.join(":")).unwrap_or_default();
+            let tell = {
+                let (ix, token) = (ix.clone(), tap.token.clone());
+                move |n: Option<Notice>| {
+                    if let Some(n) = n {
+                        ix.followup(&token, n.followup());
+                    }
+                }
+            };
+            if id == "back" {
+                // lob:back:<users>[:<room>]: a note in the room's chat, or the Lobby question's result in #game-night
+                let channel = tap.i.channel_id.clone();
+                let room = tap.part(3).filter(|r| !r.is_empty()).map(str::to_owned).or_else(|| channel.clone()).unwrap_or_default();
+                let users: Vec<String> = what.split(',').map(str::to_owned).collect();
+                let message_id = tap.i.message.as_ref().and_then(|m| m.id.clone());
+                ix.later(Some("moving people back to the Lobby"), async move {
+                    let sp = laravel::resolve::<Spontaneous>().await.map_err(Problem::from)?;
+                    let said = sp.go_back(&room, &users, message_id.as_deref(), None, channel.as_deref()).await?;
+                    tell(said.map(Notice::Line));
+                    Ok::<_, Problem>(())
+                });
+                return Ok(json!({ "type": R::DEFERRED_UPDATE }));
+            }
+            if what == "other" {
+                return Ok(message(laravel::resolve::<Voice>().await?.room_picker().await?));
+            }
+            let user = tap.user.id.clone();
+            ix.later(Some("answering the Lobby question"), async move {
+                let sp = laravel::resolve::<Spontaneous>().await.map_err(Problem::from)?;
+                // Number(id): not a number → no such question
+                let n = id.trim().parse::<i32>().unwrap_or(-1);
+                let said = sp.answer(n, &user, &what, Some(&rest)).await?;
+                tell(said);
+                Ok::<_, Problem>(())
+            });
+            Ok(json!({ "type": R::DEFERRED_UPDATE }))
+        });
+        self
+    }
+}
+
+/// WP6's actions of `/admin/gamenight`: `lobby` (🎮 where everyone is at `t`, then the bot's
+/// reaction; or `answer`, or `minute`).
+pub fn admin_actions(actions: &crate::routes::admin::AdminActions) {
+    use crate::routes::admin::{answer, stand_ins, truthy};
+
+    actions.on("lobby", async |input| {
+        let sp: Arc<Spontaneous> = laravel::resolve::<Spontaneous>().await?.into();
+        let gn: Arc<crate::gamenight::GameNight> = laravel::resolve::<crate::gamenight::GameNight>().await?.into();
+        let activity: Arc<crate::activity::Activity> = laravel::resolve::<crate::activity::Activity>().await?.into();
+        let config: Arc<AppConfig> = laravel::resolve::<AppConfig>().await?.into();
+        stand_ins(input.players.as_deref(), async {
+            if let Some(a) = &input.answer {
+                let id = a.id.number();
+                #[allow(clippy::cast_possible_truncation)]
+                let id = if id.is_finite() { id.trunc() as i32 } else { -1 };
+                let notice = sp.answer(id, &a.user, &a.what, a.game.as_deref()).await?;
+                return Ok(answer(Some(json!({ "notice": notice.map(|n| n.to_json()) }))));
+            }
+            // 🎮 where everyone is at `t`, then the bot's reaction to it
+            let t = match input.t.as_ref() {
+                Some(v) => {
+                    let n = v.number();
+                    if !n.is_finite() {
+                        return Err(Problem::text(format!("DbError: invalid input syntax for type bigint: \"{}\"", if n.is_nan() { "NaN" } else { "Infinity" })).into());
+                    }
+                    #[allow(clippy::cast_possible_truncation)]
+                    let t = n.trunc() as i64;
+                    t
+                }
+                None => sp.clock.now_sec(),
+            };
+            if truthy(input.minute.as_ref()) {
+                return Ok(answer(Some(Value::Object(sp.minute(Some(t)).await?))));
+            }
+            // "LOBBY" stands for the configured Lobby, so a script needn't know its id
+            let place: Where = input
+                .r#where
+                .clone()
+                .unwrap_or_default()
+                .into_iter()
+                .map(|(u, c)| (u, c.map(|c| if c == "LOBBY" { config.lobby_channel_id.clone() } else { c })))
+                .collect();
+            activity.track(&place, Some(t)).await?;
+            // as live does: the early birds first (⚔️ all three here before a locked-in night), then spontaneous play
+            let early = gn.early_birds(Some(&place), Some(t)).await.map_err(Problem::from)?;
+            let change = input.change.as_ref().map(|c| Change { user: c.user.clone(), from: c.from.clone(), to: c.to.clone() });
+            let due = sp.react(&place, Some(t), change.as_ref()).await?;
+            Ok(answer(Some(json!({ "due": due, "early": { "started": early.started, "due": early.due } }))))
+        })
+        .await
+    });
 }

@@ -267,7 +267,7 @@ async fn resolve<T: Send + Sync + 'static + ?Sized>() -> Result<Arc<T>, RouteErr
 }
 
 /// A route that takes a bearer token (the secret from the configuration; none: 404) and a body.
-async fn with_token<F, Fut>(request: RawRequest, secret: fn(&AppConfig) -> Option<String>, handler: F) -> Response
+pub(crate) async fn with_token<F, Fut>(request: RawRequest, secret: fn(&AppConfig) -> Option<String>, handler: F) -> Response
 where
     F: FnOnce(Input) -> Fut + Send + 'static,
     Fut: Future<Output = Result<Response, RouteError>> + Send + 'static,
@@ -291,7 +291,7 @@ where
     boundary(&method, &url, result).await
 }
 
-fn admin_secret(c: &AppConfig) -> Option<String> {
+pub(crate) fn admin_secret(c: &AppConfig) -> Option<String> {
     Some(c.admin_secret.expose().to_owned())
 }
 

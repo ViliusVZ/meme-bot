@@ -195,6 +195,22 @@ pub trait Spontaneous: Send + Sync {
     async fn note(&self, _channel: &str, _text: &str, _users: &[String]) -> Result<()> {
         Ok(())
     }
+    /// 🛋️ "Just hanging out" on the Lobby's current gathering (`leftAlone`).
+    async fn left_alone(&self) -> Result<bool> {
+        Ok(false)
+    }
+    /// The one game `users` are shown playing, and who (`detect`).
+    async fn detect(&self, _users: &[String]) -> Result<Option<(String, Vec<String>)>> {
+        Ok(None)
+    }
+    /// Tonight's card's game, picked or leading (`cardGame`).
+    async fn card_game(&self, _day: &str) -> Result<Option<String>> {
+        Ok(None)
+    }
+    /// Up to `n` games, most recently played first (`recentGames`).
+    async fn recent_games(&self, _n: usize) -> Result<Vec<String>> {
+        Ok(Vec::new())
+    }
 }
 
 /// WP8 `BotVoice` (botvoice.ts): the bot says it in voice (queued, never waited on).

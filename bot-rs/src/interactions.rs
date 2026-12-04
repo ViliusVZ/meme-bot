@@ -961,12 +961,14 @@ pub fn services(app: &mut laravel::container::Registrar) {
             app.resolve::<Snoozes>().await?,
         )
         .with_wp4()
-        .with_wp5())
+        .with_wp5()
+        .with_wp6())
     });
     app.singleton(async |_| {
         let actions = AdminActions::default();
         actions.wp3();
         crate::voice::admin_actions(&actions); // WP4: stats, watch, room, rooms
+        crate::spontaneous::admin_actions(&actions); // WP6: lobby
         Ok(actions)
     });
     app.instance(PublicKey::default());
