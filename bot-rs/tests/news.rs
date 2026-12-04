@@ -1194,7 +1194,7 @@ fn news() {
 
         h.scenario("the minute's jobs include the news check (what the Ticker runs)", async |s| {
             reset();
-            s.race("the news run goes on in the background, so its calls land among the minute's other jobs' calls as timing has it", &[], false, false);
+            s.race("the news run goes on in the background, so its calls land among the minute's other jobs' calls as timing has it", &[], true, true);
             let out = s.service::<app::jobs::Jobs>().await.minute().await;
             assert_eq!(out["wow-news"], json!({ "checking": true }));
             s.settle().await.map_err(laravel::Error::from)?;

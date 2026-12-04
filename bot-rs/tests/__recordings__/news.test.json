@@ -1003,7 +1003,22 @@
   }
  },
  "the minute's jobs include the news check (what the Ticker runs)": {
-  "calls": [],
+  "calls": [
+   "GET https://breaking-news.support.blizzard.com/service/wow-forever/live/eu/en-gb -",
+   "GET https://eu.forums.blizzard.com/en/wow/c/wow-forever/<id>/l/latest.json -",
+   "GET https://eu.forums.blizzard.com/en/wow/groups/blizzard-tracker/posts.rss -",
+   "GET https://www.reddit.com/r/ProgrammerHumor/top/.rss?t=week&limit=<id> -",
+   "GET https://www.reddit.com/r/classicwow/hot/.rss?limit=25 -",
+   "GET https://www.reddit.com/r/classicwow/top/.rss?t=day&limit=25 -",
+   "GET https://www.reddit.com/r/classicwow/top/.rss?t=month&limit=<id> -",
+   "GET https://www.reddit.com/r/wow/hot/.rss?limit=25 -",
+   "GET https://www.reddit.com/r/wow/top/.rss?t=day&limit=25 -",
+   "GET https://www.reddit.com/r/wow/top/.rss?t=month&limit=<id> -",
+   "GET https://www.reddit.com/r/wowforever/hot/.rss?limit=25 -",
+   "GET https://www.reddit.com/r/wowforever/top/.rss?t=day&limit=25 -",
+   "GET https://www.reddit.com/r/wowforever/top/.rss?t=month&limit=<id> -",
+   "POST https://worldofwarcraft.blizzard.com/en-gb/graphql cd2766e3da61"
+  ],
   "db": {
    "games": "8:44c5a8b0c098",
    "settings": "4:5bca1b44822a"
