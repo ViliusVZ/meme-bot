@@ -1,15 +1,20 @@
 {
  "HTTP: health, signatures, admin auth, ingest": {
-  "calls": [
-   "-- not ported --"
-  ],
-  "db": {}
+  "calls": [],
+  "db": {
+   "games": "8:44c5a8b0c098",
+   "memes": "2:f1f78c1eee84"
+  }
  },
  "/meme summons a pool meme once, and says so when the well is dry": {
   "calls": [
-   "-- not ported --"
+   "-- background reads --",
+   "GET https://discord.com/api/v10/webhooks/app/tok/messages/@original -"
   ],
-  "db": {}
+  "db": {
+   "games": "8:44c5a8b0c098",
+   "memes": "1:0537cb4232a3"
+  }
  },
  "the one-hour re-nudge, a card deleted by hand, refreshing open cards, the plan picker": {
   "calls": [
@@ -37,21 +42,36 @@
  },
  "daily post: a failed post gives the meme back to the pool": {
   "calls": [
-   "-- not ported --"
+   "POST https://discord.com/api/v10/channels/memes/messages 967d46571888",
+   "POST https://discord.com/api/v10/channels/memes/messages 967d46571888",
+   "POST https://discord.com/api/v10/channels/memes/messages/5000/threads 448d76a14709"
   ],
-  "db": {}
+  "db": {
+   "games": "8:a906c10ebcec",
+   "memes": "1:83ce65a0dc53",
+   "settings": "2:8aed822f752d"
+  }
  },
  "Meme of the Week: top voter and longest streak, posted once": {
   "calls": [
-   "-- not ported --"
+   "POST https://discord.com/api/v10/channels/memes/messages ae2a9292838c"
   ],
-  "db": {}
+  "db": {
+   "games": "8:a906c10ebcec",
+   "memes": "1:1c0cf36201d7",
+   "recaps": "1:d3b52386c9fe",
+   "settings": "2:8aed822f752d",
+   "users": "1:639f3c5e513d",
+   "votes": "1:204389feb4d5"
+  }
  },
  "polls remember their message": {
-  "calls": [
-   "-- not ported --"
-  ],
-  "db": {}
+  "calls": [],
+  "db": {
+   "games": "8:a906c10ebcec",
+   "polls": "1:eb120a2f2368",
+   "settings": "2:8aed822f752d"
+  }
  },
  "rooms: a hand-deleted room is recreated; a failed creation leaves no placeholder": {
   "calls": [
@@ -162,21 +182,40 @@
  },
  "a meme vote shows who voted what under the bar, without pinging": {
   "calls": [
-   "-- not ported --"
+   "POST https://discord.com/api/v10/webhooks/app/tok c29a8f08b57d"
   ],
-  "db": {}
+  "db": {
+   "games": "8:a906c10ebcec",
+   "memes": "1:f7a4cb2689f9",
+   "settings": "2:8aed822f752d",
+   "users": "1:01f8403778c8",
+   "votes": "2:4ac6daab99f3"
+  }
  },
  "😐 meme slackers: called out at 19:00, once a day, at most every 3 days each": {
   "calls": [
-   "-- not ported --"
+   "POST https://discord.com/api/v10/channels/memes/messages cb06d0e3c901",
+   "POST https://discord.com/api/v10/channels/memes/messages 7ddd5089f4ab"
   ],
-  "db": {}
+  "db": {
+   "games": "8:a906c10ebcec",
+   "memes": "5:359eb4394653",
+   "recaps": "5:2bdc6de660f9",
+   "roast_bags": "1:f1f27b14f179",
+   "settings": "2:8aed822f752d",
+   "votes": "8:54eba2067553"
+  }
  },
  "admin: redraw every posted meme with its voters": {
   "calls": [
-   "-- not ported --"
+   "PATCH https://discord.com/api/v10/channels/memes/messages/m1 f2a5e39cf5d2"
   ],
-  "db": {}
+  "db": {
+   "games": "8:a906c10ebcec",
+   "memes": "1:b34a7ab0c4f9",
+   "settings": "2:8aed822f752d",
+   "votes": "1:3fabfdfb4bfd"
+  }
  },
  "rooms: opening a room brings the Lobby along unless told not to": {
   "calls": [
@@ -312,10 +351,12 @@
   "db": {}
  },
  "a poll: tapping your answer again takes your vote back": {
-  "calls": [
-   "-- not ported --"
-  ],
-  "db": {}
+  "calls": [],
+  "db": {
+   "games": "8:1134d6e24e08",
+   "polls": "1:b32b0c016eb1",
+   "settings": "2:8aed822f752d"
+  }
  },
  "🧹 a sweep that fails is tried again the next minute": {
   "calls": [
@@ -375,21 +416,35 @@
  },
  "😐 a call-out that fails is tried again the next minute, for whoever's still due": {
   "calls": [
-   "-- not ported --"
+   "POST https://discord.com/api/v10/channels/memes/messages daf341aae1e1",
+   "POST https://discord.com/api/v10/channels/memes/messages fba9ad141016"
   ],
-  "db": {}
+  "db": {
+   "games": "8:1134d6e24e08",
+   "memes": "5:359eb4394653",
+   "recaps": "3:efa28b2367e7",
+   "roast_bags": "1:aee9308b7eab",
+   "settings": "2:8aed822f752d",
+   "votes": "5:13409b675a1b"
+  }
  },
  "😐 skipping the latest three in a row is enough": {
-  "calls": [
-   "-- not ported --"
-  ],
-  "db": {}
+  "calls": [],
+  "db": {
+   "games": "8:1134d6e24e08",
+   "memes": "5:359eb4394653",
+   "settings": "2:8aed822f752d",
+   "votes": "12:f41b9b9451a3"
+  }
  },
  "😐 a meme up for less than 6 hours doesn't count yet": {
-  "calls": [
-   "-- not ported --"
-  ],
-  "db": {}
+  "calls": [],
+  "db": {
+   "games": "8:1134d6e24e08",
+   "memes": "8:9aa77a46c0fd",
+   "settings": "2:8aed822f752d",
+   "votes": "15:8b17456357cd"
+  }
  },
  "a start whose play count fails after the ping keeps its claim: the ping never goes twice": {
   "calls": [
@@ -399,20 +454,36 @@
  },
  "the daily meme waits for POST_HOUR_UTC, to the hour": {
   "calls": [
-   "-- not ported --"
+   "POST https://discord.com/api/v10/channels/memes/messages 3c12a9c30714",
+   "POST https://discord.com/api/v10/channels/memes/messages/5000/threads 02a63615430a"
   ],
-  "db": {}
+  "db": {
+   "games": "8:1134d6e24e08",
+   "memes": "1:408322f0720f",
+   "settings": "2:8aed822f752d"
+  }
  },
  "a daily meme whose comment thread won't open is still posted": {
   "calls": [
-   "-- not ported --"
+   "POST https://discord.com/api/v10/channels/memes/messages 2db58342d0e6",
+   "POST https://discord.com/api/v10/channels/memes/messages/5000/threads 252224f63af6"
   ],
-  "db": {}
+  "db": {
+   "games": "8:1134d6e24e08",
+   "memes": "1:ed591c5c2b1f",
+   "settings": "2:8aed822f752d"
+  }
  },
  "one failing job doesn't stop the others in the same minute": {
   "calls": [
-   "-- not ported --"
+   "GET https://www.reddit.com/r/ProgrammerHumor/top/.rss?t=week&limit=100 -",
+   "GET https://discord.com/api/v10/guilds/guild/channels -",
+   "GET https://discord.com/api/v10/users/@me -",
+   "GET https://discord.com/api/v10/channels/gn/messages?limit=100 -"
   ],
-  "db": {}
+  "db": {
+   "games": "8:1134d6e24e08",
+   "settings": "3:a87f9b8cbf07"
+  }
  }
 }

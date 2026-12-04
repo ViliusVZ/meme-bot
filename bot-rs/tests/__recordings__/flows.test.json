@@ -36,16 +36,20 @@
   "db": {}
  },
  "polls: secret until everyone's voted, then most votes wins; your answer is highlighted on your copy": {
-  "calls": [
-   "-- not ported --"
-  ],
-  "db": {}
+  "calls": [],
+  "db": {
+   "games": "3:35dbe7dd1c78",
+   "poll_votes": "3:6e3539d52a3d",
+   "polls": "1:922e4d521195"
+  }
  },
  "polls: tapping your vote again takes it back; a split stays open until one answer leads": {
-  "calls": [
-   "-- not ported --"
-  ],
-  "db": {}
+  "calls": [],
+  "db": {
+   "games": "3:77c019e8ac9f",
+   "poll_votes": "3:b66f00f686ea",
+   "polls": "1:92302ffe992e"
+  }
  },
  "reopen starts the day over; reset wipes it": {
   "calls": [
@@ -156,10 +160,11 @@
   "db": {}
  },
  "meme call-outs share one bag too": {
-  "calls": [
-   "-- not ported --"
-  ],
-  "db": {}
+  "calls": [],
+  "db": {
+   "games": "3:33ee600d5b85",
+   "roast_bags": "1:ce067a4968e0"
+  }
  },
  "roast pools: personal lines join the right pools": {
   "calls": [
@@ -182,9 +187,16 @@
  },
  "memes: one daily per day even when posted twice at once; votes toggle; streaks": {
   "calls": [
-   "-- not ported --"
+   "POST https://discord.com/api/v10/channels/memes/messages 4efc7d87b35c",
+   "POST https://discord.com/api/v10/channels/memes/messages/1000/threads 640a237ea8c8"
   ],
-  "db": {}
+  "db": {
+   "games": "3:06cbd7e5d720",
+   "memes": "2:436b884a2097",
+   "recaps": "1:ca0ac4fbb65a",
+   "users": "1:fe20f3ead3e7",
+   "votes": "2:022e9da22621"
+  }
  },
  "games are case-insensitive, most played first": {
   "calls": [],
@@ -219,10 +231,14 @@
   "db": {}
  },
  "polls: one vote can't be closed into a decision": {
-  "calls": [
-   "-- not ported --"
-  ],
-  "db": {}
+  "calls": [],
+  "db": {
+   "games": "3:08e7c85801ae",
+   "poll_votes": "2:5c06193dfde2",
+   "polls": "1:aa9bcda0046d",
+   "recaps": "1:ca0ac4fbb65a",
+   "users": "1:fe20f3ead3e7"
+  }
  },
  "⏰ running late before the start: we wait, so the start moves to the latest ETA (and back)": {
   "calls": [
@@ -304,9 +320,25 @@
  },
  "private poll copies follow the poll too: once it's decided, everyone's copy shows the result": {
   "calls": [
-   "-- not ported --"
+   "PATCH https://discord.com/api/v10/channels/gn/messages/poll-msg 513aa3c1d899",
+   "PATCH https://discord.com/api/v10/webhooks/app/ptok-a/messages/@original 83103f641d8a",
+   "PATCH https://discord.com/api/v10/channels/gn/messages/poll-msg a71f62d7257b",
+   "PATCH https://discord.com/api/v10/webhooks/app/ptok-a/messages/@original 83103f641d8a",
+   "PATCH https://discord.com/api/v10/webhooks/app/ptok-a/messages/@original a54a7eb95630",
+   "PATCH https://discord.com/api/v10/webhooks/app/ptok-b/messages/@original 83103f641d8a",
+   "PATCH https://discord.com/api/v10/webhooks/app/ptok-b/messages/@original a54a7eb95630",
+   "-- background reads --",
+   "GET https://discord.com/api/v10/webhooks/app/ptok-a/messages/@original -",
+   "GET https://discord.com/api/v10/webhooks/app/ptok-b/messages/@original -"
   ],
-  "db": {}
+  "db": {
+   "games": "3:17f4e66e9fff",
+   "panels": "2:e1ddae46e6b0",
+   "poll_votes": "3:74d5fcc08398",
+   "polls": "1:08001eab1cb6",
+   "recaps": "1:ca0ac4fbb65a",
+   "users": "1:fe20f3ead3e7"
+  }
  },
  "😴 asked ahead: the last snoozed day sleeps, the day it runs out is back": {
   "calls": [

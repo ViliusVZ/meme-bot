@@ -322,3 +322,11 @@ impl Roasts {
         Ok(fill(&self.draw(pool.key, &pool.all, &pool.lines).await?, users))
     }
 }
+
+/// The voices' cast draws from the same shared bags (WP8's `voices::cast` takes `&Roasts`).
+#[async_trait::async_trait]
+impl crate::voices::Draw for Roasts {
+    async fn draw(&self, family: &str, all: &[String], fits: &[String]) -> laravel::Result<String> {
+        Roasts::draw(self, family, all, fits).await
+    }
+}

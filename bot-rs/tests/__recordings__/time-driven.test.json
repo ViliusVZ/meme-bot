@@ -25,9 +25,13 @@
  },
  "Reddit is fetched again 6 hours after the last good refill, and not before": {
   "calls": [
-   "-- not ported --"
+   "GET https://www.reddit.com/r/ProgrammerHumor/top/.rss?t=week&limit=100 -",
+   "GET https://www.reddit.com/r/ProgrammerHumor/top/.rss?t=week&limit=100 -"
   ],
-  "db": {}
+  "db": {
+   "games": "8:a906c10ebcec",
+   "settings": "1:89219e812273"
+  }
  },
  "the gateway down for 5 minutes is worth one DM, not before, and once": {
   "calls": [
@@ -46,10 +50,11 @@
   }
  },
  "the 19:00 meme-shame call-out runs once a day: not at 18:59, once at 19:00, not again, not after a restart": {
-  "calls": [
-   "-- not ported --"
-  ],
-  "db": {}
+  "calls": [],
+  "db": {
+   "games": "8:a906c10ebcec",
+   "recaps": "1:5fe707e3a04d"
+  }
  },
  "a job that hangs is cut off after 60 s and reported once; the jobs after it still run": {
   "calls": [
@@ -71,8 +76,14 @@
  },
  "the 19:00 call-out with a real slacker: posted once at 19:00, not again, not after a restart": {
   "calls": [
-   "-- not ported --"
+   "POST https://discord.com/api/v10/channels/memes/messages bbad3708c3d6"
   ],
-  "db": {}
+  "db": {
+   "games": "8:a906c10ebcec",
+   "memes": "5:bb5a0ddd4b45",
+   "recaps": "2:c95dcf2fbfd5",
+   "roast_bags": "1:a84b8a11cd43",
+   "votes": "10:82fade4cdd1c"
+  }
  }
 }

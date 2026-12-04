@@ -1,18 +1,59 @@
 //! Port of `bot/test/time-driven.test.ts`: time-driven behaviour under the test clock, on the real
 //! services and database. WP4's part is the 03:00 sweep's once-a-night claim (also across a
-//! restart). The other scenarios belong to WP1 (alerts), WP2 (gateway, the minute's runner), WP3
-//! (Reddit, meme-shame), WP5 (starts, private copies) and WP6 (the Lobby question); the first
-//! one's play count (`games` isn't emptied here) is stood in.
+//! restart). WP3's part: the Reddit refill every 6 hours and the 19:00 meme-shame call-out (once a
+//! day, also across a restart). The other scenarios belong to WP1 (alerts), WP2 (gateway, the
+//! minute's runner), WP5 (starts, private copies) and WP6 (the Lobby question, whose job is the one
+//! that hangs); the first one's play count (`games` isn't emptied here) is stood in.
+
+use std::sync::Arc;
+use std::time::Duration;
 
 use app::cleanup::Cleanup;
 use app::clock::Clock;
 use app::config::AppConfig;
 use app::discord::DiscordApi;
 use app::localtime::LocalTime;
+use app::memes::Memes;
+use app::memeshame::MemeShame;
 use app::nights::Nights;
-use app::testing::{ClockMode, Harness, Options, Reply, Stub, lobby_only, no_voice_state};
+use app::reddit::Reddit;
+use app::roasts::Roasts;
+use app::testing::{ClockMode, Harness, Options, Reply, Scenario, Stub, lobby_only, no_voice_state};
 use laravel::db;
 use serde_json::{Map, json};
+
+const T0: &str = "2026-11-10T17:00:00Z"; // Tuesday 19:00 in Vilnius
+
+const FEED: &str = r#"<?xml version="1.0" encoding="UTF-8"?><feed xmlns="http://www.w3.org/2005/Atom"><entry><id>t3_a</id><title>A meme</title><link href="https://reddit.com/r/memes/a"/><author><name>u</name></author><published>2026-11-10T10:00:00Z</published><content type="html">&lt;img src="https://i.redd.it/a.png"&gt;</content></entry></feed>"#;
+
+/// Let the database and the stub answer (real I/O, on the live clock).
+async fn io() {
+    tokio::time::sleep(Duration::from_millis(150)).await;
+}
+
+fn ms_from(at: &str, plus: i64) -> String {
+    app::clock::iso(app::clock::parse_ms(at) + plus)
+}
+
+fn callouts(s: &Scenario) -> usize {
+    s.calls().iter().filter(|c| c.method == "POST" && c.path == "/channels/memes/messages").count()
+}
+
+/// A restart: the call-out service built again from scratch (what was done is in the database).
+async fn fresh_shame(s: &Scenario) -> Arc<MemeShame> {
+    Arc::new(MemeShame {
+        config: (*s.service::<AppConfig>().await).clone(),
+        discord: s.service::<dyn DiscordApi>().await.into(),
+        memes: s.service::<Memes>().await.into(),
+        roasts: s.service::<Roasts>().await.into(),
+        time: (*s.service::<LocalTime>().await).clone(),
+        clock: (*s.service::<Clock>().await).clone(),
+    })
+}
+
+fn ours<T>(r: Result<T, app::alerts::Problem>) -> laravel::Result<T> {
+    r.map_err(|e| laravel::Error::msg(e.detail().to_owned()))
+}
 
 async fn claims() -> laravel::Result<Vec<String>> {
     db::query!("SELECT period FROM recaps WHERE period LIKE 'cleanup%'").select_as::<String>().await
@@ -37,7 +78,29 @@ fn time_driven() {
         h.not_ported("two of us in the Lobby: the question comes after 30 s, not before", "WP6: spontaneous play");
         h.not_ported("a private copy follows its card for 14 minutes after the last tap, then it's let go", "WP5: private copies");
         h.not_ported("the same problem within 3 hours is counted, not re-sent; after 3 hours it's sent with the count", "WP1: alerts");
-        h.not_ported("Reddit is fetched again 6 hours after the last good refill, and not before", "WP3: reddit");
+        h.scenario("Reddit is fetched again 6 hours after the last good refill, and not before", async |s| {
+            s.set_time(T0).await;
+            s.answer_with(|c| Some(if c.path.contains("reddit.com") { Reply::text(200, FEED) } else { Reply::json(json!({ "id": "1" })) }));
+            let reddit = s.service::<Reddit>().await;
+            let idle = async || {
+                for _ in 0..100 {
+                    if !reddit.refilling() {
+                        break;
+                    }
+                    io().await;
+                }
+            };
+            assert!(reddit.maybe_refill().await?.refilling);
+            idle().await;
+            s.set_time(&ms_from(T0, 6 * 3_600_000 - 1000)).await;
+            assert!(!reddit.maybe_refill().await?.refilling);
+            s.set_time(&ms_from(T0, 6 * 3_600_000 + 1000)).await;
+            assert!(reddit.maybe_refill().await?.refilling);
+            idle().await;
+            assert_eq!(s.calls().iter().filter(|c| c.path.contains("reddit.com")).count(), 2);
+            Ok(())
+        })
+        .await;
         h.not_ported("the gateway down for 5 minutes is worth one DM, not before, and once", "WP2: gateway");
 
         h.scenario("the 03:00 sweep runs once a night: not at 02:59, once at 03:00, not again, not after a restart", async |s| {
@@ -67,10 +130,51 @@ fn time_driven() {
         })
         .await;
 
-        h.not_ported("the 19:00 meme-shame call-out runs once a day: not at 18:59, once at 19:00, not again, not after a restart", "WP3: meme-shame");
-        h.not_ported("a job that hangs is cut off after 60 s and reported once; the jobs after it still run", "WP2: the minute's runner (with WP3's jobs)");
+        h.scenario("the 19:00 meme-shame call-out runs once a day: not at 18:59, once at 19:00, not again, not after a restart", async |s| {
+            let shame: Arc<MemeShame> = s.service::<MemeShame>().await.into();
+            let claims = async || db::query!("SELECT count(*)::int FROM recaps WHERE period = 'meme-shame:2026-11-11'").scalar::<i32>().await;
+            s.set_time("2026-11-11T16:59:00Z").await; // 18:59 in Vilnius
+            ours(shame.evening().await)?;
+            assert_eq!(claims().await?, Some(0));
+            s.set_time("2026-11-11T17:00:00Z").await; // 19:00
+            ours(shame.evening().await)?;
+            assert_eq!(claims().await?, Some(1));
+            ours(shame.evening().await)?;
+            ours(fresh_shame(s).await.evening().await)?;
+            assert_eq!(claims().await?, Some(1));
+            Ok(())
+        })
+        .await;
+        h.not_ported("a job that hangs is cut off after 60 s and reported once; the jobs after it still run", "WP2/WP6: the minute's runner; the job that hangs is WP6's spontaneous one");
         h.not_ported("alerts: the window is 3 hours, not 2: the same problem at 2 h is still only counted", "WP1: alerts");
         h.not_ported("the gateway down for 5 minutes: the DM itself goes out at 5 minutes, and only once", "WP2: gateway");
-        h.not_ported("the 19:00 call-out with a real slacker: posted once at 19:00, not again, not after a restart", "WP3: meme-shame");
+        h.scenario("the 19:00 call-out with a real slacker: posted once at 19:00, not again, not after a restart", async |s| {
+            // five daily memes on the five days before; a and c voted on every one, b on none
+            for i in 0..5 {
+                let day = format!("2026-11-{:02}", 10 - i);
+                let (id, published, posted_at, message_id) = (format!("t3_d{i}"), format!("{day}T08:00:00Z"), format!("{day}T10:00:00.000Z"), format!("msg{i}"));
+                db::query!(
+                    "INSERT INTO memes (id, title, image, link, author, published, ingested_at, post_kind, day, posted_at, channel_id, message_id)
+                     VALUES ({id}, 'd', 'i', 'l', 'u', {published}, 'x', 'daily', {day}, {posted_at}, 'memes', {message_id})"
+                )
+                .insert()
+                .await?;
+                for u in ["a", "c"] {
+                    db::query!("INSERT INTO votes (meme_id, user_id, kind, voted_at) VALUES ({id}, {u}, 'lol', 'x')").insert().await?;
+                }
+            }
+            let shame: Arc<MemeShame> = s.service::<MemeShame>().await.into();
+            s.set_time("2026-11-11T16:59:00Z").await; // 18:59 in Vilnius
+            assert_eq!(ours(shame.evening().await)?, json!({}));
+            assert_eq!(callouts(s), 0);
+            s.set_time("2026-11-11T17:00:00Z").await; // 19:00
+            assert_eq!(ours(shame.evening().await)?, json!({ "called": ["b"] }));
+            assert_eq!(callouts(s), 1);
+            assert_eq!(ours(shame.evening().await)?, json!({}));
+            assert_eq!(ours(fresh_shame(s).await.evening().await)?, json!({}));
+            assert_eq!(callouts(s), 1);
+            Ok(())
+        })
+        .await;
     });
 }
