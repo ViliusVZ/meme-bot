@@ -1,4 +1,8 @@
 {
  "_about": "Declared differences from the Node recordings (PLAN 'Done means'): { \"<file>.test.json\": { \"<scenario>\": \"reason\" } }. Every entry needs its reason.",
- "_example.test.json": {}
+ "_example.test.json": {},
+ "reddit.test.json": {
+  "a failed refill waits 10 minutes before trying again, also across a restart": "WP7: the same calls and the same settings row; the memes table's 84 rows are missing because the earlier scenario that ingests them (a good refill) is WP3's (memes.ts ingest) and not ported yet",
+  "a failed refill DMs only once the pool has gone 12 hours without fresh memes": "WP7: the same calls and the same settings row; the memes table's 84 rows are missing because the earlier scenario that ingests them (a good refill) is WP3's (memes.ts ingest) and not ported yet"
+ }
 }

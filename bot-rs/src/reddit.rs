@@ -277,7 +277,7 @@ impl Inner {
                 Ok(Err(e)) => return Err(RefillError::Other(e.to_string())),
                 Ok(Ok(res)) if (200..300).contains(&res.status) => return Ok(res.text()),
                 Ok(Ok(res)) => {
-                    let reset = res.header("x-ratelimit-reset").map_or(0.0, |r| crate::config::js_number(r));
+                    let reset = res.header("x-ratelimit-reset").map_or(0.0, crate::config::js_number);
                     RefillError::Reddit { status: res.status, reset }
                 }
             };
@@ -293,7 +293,7 @@ impl Inner {
     }
 
     /// 📮 since Reddit closed its feeds: the week from the Devvit API or the embed widget.
-    async fn from_source(&self) -> Result<Vec<Incoming>, RefillError> {
+    async fn week_from_source(&self) -> Result<Vec<Incoming>, RefillError> {
         let posts = self
             .news
             .listing(&self.config.subreddit, Listing::Week)
@@ -303,7 +303,7 @@ impl Inner {
     }
 
     async fn refill(&self) -> Result<(usize, usize), RefillError> {
-        let found = if self.config.reddit_source == RedditSource::Feeds { parse_feed(&self.fetch_feed().await?) } else { self.from_source().await? };
+        let found = if self.config.reddit_source == RedditSource::Feeds { parse_feed(&self.fetch_feed().await?) } else { self.week_from_source().await? };
         let fetched = found.len();
         let pool = self.pool.as_ref().ok_or_else(|| RefillError::Other("Error: the meme pool (memes.ts, WP3) isn't registered".into()))?;
         let stored = pool.ingest(found).await.map_err(|e| RefillError::Other(format!("{e}")))?;

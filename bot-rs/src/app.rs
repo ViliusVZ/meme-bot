@@ -75,6 +75,11 @@ pub fn configure() -> ApplicationBuilder {
                 let presence = app.resolve::<crate::presence::Presence>().await?;
                 let jobs = crate::jobs::Jobs::new(alerts.clone(), app.resolve::<Metrics>().await?, (*app.resolve::<Clock>().await?).clone());
                 // the minute jobs: one line each, in any order (jobs::ORDER is the order they run in)
+                // WP7: the meme pool's refill, the WoW news, the downtime poll
+                let (reddit, news, downtime) = (app.resolve::<crate::reddit::Reddit>().await?, app.resolve::<crate::news::News>().await?, app.resolve::<crate::downtime::Downtime>().await?);
+                jobs.register("refill", move || { let r = reddit.clone(); async move { r.maybe_refill().await.map(crate::reddit::Refill::to_json).map_err(crate::alerts::Problem::error) } });
+                jobs.register("wow-news", move || { let n = news.clone(); async move { n.check().await.map_err(crate::alerts::Problem::error) } });
+                jobs.register("downtime", move || std::future::ready(Ok(downtime.check())));
                 jobs.register("gateway", move || std::future::ready(Ok(alerts.watch_gateway(presence.is_ready()).map_or_else(|| serde_json::json!({}), |mins| serde_json::json!({ "gatewayDown": mins })))));
                 Ok(jobs)
             });
@@ -82,6 +87,10 @@ pub fn configure() -> ApplicationBuilder {
             // ---- WP4
             // ---- WP5, WP6
             // ---- WP7
+            app.singleton(async |app| Ok(crate::newsfeeds::RedditNews::new(&*app.resolve::<AppConfig>().await?, app.resolve::<dyn Outbound>().await?, (*app.resolve::<Clock>().await?).clone())));
+            app.singleton(async |app| Ok(crate::reddit::Reddit::new((*app.resolve::<AppConfig>().await?).clone(), (*app.resolve::<Clock>().await?).clone(), app.resolve::<dyn Outbound>().await?, app.resolve::<crate::newsfeeds::RedditNews>().await?, app.resolve::<Alerts>().await?, app.resolve::<dyn crate::reddit::MemePool>().await.ok())));
+            app.singleton(async |app| Ok(crate::news::News::new((*app.resolve::<AppConfig>().await?).clone(), (*app.resolve::<Clock>().await?).clone(), app.resolve::<dyn Outbound>().await?, app.resolve::<dyn DiscordApi>().await?, app.resolve::<crate::newsfeeds::RedditNews>().await?, app.resolve::<Alerts>().await?, app.resolve::<Background>().await?, app.resolve::<LocalTime>().await?)));
+            app.singleton(async |app| Ok(crate::downtime::Downtime::new((*app.resolve::<AppConfig>().await?).clone(), (*app.resolve::<Clock>().await?).clone(), app.resolve::<dyn Outbound>().await?, app.resolve::<dyn DiscordApi>().await?, app.resolve::<Background>().await?, app.resolve::<crate::presence::Presence>().await?, app.resolve::<LocalTime>().await?, app.resolve::<dyn crate::downtime::Aloud>().await.ok())));
             // ---- WP8
             app.singleton_as(async |_| Ok(Arc::new(crate::outbound::LiveWebSockets) as Arc<dyn crate::outbound::WebSockets>));
             app.singleton_as(async |app| Ok(Arc::new(crate::tts::LiveTts::new((*app.resolve::<Clock>().await?).clone(), app.resolve::<dyn Outbound>().await?, app.resolve::<dyn crate::outbound::WebSockets>().await?, app.resolve::<AppConfig>().await?.gemini_api_key.clone())) as Arc<dyn crate::tts::Tts>));
@@ -105,6 +114,7 @@ pub fn configure() -> ApplicationBuilder {
             routing.routes(routes::shell::routes);
             // ---- WP3: /interactions, /ingest, /admin/*, /jokes*
             // ---- WP7: /news/*
+            routing.routes(routes::news::routes);
         })
         .booted(async |app| {
             // a missing variable stops startup, naming them all (config.ts)
