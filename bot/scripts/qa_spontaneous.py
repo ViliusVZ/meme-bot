@@ -5,10 +5,10 @@ posts its quiet line in #game-night, counts at 10 minutes and says how long it w
 Time is simulated (the admin route takes `t`), so the run takes seconds. Stand-ins can't be moved
 between voice channels (they aren't members), so pulling people in is covered by the unit tests.
 
-⚔️ Early birds (plan 07), on a far-future QA day with a night locked in for 19:00: two stand-ins in the
+⚔️ Early birds (plan 07), today, with a night locked in for 23:45: two stand-ins in the
 Lobby get the night's card (never the question), "Just hanging out" takes it away and counts as an
 answer, "Open the room" opens the night's room, and all three here for 30 s start the night early with
-one silent line; 19:00 then brings nothing. The start's partial ping (rule 3) needs real people in a
+one silent line; 23:45 then brings nothing. The start's partial ping (rule 3) needs real people in a
 real room (the start reads Discord's own voice states), so only the unit tests cover it
 (early.test.ts, tests 3 and 4).
 
@@ -171,14 +171,14 @@ try:
         ok(len(lines) == 1, f"one line in #game-night: {lines[0]['content'] if lines else None}")
         if lines:
             ln = lines[0]
-            ok("(was 19:00)" in ln["content"] and f"<#{R}>" in ln["content"] and EGAME in ln["content"], "it says what's on, when it was planned, and where")
+            ok("(was 23:45)" in ln["content"] and f"<#{R}>" in ln["content"] and EGAME in ln["content"], "it says what's on, when it was planned, and where")
             ok(ln.get("flags", 0) & (1 << 12) and not ln.get("mentions"), "silent, pinging nobody (they're all there)")
         s = sql(f"SELECT absorbed FROM sessions WHERE game = '{EGAME}'")
         ok(s and s[0]["absorbed"], "the warm-up session is the night now (counted once)")
-        # 19:00 comes (as the bot sees it): nothing more
+        # 23:45 comes (as the bot sees it): nothing more
         early({"qa_e1": R, "qa_e2": R, "qa_e3": R}, START)
         later = [m for m in call("GET", f"/channels/{gn_ch}/messages?after={snap.marker}&limit=20") if "starts now" in str(m.get("content"))]
-        ok(not later and on_air()["start_at"] == t2 + 150, "19:00 comes: no second start, no ping")
+        ok(not later and on_air()["start_at"] == t2 + 150, "23:45 comes: no second start, no ping")
 finally:
     if made["room"]:
         call("DELETE", f"/channels/{made['room']}")
