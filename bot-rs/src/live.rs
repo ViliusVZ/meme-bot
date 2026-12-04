@@ -101,6 +101,8 @@ pub struct FeatureHooks {
     pub rooms: Option<Arc<crate::voice::Voice>>,
     /// WP4: voice time for 📊 stats.
     pub activity: Option<Arc<crate::activity::Activity>>,
+    /// WP8: the bot's voice (the lone early bird).
+    pub voice: Option<Arc<crate::botvoice::BotVoice>>,
 }
 
 impl FeatureHooks {
@@ -113,6 +115,7 @@ impl FeatureHooks {
         Ok(Self {
             rooms: Some(app.resolve::<crate::voice::Voice>().await?),
             activity: Some(app.resolve::<crate::activity::Activity>().await?),
+            voice: Some(app.resolve::<crate::botvoice::BotVoice>().await?),
         })
     }
 }
@@ -137,6 +140,13 @@ impl LiveHooks for FeatureHooks {
         match &self.rooms {
             Some(v) => Ok(v.check_rooms(occupied, None).await?),
             None => Ok(RoomCheck::default()),
+        }
+    }
+
+    async fn early_bird(&self, place: &Where, t: i64) -> Result<Option<i64>, Problem> {
+        match &self.voice {
+            Some(v) => Ok(v.early_bird(place, t).await?),
+            None => Ok(None),
         }
     }
 }

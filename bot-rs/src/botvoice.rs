@@ -752,46 +752,6 @@ impl BotVoice {
         Ok(None)
     }
 
-    // ---------------------------------------------------------------- 5. WoW downtime (downtime.ts)
-
-    /// Where most of us are in voice (`ourChannel`; a tie goes to the first player's channel);
-    /// `None`: nobody, or we can't see.
-    #[must_use]
-    pub fn our_channel(&self) -> Option<String> {
-        if !self.inner.presence.is_ready() {
-            return None;
-        }
-        let mut counts: Vec<(String, usize)> = Vec::new();
-        for p in self.players() {
-            if let Some(ch) = self.inner.presence.last_known(&p) {
-                match counts.iter_mut().find(|(c, _)| *c == ch) {
-                    Some((_, n)) => *n += 1,
-                    None => counts.push((ch, 1)),
-                }
-            }
-        }
-        let mut best: Option<(String, usize)> = None;
-        for (ch, n) in counts {
-            if best.as_ref().is_none_or(|(_, m)| n > *m) {
-                best = Some((ch, n));
-            }
-        }
-        best.map(|(ch, _)| ch)
-    }
-
-    /// One line aloud where we are, through the bot's voice (its 🔇 toggle decides): downtime's
-    /// `speak`, for WP7b to call. Never fails: a failure is logged and is "not said".
-    pub async fn speak_where_we_are(&self, line: &str, what: &str) -> bool {
-        let Some(ch) = self.our_channel() else { return false };
-        match self.say(&ch, vec![Part::line(line)], what).await {
-            Ok(said) => said,
-            Err(e) => {
-                tracing::warn!("downtime: not said {e}");
-                false
-            }
-        }
-    }
-
     // ---------------------------------------------------------------- made ahead, drills
 
     /// A minute job: make the clips the bot will likely need, a few at a time (nothing while it's
@@ -918,38 +878,17 @@ pub async fn send_voicemail(discord: &dyn DiscordApi, tts: &dyn crate::tts::Tts,
 
 // ---------------------------------------------------------------- the hooks it fills in
 
-/// Live's hooks with WP8's filled in (`botVoice.earlyBird`); every other hook is
-/// [`FeatureHooks`]'s, passed through.
-pub struct VoiceHooks {
-    pub inner: Arc<dyn crate::live::LiveHooks>,
-    pub voice: BotVoice,
-}
-
+/// 5. WoW downtime (downtime.rs `Aloud`): one line aloud in the channel downtime picked.
 #[async_trait]
-impl crate::live::LiveHooks for VoiceHooks {
-    async fn left_room(&self, room: &str, at: i64) -> Result<(), Problem> {
-        self.inner.left_room(room, at).await
-    }
-    async fn late_watch(&self) -> Result<serde_json::Map<String, Value>, Problem> {
-        self.inner.late_watch().await
-    }
-    async fn track(&self, at: &crate::live::Where, t: i64) -> Result<(), Problem> {
-        self.inner.track(at, t).await
-    }
-    async fn check_rooms(&self, occupied: &std::collections::BTreeSet<String>) -> Result<crate::live::RoomCheck, Problem> {
-        self.inner.check_rooms(occupied).await
-    }
-    async fn early(&self, at: &crate::live::Where, t: i64) -> Result<Option<i64>, Problem> {
-        self.inner.early(at, t).await
-    }
-    async fn react(&self, at: &crate::live::Where, t: i64, change: Option<&crate::live::Change>) -> Result<Option<i64>, Problem> {
-        self.inner.react(at, t, change).await
-    }
-    async fn early_bird(&self, at: &crate::live::Where, t: i64) -> Result<Option<i64>, Problem> {
-        self.voice.early_bird(at, t).await.map_err(Problem::error)
-    }
-    async fn learn(&self, names: &[String]) -> Result<Vec<String>, Problem> {
-        self.inner.learn(names).await
+impl crate::downtime::Aloud for BotVoice {
+    async fn say(&self, channel: &str, line: &str, what: &str) -> bool {
+        match BotVoice::say(self, channel, vec![Part::line(line)], what).await {
+            Ok(said) => said,
+            Err(e) => {
+                tracing::warn!("downtime: not said {e}");
+                false
+            }
+        }
     }
 }
 
@@ -957,7 +896,6 @@ impl crate::live::LiveHooks for VoiceHooks {
 /// voice for the leader's term, and Live's early-bird hook.
 pub fn services(app: &mut laravel::container::Registrar) {
     use crate::gateway::VoiceLinkHooks;
-    use crate::live::{FeatureHooks, LiveHooks};
     use crate::voiceconn::SongbirdConnector;
 
     app.singleton(async |app| Ok(VoiceLink::new(&*app.resolve::<AppConfig>().await?, (*app.resolve::<Clock>().await?).clone())));
@@ -977,5 +915,5 @@ pub fn services(app: &mut laravel::container::Registrar) {
         }))
     });
     app.singleton_as(async |app| Ok(app.resolve::<BotVoice>().await? as Arc<dyn Speech>));
-    app.singleton_as(async |app| Ok(Arc::new(VoiceHooks { inner: Arc::new(FeatureHooks), voice: (*app.resolve::<BotVoice>().await?).clone() }) as Arc<dyn LiveHooks>));
+    app.singleton_as(async |app| Ok(app.resolve::<BotVoice>().await? as Arc<dyn crate::downtime::Aloud>));
 }
