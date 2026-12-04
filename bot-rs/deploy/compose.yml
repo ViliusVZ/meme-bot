@@ -4,9 +4,9 @@
 # Migrations don't run here: CI runs them once through the deploy gate ("gate migrate") first.
 x-bot: &bot
   restart: unless-stopped
-  # tini as PID 1 hands SIGTERM to bot-rs, whose gateway tick closes the shard on it
+  # tini as PID 1 hands SIGTERM to bot-rs, whose leadership tick shuts down in the Node order (src/shutdown.rs)
   init: true
-  # above SERVER_SHUTDOWN_TIMEOUT (20 s, Dockerfile) plus the gateway's 3 s close drain
+  # above SERVER_SHUTDOWN_TIMEOUT (35 s, Dockerfile: the term's 15 s, then 20 s of background work; the hard exit is at 35 s too)
   stop_grace_period: 40s
   env_file: [db.env, config.env, secrets.env]
   networks: [web, db]

@@ -107,6 +107,7 @@ pub fn configure() -> ApplicationBuilder {
             // a missing variable stops startup, naming them all (config.ts)
             app.resolve::<AppConfig>().await?;
             app.resolve::<Lifecycle>().await?;
+            crate::leadership::report_to_health(&*app.resolve::<Lifecycle>().await?, app.resolve::<crate::presence::Presence>().await?, app.resolve::<crate::scheduler::Ticker>().await?);
             Ok(())
         })
 }

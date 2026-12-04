@@ -67,7 +67,9 @@ impl Stop {
 }
 
 /// One part of a term, running until it's closed.
-pub struct Part(Option<Box<dyn FnOnce() -> Pin<Box<dyn Future<Output = ()> + Send>> + Send>>);
+pub struct Part(Option<Closer>);
+
+type Closer = Box<dyn FnOnce() -> Pin<Box<dyn Future<Output = ()> + Send>> + Send>;
 
 impl Part {
     pub fn new<F, Fut>(close: F) -> Self
@@ -345,4 +347,29 @@ pub fn services(app: &mut laravel::container::Registrar) {
             (*app.resolve::<Clock>().await?).clone(),
         ))
     });
+}
+
+/// What /health reads from the runtime core: the gateway, who's in voice, the clock.
+pub struct Status {
+    pub presence: Arc<crate::presence::Presence>,
+    pub ticker: Arc<Ticker>,
+}
+
+impl crate::lifecycle::RuntimeStatus for Status {
+    fn gateway_ready(&self) -> bool {
+        self.presence.is_ready()
+    }
+
+    fn last_known(&self, user: &str) -> Option<String> {
+        self.presence.last_known(user)
+    }
+
+    fn since_tick(&self) -> Option<i64> {
+        self.ticker.since_tick()
+    }
+}
+
+/// Hand /health the runtime core (`app.rs`, `booted`).
+pub fn report_to_health(lifecycle: &Lifecycle, presence: Arc<crate::presence::Presence>, ticker: Arc<Ticker>) {
+    lifecycle.set_runtime(Arc::new(Status { presence, ticker }));
 }

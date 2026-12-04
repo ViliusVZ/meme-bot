@@ -149,7 +149,7 @@ async fn a_minute_stuck_for_5_minutes_is_reported_once() {
             s.push(mins);
             Box::pin(async {})
         });
-        let running = t.run(TickerOptions { minute: minute(|| std::future::pending()), on_stall: Some(on_stall) });
+        let running = t.run(TickerOptions { minute: minute(std::future::pending), on_stall: Some(on_stall) });
         flush().await;
         test.advance(Duration::from_secs(4 * 60)).await;
         assert_eq!(stalls.get(), Vec::<i64>::new());
