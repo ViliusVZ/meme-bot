@@ -1,7 +1,9 @@
 mod app;
 mod console;
 pub mod models;
+pub mod night;
 pub mod config;
+pub mod discord;
 pub mod routes;
 pub mod testing;
 
