@@ -353,34 +353,38 @@
   }
  },
  "roast lines rotate: no repeats until the pool is used up": {
-  "calls": [
-   "-- not ported --"
-  ],
-  "db": {}
+  "calls": [],
+  "db": {
+   "games": "3:3398269233f2",
+   "roast_bags": "1:6d39f65861f5"
+  }
  },
  "roast rotation is shared: a line used on one person doesn't come up for another in the same cycle": {
-  "calls": [
-   "-- not ported --"
-  ],
-  "db": {}
+  "calls": [],
+  "db": {
+   "games": "3:504242d5cbd3",
+   "roast_bags": "2:e85e83422263"
+  }
  },
  "roast rotation: a full cycle, then a fresh one that doesn't open with the last line": {
-  "calls": [
-   "-- not ported --"
-  ],
-  "db": {}
+  "calls": [],
+  "db": {
+   "games": "3:bf178308f1a0",
+   "roast_bags": "1:5fb43582db8f"
+  }
  },
  "roast rotation survives edits: stale queue entries (old indices, removed lines) are dropped": {
-  "calls": [
-   "-- not ported --"
-  ],
-  "db": {}
+  "calls": [],
+  "db": {
+   "games": "3:511071c073a4",
+   "roast_bags": "1:dab76f2061bf"
+  }
  },
  "every line is unique within its family (rotation goes by the text)": {
-  "calls": [
-   "-- not ported --"
-  ],
-  "db": {}
+  "calls": [],
+  "db": {
+   "games": "3:9d4953b63f89"
+  }
  },
  "meme call-outs share one bag too": {
   "calls": [],
@@ -390,10 +394,10 @@
   }
  },
  "roast pools: personal lines join the right pools": {
-  "calls": [
-   "-- not ported --"
-  ],
-  "db": {}
+  "calls": [],
+  "db": {
+   "games": "3:725da48e94ba"
+  }
  },
  "rooms: one room per game even when two open at once; archived after 15 empty minutes": {
   "calls": [],
@@ -587,15 +591,32 @@
  },
  "😴 snooze: no automatic cards until it runs out; starting by hand still works; wake ends it early": {
   "calls": [
-   "-- not ported --"
+   "POST https://discord.com/api/v10/channels/gn/messages 8f63c7512f1b",
+   "POST https://discord.com/api/v10/channels/gn/messages 37aa9215e3ed",
+   "POST https://discord.com/api/v10/channels/gn/messages ebd602f123fe",
+   "POST https://discord.com/api/v10/channels/gn/messages ab06205891f8",
+   "POST https://discord.com/api/v10/channels/gn/messages f6d525d10f77",
+   "POST https://discord.com/api/v10/channels/gn/messages 2c593f28dd17"
   ],
-  "db": {}
+  "db": {
+   "game_night_votes": "1:efd5f0471b7c",
+   "game_nights": "2:6cb4469cfc47",
+   "games": "3:9930528d6aad",
+   "recaps": "1:ca0ac4fbb65a",
+   "settings": "1:1cb41aa66785",
+   "users": "1:fe20f3ead3e7"
+  }
  },
  "😴 a week, counted from the next card due": {
   "calls": [
-   "-- not ported --"
+   "POST https://discord.com/api/v10/channels/gn/messages 5cedb635e593"
   ],
-  "db": {}
+  "db": {
+   "games": "3:6740a4b99011",
+   "recaps": "1:ca0ac4fbb65a",
+   "settings": "1:f54ee7267c06",
+   "users": "1:fe20f3ead3e7"
+  }
  },
  "a tap on an out-of-date copy says what changed; the card follows the start": {
   "calls": [
@@ -665,27 +686,122 @@
  },
  "😴 during the poll hour, a card not posted yet still counts as today's": {
   "calls": [
-   "-- not ported --"
+   "POST https://discord.com/api/v10/channels/gn/messages 8f63c7512f1b",
+   "POST https://discord.com/api/v10/channels/gn/messages 3d57c55d75b7"
   ],
-  "db": {}
+  "db": {
+   "games": "3:5fbef8d0c2de",
+   "recaps": "1:ca0ac4fbb65a",
+   "users": "1:fe20f3ead3e7"
+  }
  },
  "private panels follow the card: one person's vote moves everyone's open panel on": {
   "calls": [
-   "-- not ported --"
+   "POST https://discord.com/api/v10/channels/gn/messages bcba15a41560",
+   "PATCH https://discord.com/api/v10/channels/gn/messages/1000 24d90576ddb1",
+   "PATCH https://discord.com/api/v10/webhooks/app/tok-a-card/messages/@original def6cba001c7",
+   "PATCH https://discord.com/api/v10/channels/gn/messages/1000 02143d2d05e6",
+   "PATCH https://discord.com/api/v10/webhooks/app/tok-a-card/messages/@original def6cba001c7",
+   "PATCH https://discord.com/api/v10/webhooks/app/tok-b-card/messages/@original def6cba001c7",
+   "POST https://discord.com/api/v10/channels/gn/messages 5d5b31898fc8",
+   "PATCH https://discord.com/api/v10/channels/gn/messages/1000 9ec672072226",
+   "PATCH https://discord.com/api/v10/webhooks/app/tok-a-card/messages/@original 924ff7a9911e",
+   "PATCH https://discord.com/api/v10/webhooks/app/tok-b-card/messages/@original 924ff7a9911e",
+   "PATCH https://discord.com/api/v10/webhooks/app/tok-c-card/messages/@original 924ff7a9911e",
+   "PATCH https://discord.com/api/v10/channels/gn/messages/1000 6dd09e08a556",
+   "PATCH https://discord.com/api/v10/webhooks/app/tok-a-701000/messages/@original 3246bfe008d2",
+   "PATCH https://discord.com/api/v10/webhooks/app/tok-b-card/messages/@original 924ff7a9911e",
+   "PATCH https://discord.com/api/v10/webhooks/app/tok-c-card/messages/@original 924ff7a9911e",
+   "PATCH https://discord.com/api/v10/channels/gn/messages/1000 f423cf114c77",
+   "PATCH https://discord.com/api/v10/webhooks/app/tok-a-701000/messages/@original 3246bfe008d2",
+   "PATCH https://discord.com/api/v10/webhooks/app/tok-b-card/messages/@original 3246bfe008d2",
+   "PATCH https://discord.com/api/v10/webhooks/app/tok-b-card/messages/@original 3246bfe008d2",
+   "PATCH https://discord.com/api/v10/webhooks/app/tok-c-card/messages/@original 924ff7a9911e",
+   "DELETE https://discord.com/api/v10/channels/gn/messages/1006 -",
+   "POST https://discord.com/api/v10/channels/gn/messages 1e50344670c4",
+   "PATCH https://discord.com/api/v10/channels/gn/messages/1000 3acc715eaa75",
+   "PATCH https://discord.com/api/v10/webhooks/app/tok-a-701000/messages/@original bae6311e6ed6",
+   "PATCH https://discord.com/api/v10/webhooks/app/tok-b-card/messages/@original bae6311e6ed6",
+   "PATCH https://discord.com/api/v10/webhooks/app/tok-b-card/messages/@original bae6311e6ed6",
+   "PATCH https://discord.com/api/v10/webhooks/app/tok-c-card/messages/@original bae6311e6ed6",
+   "PATCH https://discord.com/api/v10/webhooks/app/tok-c-card/messages/@original bae6311e6ed6",
+   "-- background reads --",
+   "GET https://discord.com/api/v10/webhooks/app/tok-a-card/messages/@original -",
+   "GET https://discord.com/api/v10/webhooks/app/tok-b-card/messages/@original -",
+   "GET https://discord.com/api/v10/webhooks/app/tok-c-card/messages/@original -",
+   "GET https://discord.com/api/v10/webhooks/app/tok-b-card/messages/@original -",
+   "GET https://discord.com/api/v10/webhooks/app/tok-c-card/messages/@original -"
   ],
-  "db": {}
+  "db": {
+   "game_night_votes": "6:6b9c64cdba6c",
+   "game_nights": "1:6bdb4915888a",
+   "games": "3:d1fe49a1911b",
+   "panels": "5:4abde5dada60",
+   "recaps": "1:ca0ac4fbb65a",
+   "users": "1:fe20f3ead3e7"
+  }
  },
  "a tap on your own panel keeps its note when the panels sync": {
   "calls": [
-   "-- not ported --"
+   "POST https://discord.com/api/v10/channels/gn/messages bcba15a41560",
+   "PATCH https://discord.com/api/v10/channels/gn/messages/1000 24d90576ddb1",
+   "PATCH https://discord.com/api/v10/webhooks/app/tok-a-card/messages/@original def6cba001c7",
+   "PATCH https://discord.com/api/v10/channels/gn/messages/1000 02143d2d05e6",
+   "PATCH https://discord.com/api/v10/webhooks/app/tok-a-card/messages/@original def6cba001c7",
+   "PATCH https://discord.com/api/v10/webhooks/app/tok-b-card/messages/@original def6cba001c7",
+   "POST https://discord.com/api/v10/channels/gn/messages 5d5b31898fc8",
+   "PATCH https://discord.com/api/v10/channels/gn/messages/1000 9ec672072226",
+   "PATCH https://discord.com/api/v10/webhooks/app/tok-a-card/messages/@original 924ff7a9911e",
+   "PATCH https://discord.com/api/v10/webhooks/app/tok-b-card/messages/@original 924ff7a9911e",
+   "PATCH https://discord.com/api/v10/webhooks/app/tok-c-card/messages/@original 924ff7a9911e",
+   "DELETE https://discord.com/api/v10/channels/gn/messages/1006 -",
+   "POST https://discord.com/api/v10/channels/gn/messages 1e50344670c4",
+   "PATCH https://discord.com/api/v10/channels/gn/messages/1000 3acc715eaa75",
+   "PATCH https://discord.com/api/v10/webhooks/app/tok-a-701000/messages/@original f647029df59f",
+   "PATCH https://discord.com/api/v10/webhooks/app/tok-b-card/messages/@original bae6311e6ed6",
+   "PATCH https://discord.com/api/v10/webhooks/app/tok-c-card/messages/@original bae6311e6ed6",
+   "-- background reads --",
+   "GET https://discord.com/api/v10/webhooks/app/tok-a-card/messages/@original -",
+   "GET https://discord.com/api/v10/webhooks/app/tok-b-card/messages/@original -",
+   "GET https://discord.com/api/v10/webhooks/app/tok-c-card/messages/@original -"
   ],
-  "db": {}
+  "db": {
+   "game_night_votes": "6:6b9c64cdba6c",
+   "game_nights": "1:3ae12f3981f6",
+   "games": "3:dcdc90a87620",
+   "panels": "3:861746546f9f",
+   "recaps": "1:ca0ac4fbb65a",
+   "users": "1:fe20f3ead3e7"
+  }
  },
  "panels past Discord's 15 minutes, or dismissed, are let go": {
   "calls": [
-   "-- not ported --"
+   "POST https://discord.com/api/v10/channels/gn/messages bcba15a41560",
+   "PATCH https://discord.com/api/v10/channels/gn/messages/1000 24d90576ddb1",
+   "PATCH https://discord.com/api/v10/webhooks/app/tok-a-card/messages/@original def6cba001c7",
+   "PATCH https://discord.com/api/v10/channels/gn/messages/1000 02143d2d05e6",
+   "PATCH https://discord.com/api/v10/webhooks/app/tok-a-card/messages/@original def6cba001c7",
+   "PATCH https://discord.com/api/v10/webhooks/app/tok-b-card/messages/@original def6cba001c7",
+   "POST https://discord.com/api/v10/channels/gn/messages e4ee06fbeca7",
+   "PATCH https://discord.com/api/v10/channels/gn/messages/1000 100ae5f0c13d",
+   "PATCH https://discord.com/api/v10/webhooks/app/tok-c-card/messages/@original 9b23c694859b",
+   "PATCH https://discord.com/api/v10/channels/gn/messages/1000 100ae5f0c13d",
+   "PATCH https://discord.com/api/v10/webhooks/app/tok-c-card/messages/@original 9b23c694859b",
+   "PATCH https://discord.com/api/v10/webhooks/app/tok-c-card/messages/@original 9b23c694859b",
+   "PATCH https://discord.com/api/v10/webhooks/app/tok-c-card/messages/@original 9b23c694859b",
+   "PATCH https://discord.com/api/v10/webhooks/app/tok-c-card/messages/@original 9b23c694859b",
+   "-- background reads --",
+   "GET https://discord.com/api/v10/webhooks/app/tok-a-card/messages/@original -",
+   "GET https://discord.com/api/v10/webhooks/app/tok-b-card/messages/@original -",
+   "GET https://discord.com/api/v10/webhooks/app/tok-c-card/messages/@original -"
   ],
-  "db": {}
+  "db": {
+   "game_night_votes": "3:2f4d964c7ea8",
+   "game_nights": "1:48b434c4dfa5",
+   "games": "3:8292c7bd9588",
+   "recaps": "1:ca0ac4fbb65a",
+   "users": "1:fe20f3ead3e7"
+  }
  },
  "private poll copies follow the poll too: once it's decided, everyone's copy shows the result": {
   "calls": [
@@ -711,9 +827,14 @@
  },
  "😴 asked ahead: the last snoozed day sleeps, the day it runs out is back": {
   "calls": [
-   "-- not ported --"
+   "POST https://discord.com/api/v10/channels/gn/messages 8f63c7512f1b"
   ],
-  "db": {}
+  "db": {
+   "games": "3:54d0c1ebcf46",
+   "recaps": "1:ca0ac4fbb65a",
+   "settings": "1:07068715fc07",
+   "users": "1:fe20f3ead3e7"
+  }
  },
  "a nudge someone deleted by hand doesn't stop the next one": {
   "calls": [

@@ -264,7 +264,19 @@ impl GameNight {
     ///
     /// The database or Discord.
     pub async fn refresh(&self, day: &str, mine: Option<Mine>) -> Result<()> {
-        let Some(n) = self.night(day).await? else { return Ok(()) };
+        if !self.refresh_card(day).await? {
+            return Ok(());
+        }
+        self.sync_panels(day, mine).await
+    }
+
+    /// [`Self::refresh`]'s first half: the card itself; `false` when the day has no night.
+    ///
+    /// # Errors
+    ///
+    /// The database or Discord.
+    pub async fn refresh_card(&self, day: &str) -> Result<bool> {
+        let Some(n) = self.night(day).await? else { return Ok(false) };
         if let Some(id) = n.message_id.clone() {
             let card = self.render_card(day, None, None).await?;
             match self.discord().edit_message(&self.config().game_channel_id, &id, card).await {
@@ -275,7 +287,7 @@ impl GameNight {
                 Err(e) => return Err(e.into()),
             }
         }
-        self.sync_panels(day, mine).await
+        Ok(true)
     }
 
     /// Bring everyone's private copies of a day's card up to date (`syncCopies`).

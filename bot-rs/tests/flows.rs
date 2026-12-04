@@ -17,6 +17,7 @@ use app::memes::{Incoming, MemePosts, Memes, VoteResult};
 use app::polls::Polls;
 use app::presence::Presence;
 use app::roasts::Roasts;
+use app::snooze::Snoozes;
 use app::testing::{ClockMode, Harness, Options, Scenario, Stub, channel_exists, lobby_only, no_voice_state};
 use app::voice::{OpenOptions, Voice};
 use gamenight_support::{act_on, card, content, full, gn, night, posts, wall};
@@ -127,6 +128,39 @@ async fn notice(polls: &Polls, id: i64, user: &str, action: &str) -> laravel::Re
 
 fn pooled(id: &str, title: &str, published: &str, rank: f64) -> Incoming {
     Incoming { id: Some(id.into()), title: Some(title.into()), image: Some("i".into()), link: Some("l".into()), author: Some("u".into()), published: Some(published.into()), rank: Some(rank) }
+}
+
+/// A real tap through the router: from the card, or from your panel (`panel` = its message id).
+async fn tap(s: &Scenario, user: &str, action: &str, panel: Option<&str>, value: Option<&str>) -> laravel::Result<Value> {
+    let x: Arc<Interactions> = s.service::<Interactions>().await.into();
+    let mut data = json!({ "custom_id": format!("gn:{DAY}:{action}"), "component_type": if value.is_some() { 3 } else { 2 } });
+    if let Some(v) = value {
+        data["values"] = json!([v]);
+    }
+    let message = match panel {
+        Some(id) => json!({ "id": id, "flags": (1 << 15) | 64 }),
+        None => json!({ "id": "card", "flags": 1 << 15 }),
+    };
+    let i = json!({ "type": 3, "token": format!("tok-{user}-{}", panel.unwrap_or("card")), "data": data, "message": message, "member": { "user": { "id": user, "username": user } } });
+    let out = ours(x.handle(&i).await)?;
+    s.settle().await.map_err(|e| laravel::Error::msg(format!("{e:?}")))?;
+    Ok(out)
+}
+
+/// The panel edits since call `from`.
+fn panel_edits(s: &Scenario, from: usize) -> Vec<app::testing::Call> {
+    s.calls().into_iter().skip(from).filter(|c| c.method == "PATCH" && c.path.starts_with("/webhooks/app/")).collect()
+}
+
+/// The tracked panels: (user, token, message id).
+async fn panel_rows() -> laravel::Result<Vec<(String, String, String)>> {
+    let rows = db::query!("SELECT user_id, token, message_id FROM panels").select().await?;
+    rows.iter().map(|r| Ok((r.try_get("user_id")?, r.try_get("token")?, r.try_get("message_id")?))).collect()
+}
+
+/// roasts.ts's `_pools`, by name.
+fn pool_lists() -> std::collections::HashMap<&'static str, Vec<String>> {
+    app::roasts::pools().into_iter().collect()
 }
 
 /// Every scenario, dumped with `WP5_FULL`.
@@ -611,15 +645,76 @@ fn flows() {
         })
         .await;
 
-        for name in [
-            "roast lines rotate: no repeats until the pool is used up",
-            "roast rotation is shared: a line used on one person doesn't come up for another in the same cycle",
-            "roast rotation: a full cycle, then a fresh one that doesn't open with the last line",
-            "roast rotation survives edits: stale queue entries (old indices, removed lines) are dropped",
-            "every line is unique within its family (rotation goes by the text)",
-        ] {
-            h.not_ported(name, "WP5: next (roast bags through WP3's roasts)");
-        }
+        // roasts.ts's bag, through WP3's Roasts
+        h.scenario("roast lines rotate: no repeats until the pool is used up", async |s| {
+            let bag = s.service::<Roasts>().await;
+            let b = ["b".to_owned()];
+            let lines = app::roasts::pool_for(&b).lines;
+            let mut seen = BTreeSet::new();
+            for _ in 0..lines.len() {
+                seen.insert(bag.next(&b).await?);
+            }
+            assert_eq!(seen.len(), lines.len());
+            Ok(())
+        })
+        .await;
+        h.scenario("roast rotation is shared: a line used on one person doesn't come up for another in the same cycle", async |s| {
+            let bag = s.service::<Roasts>().await;
+            let rng = s.service::<app::rng::Rng>().await;
+            let (v, k, l) = (app::roasts::V.to_owned(), app::roasts::K.to_owned(), app::roasts::L.to_owned());
+            let pools = pool_lists();
+            let personal_min = ["personal:V", "personal:L", "personal:K"].iter().map(|n| pools[n].len()).min().unwrap_or(0);
+            let pairs_min = ["pair:VK", "pair:VL", "pair:KL"].iter().map(|n| pools[n].len()).min().unwrap_or(0);
+            let mut drawn = Vec::new();
+            for _ in 0..pools["solo"].len() + personal_min {
+                let who = [&v, &k, &l][(rng.next() * 3.0).floor() as usize].clone();
+                let p = app::roasts::pool_for(&[who]);
+                drawn.push(bag.draw(p.key, &p.all, &p.lines).await?);
+            }
+            assert_eq!(drawn.iter().collect::<BTreeSet<_>>().len(), drawn.len());
+            let pairs = [[v.clone(), k.clone()], [v.clone(), l.clone()], [k.clone(), l.clone()]];
+            let mut duo = Vec::new();
+            for i in 0..pools["duo"].len() + pairs_min {
+                let p = app::roasts::pool_for(&pairs[i % 3]);
+                duo.push(bag.draw(p.key, &p.all, &p.lines).await?);
+            }
+            assert_eq!(duo.iter().collect::<BTreeSet<_>>().len(), duo.len());
+            for line in &drawn {
+                if !pools["solo"].contains(line) {
+                    assert_eq!(["personal:V", "personal:L", "personal:K"].iter().filter(|n| pools[*n].contains(line)).count(), 1);
+                }
+            }
+            Ok(())
+        })
+        .await;
+        h.scenario("roast rotation: a full cycle, then a fresh one that doesn't open with the last line", async |s| {
+            let bag = s.service::<Roasts>().await;
+            let p = app::roasts::pool_for(&[app::roasts::K.to_owned()]);
+            let mut cycle = Vec::new();
+            for _ in 0..p.lines.len() {
+                cycle.push(bag.draw(p.key, &p.all, &p.lines).await?);
+            }
+            assert_eq!(cycle.iter().collect::<BTreeSet<_>>().len(), p.lines.len());
+            let first = bag.draw(p.key, &p.all, &p.lines).await?;
+            assert_ne!(Some(&first), cycle.last());
+            Ok(())
+        })
+        .await;
+        h.scenario("roast rotation survives edits: stale queue entries (old indices, removed lines) are dropped", async |s| {
+            db::query!("INSERT INTO roast_bags (pool, queue, last_line) VALUES ('trio', '[0, 3, \"a line that was deleted\"]'::jsonb, NULL)").insert().await?;
+            let trio = pool_lists()["trio"].clone();
+            let line = s.service::<Roasts>().await.draw("trio", &trio, &trio).await?;
+            assert!(trio.contains(&line));
+            Ok(())
+        })
+        .await;
+        h.scenario("every line is unique within its family (rotation goes by the text)", async |_| {
+            for fam in [app::roasts::solo_all(), app::roasts::duo_all(), pool_lists()["trio"].clone(), app::memeshame::all()] {
+                assert_eq!(fam.iter().collect::<BTreeSet<_>>().len(), fam.len());
+            }
+            Ok(())
+        })
+        .await;
         // WP3's
         h.scenario("meme call-outs share one bag too", async |s| {
             let bag = s.service::<Roasts>().await;
@@ -633,7 +728,21 @@ fn flows() {
             Ok(())
         })
         .await;
-        h.not_ported("roast pools: personal lines join the right pools", "WP5: next (roast bags through WP3's roasts)");
+        h.scenario("roast pools: personal lines join the right pools", async |_| {
+            use app::roasts::{K, L, V, fill, pool_for};
+            let (v, k, l) = (V.to_owned(), K.to_owned(), L.to_owned());
+            assert!(pool_for(std::slice::from_ref(&k)).lines.iter().any(|x| x.contains("fap and nap")));
+            assert!(pool_for(std::slice::from_ref(&l)).lines.iter().any(|x| x.contains("Pūkis")));
+            assert!(pool_for(std::slice::from_ref(&v)).lines.iter().any(|x| x.contains("merge conflict")));
+            assert_eq!(pool_for(&[k.clone(), l.clone()]).key, pool_for(&[l.clone(), k.clone()]).key);
+            assert_eq!(pool_for(&[v, k.clone(), l.clone()]).key, "trio");
+            let placeholder = regex::Regex::new(r"\{\w+\}").expect("regex");
+            for x in pool_for(&[k.clone(), l.clone()]).lines {
+                assert!(!placeholder.is_match(&fill(&x, &[k.clone(), l.clone()])));
+            }
+            Ok(())
+        })
+        .await;
         // WP4's
         h.scenario("rooms: one room per game even when two open at once; archived after 15 empty minutes", async |s| {
             let voice = s.service::<Voice>().await;
@@ -894,12 +1003,53 @@ fn flows() {
         })
         .await;
 
-        for name in [
-            "😴 snooze: no automatic cards until it runs out; starting by hand still works; wake ends it early",
-            "😴 a week, counted from the next card due",
-        ] {
-            h.not_ported(name, "WP5: next (snooze through WP3's Snoozes)");
-        }
+        sc(h, 41, "😴 snooze: no automatic cards until it runs out; starting by hand still works; wake ends it early", async |s| {
+            let snooze = s.service::<Snoozes>().await;
+            let g = gn(s).await;
+            s.set_time("2026-11-06T10:00:00Z").await;
+            assert!(snooze.snooze("a", "3d").await?.contains("Snoozed for 3 days"));
+            assert_eq!(snooze.current().await?.map(|c| c.until).as_deref(), Some("2026-11-09"));
+            let note = posts(s).pop().expect("the note");
+            assert!(content(&note).contains("<@a> snoozed game night planning for 3 days"));
+            assert_eq!(note.body.as_ref().map(|b| b["allowed_mentions"]["users"].clone()), Some(json!(["b", "c"])));
+            assert_eq!(snooze.next_card().await?, w(s, 9, 17, 0));
+
+            s.set_time("2026-11-06T15:00:00Z").await;
+            assert_eq!(g.start_night(None, false, None).await?.to_json(), json!({ "skipped": "snoozed" }));
+            s.set_time("2026-11-08T12:00:00Z").await;
+            assert_eq!(g.start_night(None, false, None).await?.to_json(), json!({ "skipped": "snoozed" }));
+            assert!(g.start_night(Some("b"), false, None).await?.started());
+            s.set_time("2026-11-09T15:00:00Z").await;
+            let r = g.start_night(None, false, None).await?.to_json();
+            assert_eq!((r["started"].clone(), r["day"].clone()), (json!(true), json!("2026-11-09")));
+            assert!(snooze.current().await?.is_none());
+
+            snooze.snooze("c", "month").await?;
+            assert_eq!(snooze.current().await?.map(|c| c.until).as_deref(), Some("2026-12-10"));
+            let panel = snooze.panel(None).await?;
+            assert!(panel.to_string().contains("Planning is snoozed"));
+            assert!(panel.to_string().contains("snz:wake"));
+            let active = panel["components"][0]["components"].as_array().into_iter().flatten().find(|c| c["type"] == 1).map(|r| r["components"].clone()).unwrap_or_default();
+            let styles: Vec<i64> = active.as_array().into_iter().flatten().filter_map(|b| b["style"].as_i64()).collect();
+            assert_eq!(styles, [2, 2, 1, 3]);
+            assert!(snooze.wake("a").await?.contains("Back on"));
+            assert!(content(&posts(s).pop().expect("the note")).contains("<@a> woke game night planning back up"));
+            assert!(snooze.current().await?.is_none());
+            assert!(!snooze.panel(None).await?.to_string().contains("snz:wake"));
+            assert!(snooze.wake("a").await?.contains("isn't snoozed"));
+            Ok(())
+        })
+        .await;
+
+        sc(h, 42, "😴 a week, counted from the next card due", async |s| {
+            let snooze = s.service::<Snoozes>().await;
+            s.set_time("2026-11-06T18:00:00Z").await;
+            snooze.snooze("a", "week").await?;
+            assert_eq!(snooze.current().await?.map(|c| c.until).as_deref(), Some("2026-11-14"));
+            assert_eq!(snooze.next_card().await?, w(s, 14, 14, 0));
+            Ok(())
+        })
+        .await;
 
         sc(h, 43, "a tap on an out-of-date copy says what changed; the card follows the start", async |s| {
             let g = gn(s).await;
@@ -972,14 +1122,86 @@ fn flows() {
         })
         .await;
 
-        h.not_ported("😴 during the poll hour, a card not posted yet still counts as today's", "WP5: next (snooze through WP3's Snoozes)");
-        for name in [
-            "private panels follow the card: one person's vote moves everyone's open panel on",
-            "a tap on your own panel keeps its note when the panels sync",
-            "panels past Discord's 15 minutes, or dismissed, are let go",
-        ] {
-            h.not_ported(name, "WP5: next (taps through WP3's router and panels)");
-        }
+        sc(h, 46, "😴 during the poll hour, a card not posted yet still counts as today's", async |s| {
+            let snooze = s.service::<Snoozes>().await;
+            s.set_time("2026-11-06T15:20:00Z").await;
+            snooze.snooze("a", "3d").await?;
+            assert_eq!(snooze.current().await?.map(|c| c.until).as_deref(), Some("2026-11-09"));
+            snooze.wake("a").await?;
+            assert_eq!(snooze.next_card().await?, app::clock::parse_ms("2026-11-06T15:21:00Z") / 1000);
+            Ok(())
+        })
+        .await;
+        sc(h, 47, "private panels follow the card: one person's vote moves everyone's open panel on", async |s| {
+            gn(s).await.start_night(None, false, None).await?;
+            assert_eq!(tap(s, "a", "yes", None, None).await?["type"], 4);
+            assert_eq!(tap(s, "b", "yes", None, None).await?["type"], 4);
+            let tracked = panel_rows().await?;
+            let mut users: Vec<(String, String)> = tracked.iter().map(|(u, t, _)| (u.clone(), t.clone())).collect();
+            users.sort();
+            assert_eq!(users, [("a".to_owned(), "tok-a-card".to_owned()), ("b".to_owned(), "tok-b-card".to_owned())]);
+            let from = s.calls().len();
+            tap(s, "c", "yes", None, None).await?;
+            assert_eq!(night(DAY).await?.stage, "game");
+            let edits: Vec<_> = panel_edits(s, from).into_iter().filter(|e| !e.path.contains("tok-c-")).collect();
+            let mut paths: Vec<&str> = edits.iter().map(|e| e.path.as_str()).collect();
+            paths.sort_unstable();
+            assert_eq!(paths, ["/webhooks/app/tok-a-card/messages/@original", "/webhooks/app/tok-b-card/messages/@original"]);
+            for e in &edits {
+                let body = e.body.clone().unwrap_or_default();
+                assert!(body.to_string().contains(&format!("gn:{DAY}:game")));
+                assert_eq!(body["flags"].as_i64().unwrap_or(0) & 64, 0);
+            }
+            let pa = tracked.iter().find(|(u, _, _)| u == "a").map(|(_, _, m)| m.clone()).unwrap_or_default();
+            assert_eq!(tap(s, "a", "game", Some(&pa), Some("Palworld")).await?["type"], 7);
+            tap(s, "b", "game", None, Some("Palworld")).await?;
+            let from = s.calls().len();
+            tap(s, "c", "game", None, Some("Palworld")).await?;
+            assert_eq!(night(DAY).await?.stage, "time");
+            let a_panel: Vec<_> = panel_edits(s, from).into_iter().filter(|e| e.path.contains("tok-a-")).collect();
+            assert!(!a_panel.is_empty());
+            assert!(a_panel.last().and_then(|e| e.body.clone()).unwrap_or_default().to_string().contains(&format!("gn:{DAY}:custom")));
+            Ok(())
+        })
+        .await;
+
+        sc(h, 48, "a tap on your own panel keeps its note when the panels sync", async |s| {
+            gn(s).await.start_night(None, false, None).await?;
+            tap(s, "a", "yes", None, None).await?;
+            let pa = panel_rows().await?.first().map(|(_, _, m)| m.clone()).unwrap_or_default();
+            tap(s, "b", "yes", None, None).await?;
+            tap(s, "c", "yes", None, None).await?;
+            for u in ["a", "b", "c"] {
+                act(s, u, "game", Some("Palworld")).await?;
+            }
+            let from = s.calls().len();
+            let r = tap(s, "a", "game", Some(&pa), Some("R.E.P.O.")).await?;
+            assert!(r["data"].to_string().contains("already picked"));
+            let synced: Vec<_> = panel_edits(s, from).into_iter().filter(|e| e.path.contains("tok-a-")).collect();
+            assert!(!synced.is_empty());
+            assert!(synced.last().and_then(|e| e.body.clone()).unwrap_or_default().to_string().contains("already picked"));
+            let token = panel_rows().await?.into_iter().find(|(_, _, m)| *m == pa).map(|(_, t, _)| t);
+            assert_eq!(token, Some(format!("tok-a-{pa}")));
+            Ok(())
+        })
+        .await;
+
+        sc(h, 49, "panels past Discord's 15 minutes, or dismissed, are let go", async |s| {
+            let g = gn(s).await;
+            g.start_night(None, false, None).await?;
+            tap(s, "a", "yes", None, None).await?;
+            tap(s, "b", "yes", None, None).await?;
+            s.set_time("2026-11-06T15:15:00Z").await;
+            let from = s.calls().len();
+            tap(s, "c", "maybe", None, None).await?;
+            assert!(panel_edits(s, from).iter().all(|e| e.path.contains("tok-c-")));
+            assert_eq!(panel_rows().await?.into_iter().map(|(u, _, _)| u).collect::<Vec<_>>(), ["c"]);
+            s.answer_with(|c| (c.path.contains("/webhooks/app/tok-c-") && c.method == "PATCH").then(|| app::testing::Reply::status(404, json!({}))));
+            g.refresh(DAY, None).await?;
+            assert!(panel_rows().await?.is_empty());
+            Ok(())
+        })
+        .await;
         // WP3's
         h.scenario("private poll copies follow the poll too: once it's decided, everyone's copy shows the result", async |s| {
             let polls = s.service::<Polls>().await;
@@ -1008,7 +1230,17 @@ fn flows() {
             Ok(())
         })
         .await;
-        h.not_ported("😴 asked ahead: the last snoozed day sleeps, the day it runs out is back", "WP5: next (snooze through WP3's Snoozes)");
+        sc(h, 51, "😴 asked ahead: the last snoozed day sleeps, the day it runs out is back", async |s| {
+            let snooze = s.service::<Snoozes>().await;
+            s.set_time("2026-11-06T10:00:00Z").await;
+            snooze.snooze("a", "3d").await?;
+            assert!(snooze.is_snoozed("2026-11-06").await?);
+            assert!(snooze.is_snoozed("2026-11-08").await?);
+            assert!(!snooze.is_snoozed("2026-11-09").await?);
+            assert!(!snooze.is_snoozed("2026-11-10").await?);
+            Ok(())
+        })
+        .await;
 
         sc(h, 52, "a nudge someone deleted by hand doesn't stop the next one", async |s| {
             gn(s).await.start_night(Some("a"), false, None).await?;

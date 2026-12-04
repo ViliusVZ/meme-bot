@@ -133,16 +133,21 @@ async fn night_tap(ix: Arc<Interactions>, tap: Arc<Tap>) -> Answer {
     }
     let own = tap.from_private_copy();
     let panel = if own { tap.message_id().map(str::to_owned) } else { None };
+    // `tracked` hears when the tracking is done (or gave up)
     let track = {
         let (ix, tap, panel, card) = (ix.clone(), tap.clone(), panel.clone(), format!("gn:{day}"));
-        move || {
+        move |tracked: Option<tokio::sync::oneshot::Sender<()>>| {
             let ix2 = ix.clone();
-            ix.later(Some("panel"), async move { ix2.panels.track(&card, &tap.user.id, &tap.token, panel.as_deref()).await });
+            ix.later(Some("panel"), async move {
+                let r = ix2.panels.track(&card, &tap.user.id, &tap.token, panel.as_deref()).await;
+                drop(tracked);
+                r
+            });
         }
     };
     // a refusal on your private panel shows up in the panel itself, not as another message
     if !r.update && own && tap.is_player {
-        track();
+        track(None);
         let notice = format!("⚠️ {}", r.notice.as_deref().unwrap_or("🤷"));
         return Ok(update(gn.render_card(&day, Some(&user), Some(&notice)).await?));
     }
@@ -160,10 +165,19 @@ async fn night_tap(ix: Arc<Interactions>, tap: Arc<Tap>) -> Answer {
         ix.later(Some("panels"), async move { g.sync_panels(&d, None).await.map_err(Problem::from) });
         return Ok(update(gn.render_card(&day, None, None).await?));
     }
-    // every other private copy follows too (each player's, for 15 min after their last tap)
+    // every other private copy follows too (each player's, for 15 min after their last tap). The
+    // copies are synced once this tap's own copy is tracked: Node's one database connection ran
+    // the tracking's insert before the sync's read, so the sync always found it; a pool doesn't
     let (g, d, mine) = (gn.clone(), day.clone(), panel.map(|message_id| super::ports::Mine { message_id, notice: r.notice.clone() }));
-    ix.later(Some("card refresh"), async move { g.refresh(&d, mine).await.map_err(Problem::from) });
-    track();
+    let (tracked, was_tracked) = tokio::sync::oneshot::channel();
+    ix.later(Some("card refresh"), async move {
+        if g.refresh_card(&d).await? {
+            let _ = was_tracked.await;
+            g.sync_panels(&d, mine).await?;
+        }
+        Ok::<_, super::Fault>(())
+    });
+    track(Some(tracked));
     let mine = gn.render_card(&day, Some(&user), r.notice.as_deref()).await?;
     Ok(if own { update(mine) } else { message(mine) })
 }
