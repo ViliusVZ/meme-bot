@@ -1,0 +1,418 @@
+{
+ "HTTP: health, signatures, admin auth, ingest": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "/meme summons a pool meme once, and says so when the well is dry": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "the one-hour re-nudge, a card deleted by hand, refreshing open cards, the plan picker": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "exact starts: a failed start ping releases the claim for a retry": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "a roast that fails to post is retried": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "late slips: a failed post releases the claim; the slip renders": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "daily post: a failed post gives the meme back to the pool": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "Meme of the Week: top voter and longest streak, posted once": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "polls remember their message": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "rooms: a hand-deleted room is recreated; a failed creation leaves no placeholder": {
+  "calls": [
+   "POST https://discord.com/api/v10/guilds/guild/channels 8775bc2c40f3",
+   "GET https://discord.com/api/v10/guilds/guild/channels -",
+   "PATCH https://discord.com/api/v10/guilds/guild/channels aeb0385dc301",
+   "GET https://discord.com/api/v10/channels/5000 -",
+   "POST https://discord.com/api/v10/guilds/guild/channels 8775bc2c40f3",
+   "GET https://discord.com/api/v10/guilds/guild/channels -",
+   "PATCH https://discord.com/api/v10/guilds/guild/channels e764105ed0a7",
+   "POST https://discord.com/api/v10/guilds/guild/channels ba884d10abfa"
+  ],
+  "db": {
+   "games": "8:a906c10ebcec",
+   "rooms": "1:aac686bdba67",
+   "settings": "2:8aed822f752d"
+  }
+ },
+ "rooms: busy keeps the event alive, empty wraps it up and ends the event": {
+  "calls": [
+   "PATCH https://discord.com/api/v10/guilds/guild/scheduled-events/ev1 d3f0c1eae13b",
+   "GET https://discord.com/api/v10/guilds/guild/channels -",
+   "POST https://discord.com/api/v10/guilds/guild/channels 4f48d5c9b64c",
+   "PATCH https://discord.com/api/v10/channels/r1 4c7a43a17223",
+   "PATCH https://discord.com/api/v10/guilds/guild/scheduled-events/ev1 7f8e857dc4d8"
+  ],
+  "db": {
+   "game_nights": "1:58fddfe8311d",
+   "games": "8:a906c10ebcec",
+   "rooms": "1:bc5c77307e7d",
+   "settings": "2:8aed822f752d"
+  }
+ },
+ "rooms: an event ended by hand (or deleted) is let go quietly; other refusals still alert": {
+  "calls": [
+   "PATCH https://discord.com/api/v10/guilds/guild/scheduled-events/ev1 d3f0c1eae13b",
+   "PATCH https://discord.com/api/v10/guilds/guild/scheduled-events/ev1 d3f0c1eae13b",
+   "PATCH https://discord.com/api/v10/guilds/guild/scheduled-events/ev1 d3f0c1eae13b",
+   "PATCH https://discord.com/api/v10/guilds/guild/scheduled-events/ev1 96b67709e748"
+  ],
+  "db": {
+   "game_nights": "1:7c3b78f5944b",
+   "games": "8:a906c10ebcec",
+   "rooms": "1:b02af87a2124",
+   "settings": "2:8aed822f752d"
+  }
+ },
+ "room upkeep: stale placeholders, hand-deleted rooms, revivals, 3-day deletion": {
+  "calls": [
+   "GET https://discord.com/api/v10/guilds/guild/channels -",
+   "PATCH https://discord.com/api/v10/channels/busy 67e735deaa36",
+   "GET https://discord.com/api/v10/guilds/guild/channels -",
+   "PATCH https://discord.com/api/v10/guilds/guild/channels 1d0b8a2d9619",
+   "DELETE https://discord.com/api/v10/channels/stale -",
+   "DELETE https://discord.com/api/v10/channels/vanished -",
+   "GET https://discord.com/api/v10/guilds/guild/channels -"
+  ],
+  "db": {
+   "games": "8:a906c10ebcec",
+   "rooms": "1:152fa8cbc13c",
+   "settings": "2:8aed822f752d"
+  }
+ },
+ "rooms: another click finishing the same room between our look and our claim": {
+  "calls": [],
+  "db": {
+   "games": "8:a906c10ebcec",
+   "rooms": "1:342f12ef659c",
+   "settings": "2:8aed822f752d"
+  }
+ },
+ "room upkeep: reviving a room whose channel vanished just forgets it": {
+  "calls": [
+   "GET https://discord.com/api/v10/guilds/guild/channels -",
+   "PATCH https://discord.com/api/v10/channels/ghostroom 67e735deaa36",
+   "GET https://discord.com/api/v10/guilds/guild/channels -"
+  ],
+  "db": {
+   "games": "8:a906c10ebcec",
+   "settings": "2:8aed822f752d"
+  }
+ },
+ "clicking the card opens your private copy; clicking your copy updates it in place": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "clicking the card opens your private copy; clicking your copy updates it in place (each tap done before the next)": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "🧹 03:00 sweep: old bot messages go; pins, live cards, recaps and people's messages stay": {
+  "calls": [
+   "GET https://discord.com/api/v10/users/@me -",
+   "GET https://discord.com/api/v10/channels/gn/messages?limit=100 -",
+   "POST https://discord.com/api/v10/channels/gn/messages/bulk-delete 7db740e83daf",
+   "DELETE https://discord.com/api/v10/channels/gn/messages/1560820894924800000 -"
+  ],
+  "db": {
+   "game_nights": "2:2779ea6932b9",
+   "games": "8:a906c10ebcec",
+   "recaps": "1:7e69b80a481d",
+   "settings": "2:8aed822f752d"
+  }
+ },
+ "a meme vote shows who voted what under the bar, without pinging": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "😐 meme slackers: called out at 19:00, once a day, at most every 3 days each": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "admin: redraw every posted meme with its voters": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "rooms: opening a room brings the Lobby along unless told not to": {
+  "calls": [
+   "POST https://discord.com/api/v10/guilds/guild/channels 8775bc2c40f3",
+   "GET https://discord.com/api/v10/guilds/guild/channels -",
+   "PATCH https://discord.com/api/v10/guilds/guild/channels aeb0385dc301",
+   "PATCH https://discord.com/api/v10/guilds/guild/members/a 668a3869ee22",
+   "PATCH https://discord.com/api/v10/guilds/guild/members/c 668a3869ee22",
+   "GET https://discord.com/api/v10/channels/5000 -"
+  ],
+  "db": {
+   "games": "8:a906c10ebcec",
+   "rooms": "1:b21c6cc63dab",
+   "settings": "2:8aed822f752d"
+  }
+ },
+ "room upkeep: an archived room is deleted 3 days after it was archived, not a second sooner": {
+  "calls": [
+   "GET https://discord.com/api/v10/guilds/guild/channels -",
+   "DELETE https://discord.com/api/v10/channels/due -",
+   "GET https://discord.com/api/v10/guilds/guild/channels -"
+  ],
+  "db": {
+   "games": "8:a906c10ebcec",
+   "rooms": "1:cb2e8c200bb7",
+   "settings": "2:8aed822f752d"
+  }
+ },
+ "rooms: a room Discord won't move to Recent games stays open, and the next check tries again": {
+  "calls": [
+   "GET https://discord.com/api/v10/guilds/guild/channels -",
+   "POST https://discord.com/api/v10/guilds/guild/channels 4f48d5c9b64c",
+   "PATCH https://discord.com/api/v10/channels/r1 8d51ba9b6789",
+   "GET https://discord.com/api/v10/guilds/guild/channels -",
+   "POST https://discord.com/api/v10/guilds/guild/channels 4f48d5c9b64c",
+   "PATCH https://discord.com/api/v10/channels/r1 4c7a43a17223"
+  ],
+  "db": {
+   "games": "8:a906c10ebcec",
+   "rooms": "1:ab5fce78da1c",
+   "settings": "2:8aed822f752d"
+  }
+ },
+ "rooms: a new room Discord won't slot under the Lobby is still known, so the next tap makes no twin": {
+  "calls": [
+   "POST https://discord.com/api/v10/guilds/guild/channels ba884d10abfa",
+   "GET https://discord.com/api/v10/guilds/guild/channels -",
+   "PATCH https://discord.com/api/v10/guilds/guild/channels aeb0385dc301",
+   "GET https://discord.com/api/v10/channels/5000 -"
+  ],
+  "db": {
+   "games": "8:a906c10ebcec",
+   "rooms": "1:9111e49316d9",
+   "settings": "2:8aed822f752d"
+  }
+ },
+ "late: a voice lookup that fails isn't \"already here\"; the ETA goes on a slip": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "late: a slip that won't update still takes the ETA": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "a called-off night leaves the slips of people who made it alone": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "a night another copy already called off isn't touched again": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "a card that won't post is reported, and its claim kept": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "no reminders before 09:00: a waiting card is re-nudged from 09:00 on": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "one night's trouble doesn't hold up the other's upkeep": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "a start the timer missed is caught up within half an hour": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "the start times on an open card are refreshed every quarter hour": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "the start ping goes out on the start's second, not before": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "a start whose unplanned session can't be merged still happens": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "late: someone who arrived and wandered back to the Lobby is left there": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "late: a latecomer the bot can't move into the room isn't counted as here": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "a poll: tapping your answer again takes your vote back": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "🧹 a sweep that fails is tried again the next minute": {
+  "calls": [
+   "GET https://discord.com/api/v10/users/@me -",
+   "GET https://discord.com/api/v10/channels/gn/messages?limit=100 -",
+   "GET https://discord.com/api/v10/users/@me -",
+   "GET https://discord.com/api/v10/channels/gn/messages?limit=100 -",
+   "DELETE https://discord.com/api/v10/channels/gn/messages/1567916399001600001 -"
+  ],
+  "db": {
+   "games": "8:1134d6e24e08",
+   "recaps": "1:92779ec0676a",
+   "settings": "2:8aed822f752d"
+  }
+ },
+ "🧹 the sweep goes back page by page, 100 at a time": {
+  "calls": [
+   "GET https://discord.com/api/v10/users/@me -",
+   "GET https://discord.com/api/v10/channels/gn/messages?limit=100 -",
+   "GET https://discord.com/api/v10/channels/gn/messages?limit=100&before=1567916399001600101 -",
+   "POST https://discord.com/api/v10/channels/gn/messages/bulk-delete dcd8cc6bf50a",
+   "DELETE https://discord.com/api/v10/channels/gn/messages/1567916399001600001 -"
+  ],
+  "db": {
+   "games": "8:1134d6e24e08",
+   "settings": "2:8aed822f752d"
+  }
+ },
+ "🧹 a night that ended before 03:00 goes in that sweep, however late it started": {
+  "calls": [
+   "GET https://discord.com/api/v10/users/@me -",
+   "GET https://discord.com/api/v10/channels/gn/messages?limit=100 -",
+   "DELETE https://discord.com/api/v10/channels/gn/messages/1567946597990400001 -"
+  ],
+  "db": {
+   "game_nights": "1:d8cac66c1d19",
+   "games": "8:1134d6e24e08",
+   "rooms": "1:8461b75a73a8",
+   "settings": "2:8aed822f752d"
+  }
+ },
+ "🧹 a night still going at 03:00 keeps its card, and a catch-up sweep takes it once it has ended": {
+  "calls": [
+   "GET https://discord.com/api/v10/users/@me -",
+   "GET https://discord.com/api/v10/channels/gn/messages?limit=100 -",
+   "GET https://discord.com/api/v10/users/@me -",
+   "GET https://discord.com/api/v10/channels/gn/messages?limit=100 -",
+   "DELETE https://discord.com/api/v10/channels/gn/messages/1567946597990400001 -"
+  ],
+  "db": {
+   "game_nights": "1:d8cac66c1d19",
+   "games": "8:1134d6e24e08",
+   "recaps": "2:ae33ebbf7fd7",
+   "rooms": "1:09b8c71de298",
+   "settings": "2:8aed822f752d"
+  }
+ },
+ "😐 a call-out that fails is tried again the next minute, for whoever's still due": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "😐 skipping the latest three in a row is enough": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "😐 a meme up for less than 6 hours doesn't count yet": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "a start whose play count fails after the ping keeps its claim: the ping never goes twice": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "the daily meme waits for POST_HOUR_UTC, to the hour": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "a daily meme whose comment thread won't open is still posted": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "one failing job doesn't stop the others in the same minute": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ }
+}

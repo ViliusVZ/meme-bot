@@ -1,0 +1,78 @@
+{
+ "a night starts on the exact second: its room 10 s early, the ping on the dot": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "two of us in the Lobby: the question comes after 30 s, not before": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "a private copy follows its card for 14 minutes after the last tap, then it's let go": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "the same problem within 3 hours is counted, not re-sent; after 3 hours it's sent with the count": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "Reddit is fetched again 6 hours after the last good refill, and not before": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "the gateway down for 5 minutes is worth one DM, not before, and once": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "the 03:00 sweep runs once a night: not at 02:59, once at 03:00, not again, not after a restart": {
+  "calls": [
+   "GET https://discord.com/api/v10/users/@me -",
+   "GET https://discord.com/api/v10/channels/gn/messages?limit=100 -"
+  ],
+  "db": {
+   "games": "8:a906c10ebcec",
+   "recaps": "1:1f99866a6d7b"
+  }
+ },
+ "the 19:00 meme-shame call-out runs once a day: not at 18:59, once at 19:00, not again, not after a restart": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "a job that hangs is cut off after 60 s and reported once; the jobs after it still run": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "alerts: the window is 3 hours, not 2: the same problem at 2 h is still only counted": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "the gateway down for 5 minutes: the DM itself goes out at 5 minutes, and only once": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "the 19:00 call-out with a real slacker: posted once at 19:00, not again, not after a restart": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ }
+}

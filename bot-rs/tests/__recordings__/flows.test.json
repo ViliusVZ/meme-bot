@@ -1,0 +1,341 @@
+{
+ "17:00 posts one card per day, however many times it runs": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "three people planning the same day at once: one card, and only whoever claimed it is in": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "the whole night: secret answers → game → time → locked in → started on the dot": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "a clash pings once, and never locks": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "a three-way split reveals the picks and stays open for a re-vote; two agreeing settles it": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "a split that never resolves: last call for everyone, then the night's off (nobody roasted)": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "polls: secret until everyone's voted, then most votes wins; your answer is highlighted on your copy": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "polls: tapping your vote again takes it back; a split stays open until one answer leads": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "reopen starts the day over; reset wipes it": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "midnight closes an unfinished card; the roast waits for the morning": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "a no stays secret until everyone's answered, then the night's off and the no-sayer is roasted": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "3 h after voting opens: last call at 2.5 h, then non-voters (and no-sayers) are roasted": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "🤔 a maybe holds it for 2 h once everyone's answered, then the unsure get an hour to answer": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "🤔 a second maybe holds it 1 h more; then it's yes or no, and no answer gets you roasted": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "🤔 a no beats a maybe, also during a hold; reopening starts the holds over": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "🤔 a maybe who turns yes during the hold starts it right away; holds never end in the small hours": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "game and time picks have the same deadline": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "all three out: the bot sulks alone": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "bailing with 🚪 gets you roasted, also after the night was locked in": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "deadlines: never in the small hours, and planned days get until noon on the day": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "reopening drops a roast still waiting for the morning": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "roast lines rotate: no repeats until the pool is used up": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "roast rotation is shared: a line used on one person doesn't come up for another in the same cycle": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "roast rotation: a full cycle, then a fresh one that doesn't open with the last line": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "roast rotation survives edits: stale queue entries (old indices, removed lines) are dropped": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "every line is unique within its family (rotation goes by the text)": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "meme call-outs share one bag too": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "roast pools: personal lines join the right pools": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "rooms: one room per game even when two open at once; archived after 15 empty minutes": {
+  "calls": [],
+  "db": {
+   "games": "3:a4f90e0475a6",
+   "rooms": "1:9d2f91f34c2d"
+  }
+ },
+ "latecomers: pulled in from the Lobby once; a slip after 10 minutes otherwise": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "memes: one daily per day even when posted twice at once; votes toggle; streaks": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "games are case-insensitive, most played first": {
+  "calls": [],
+  "db": {
+   "games": "3:e7dc07975160",
+   "recaps": "1:ca0ac4fbb65a",
+   "users": "1:fe20f3ead3e7"
+  }
+ },
+ "all of us or none of us: a bail after the start calls the night off for everyone": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "the card's 🚪 after the start does the same": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "starting or planning by hand pings the other two; stage changes ping everyone": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "your copy: your own leave-by is 'You', and starts that clash with it are greyed out": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "polls: one vote can't be closed into a decision": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "⏰ running late before the start: we wait, so the start moves to the latest ETA (and back)": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "⏰ after the start it's an ETA on your slip; said-late people who still don't show get a slip": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "⏰ late only makes sense on a locked-in night": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "weekends: the daily card goes out at 14:00 on Saturday and Sunday, 17:00 on weekdays": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "😴 snooze: no automatic cards until it runs out; starting by hand still works; wake ends it early": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "😴 a week, counted from the next card due": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "a tap on an out-of-date copy says what changed; the card follows the start": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "⏰ edge cases: a take-back after the planned time starts it now; late-sayers get the usual grace": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "⏰ a start moved after the timer looked doesn't get claimed at the old time": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "😴 during the poll hour, a card not posted yet still counts as today's": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "private panels follow the card: one person's vote moves everyone's open panel on": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "a tap on your own panel keeps its note when the panels sync": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "panels past Discord's 15 minutes, or dismissed, are let go": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "private poll copies follow the poll too: once it's decided, everyone's copy shows the result": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "😴 asked ahead: the last snoozed day sleeps, the day it runs out is back": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "a nudge someone deleted by hand doesn't stop the next one": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "start times stay secret until everyone has picked": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "🏁 the leave-by box comes filled in with your current one": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "⏰ a later start moves the Discord event, and its new end is remembered": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ }
+}
