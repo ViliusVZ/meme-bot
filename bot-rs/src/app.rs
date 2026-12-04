@@ -81,6 +81,7 @@ pub fn configure() -> ApplicationBuilder {
                 jobs.register("refill", move || { let r = reddit.clone(); async move { r.maybe_refill().await.map(crate::reddit::Refill::to_json).map_err(crate::alerts::Problem::error) } });
                 jobs.register("wow-news", move || { let n = news.clone(); async move { n.check().await.map_err(crate::alerts::Problem::error) } });
                 jobs.register("downtime", move || std::future::ready(Ok(downtime.check())));
+                crate::gamenight::register_jobs(&jobs, &app.resolve::<crate::gamenight::GameNight>().await?, &app.resolve::<crate::late::LateSlips>().await?);
                 jobs.register("gateway", move || std::future::ready(Ok(alerts.watch_gateway(presence.is_ready()).map_or_else(|| serde_json::json!({}), |mins| serde_json::json!({ "gatewayDown": mins })))));
                 crate::voice::register_jobs(&jobs, &app).await?; // WP4: rooms, recaps, cleanup
                 Ok(jobs)
@@ -90,6 +91,7 @@ pub fn configure() -> ApplicationBuilder {
             // ---- WP4
             crate::voice::services(app);
             // ---- WP5, WP6
+            crate::gamenight::services(app);
             // ---- WP7
             app.singleton(async |app| Ok(crate::newsfeeds::RedditNews::new(&*app.resolve::<AppConfig>().await?, app.resolve::<dyn Outbound>().await?, (*app.resolve::<Clock>().await?).clone())));
             app.singleton(async |app| Ok(crate::reddit::Reddit::new((*app.resolve::<AppConfig>().await?).clone(), (*app.resolve::<Clock>().await?).clone(), app.resolve::<dyn Outbound>().await?, app.resolve::<crate::newsfeeds::RedditNews>().await?, app.resolve::<Alerts>().await?, app.resolve::<dyn crate::reddit::MemePool>().await.ok())));
