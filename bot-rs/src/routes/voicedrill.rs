@@ -38,7 +38,7 @@ fn mins(input: &Value) -> Result<i64, RouteError> {
 }
 
 async fn voicedrill(request: Request) -> laravel::http::Response {
-    let url = request.uri().to_string();
+    let url = request.uri().path_and_query().map_or_else(|| request.uri().path().to_owned(), |p| p.as_str().to_owned());
     let result = async {
         let (parts, body) = body_text(request).await?;
         let config = laravel::resolve::<AppConfig>().await?;

@@ -1,9 +1,8 @@
 //! Port of `hub.ts`: WP3. Button-first entry points: /help (private) and the pinned "Game Night
 //! HQ" panel share the same guide and action buttons, so nobody has to remember a single command.
-//! The panel also carries the 🔇 Bot voice toggle, showing whether it's on.
-//!
-//! The voice toggle (`botvoice.ts`, WP8b) is not on the trunk yet: the two settings calls the hub
-//! needs from it are here, and do exactly what those do.
+//! The panel also carries the 🔇 Bot voice toggle, showing whether it's on. The toggle's two
+//! settings calls (`voice_enabled`, `toggle_voice`) live here; `BotVoice` (botvoice.rs) reads and
+//! flips the same `bot_voice` setting through them.
 
 use std::sync::Arc;
 

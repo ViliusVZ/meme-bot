@@ -273,7 +273,8 @@ where
     Fut: Future<Output = Result<Response, RouteError>> + Send + 'static,
 {
     let method = request.method().as_str().to_owned();
-    let url = request.uri().to_string();
+    // the path and query, as Fastify's request.url (behind Caddy: never a scheme or host)
+    let url = request.uri().path_and_query().map_or_else(|| request.uri().path().to_owned(), |p| p.as_str().to_owned());
     let result = async {
         let (parts, body) = raw_body_text(request).await?;
         let config = resolve::<AppConfig>().await?;
