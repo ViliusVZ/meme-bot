@@ -2,9 +2,6 @@
 //! token against values the `edge-tts` Python package printed, the request it gets and the answer it
 //! gives (on a fake WebSocket), every way it can fail as one typed error; Gemini's speech as the spare
 //! (its PCM encoded to Ogg Opus, its own daily budget); and every spoken line checked as text.
-//!
-//! The Node recording predates three of the file's scenarios and one rename: those run as plain
-//! tests at the end (`newer_*`), and the renamed one under the recording's old name.
 
 use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};
@@ -389,8 +386,7 @@ fn tts() {
         .await;
 
         // ---------------------------------------------------------------- the spoken lines
-        // (the recording's name: the test was renamed to "39 for a start (the Latin one went: no voice speaks Latin)" after it)
-        h.scenario("the spoken lines > are as written: 40 for a start, 21 for latecomers, 8 for the Lobby, 30 for early birds", async |_| {
+        h.scenario("the spoken lines > are as written: 39 for a start (the Latin one went: no voice speaks Latin), 21 for latecomers, 8 for the Lobby, 30 for early birds", async |_| {
             let flat = |p: &[(&str, &[&str])]| p.iter().map(|(_, xs)| xs.len()).sum::<usize>();
             assert_eq!([START.len(), LATE.len() + flat(LATE_PERSONAL), LOBBY.len(), EARLY.len() + flat(EARLY_PERSONAL)], [39, 21, 8, 30]);
             assert!(START.iter().all(|l| l.contains("{game}"))); // every night start says the game
@@ -464,8 +460,7 @@ fn tts() {
         })
         .await;
 
-        // (the recording's name; the test is now "the cast (29 Nov): eight clear US/UK English voices; …")
-        h.scenario("the spoken lines > the cast: every voice is known, every language has voices, a hand-over goes to the other gender and another language", async |_| {
+        h.scenario("the spoken lines > the cast (29 Nov): eight clear US/UK English voices; every language read only by its own voices; a hand-over to the other gender", async |_| {
             assert_eq!(
                 cast_pool(Lang::En),
                 ["en-US-ChristopherNeural", "en-US-BrianNeural", "en-US-GuyNeural", "en-US-AvaNeural", "en-US-EmmaNeural", "en-US-JennyNeural", "en-GB-RyanNeural", "en-GB-SoniaNeural"]
@@ -491,6 +486,63 @@ fn tts() {
         })
         .await;
 
+        h.scenario("the spoken lines > every piece of every line can only be cast to a voice of its own language, from the allowed list", async |_| {
+            let allowed: std::collections::HashSet<String> = voices::english().into_iter().chain(voices::native().into_iter().flat_map(|(_, v)| v)).map(|v| v.name).collect();
+            for l in every() {
+                for piece in lines::parse(&lines::fill(l, &Values { game: Some("World of Warcraft"), who: Some("212567787896307713"), mins: Some(12) })).pieces {
+                    let pool = cast_pool(piece.lang);
+                    assert!(!pool.is_empty());
+                    for v in pool {
+                        assert!(allowed.contains(&v));
+                        assert_eq!(voice_lang(&v), Some(piece.lang));
+                    }
+                }
+            }
+            Ok(())
+        })
+        .await;
+
+        h.scenario("the spoken lines > every line with a span in another language carries its English; the facts stay outside the spans", async |_| {
+            let markup = regex::Regex::new(r"[‹›⟦⟧‖\[]").unwrap();
+            for l in every() {
+                let foreign = l.contains('⟦');
+                assert_eq!(lines::translation_of(l).is_some(), foreign, "{l}");
+                let Some(en) = lines::translation_of(l) else { continue };
+                assert!(!markup.is_match(en));
+                for ph in ["{game}", "{who}", "{mins} minutes"] {
+                    assert_eq!(en.contains(ph), l.contains(ph)); // same facts as the line
+                }
+            }
+            Ok(())
+        })
+        .await;
+
+        h.scenario("the spoken lines > the #game-night line: the words as spoken, no markup left, names plain; foreign lines get their English in italics", async |_| {
+            let bad = regex::Regex::new(r"[‹›⟦⟧‖]|\[(slow|fast|whisper|shout|gemini)|<@|\{").unwrap();
+            for l in every() {
+                let post = lines::spoken_post("⚔️ World of Warcraft", &lines::spoken_line(l, &vals()));
+                assert!(post.starts_with("🔊 ⚔️ World of Warcraft: “"));
+                assert!(!bad.is_match(&post), "{post}");
+                assert_eq!(post.split('\n').count(), if l.contains('⟦') { 2 } else { 1 });
+            }
+            let post = |room: &str, raw: &str, v: &Values<'_>| lines::spoken_post(room, &lines::spoken_line(raw, v));
+            assert_eq!(
+                post("⚔️ World of Warcraft", "Attention please. Flight {game} is now boarding at gate three. ‖ ‹Keleiviai, prašome nesivėluoti.›", &vals()),
+                "🔊 ⚔️ World of Warcraft: “Attention please. Flight World of Warcraft is now boarding at gate three. Keleiviai, prašome nesivėluoti.”"
+            );
+            assert_eq!(
+                post("🛋️ Lobby", "⟦de:Was spielen wir?⟧ ‖ The buttons are in game night.", &Values::default()),
+                "🔊 🛋️ Lobby: “Was spielen wir? The buttons are in game night.”\n*What are we playing? The buttons are in game night.*"
+            );
+            assert_eq!(post("⚔️ World of Warcraft", "[gemini: Say it like a herald] Hear ye! {game} begins!", &vals()), "🔊 ⚔️ World of Warcraft: “Hear ye! World of Warcraft begins!”");
+            assert_eq!(
+                post("⚔️ World of Warcraft", "⟦it:Finalmente!⟧ {who}, {mins} minutes late. ⟦it:Mamma mia.⟧", &vals()),
+                "🔊 ⚔️ World of Warcraft: “Finalmente! Vithis, 12 minutes late. Mamma mia.”\n*Finally! Vithis, 12 minutes late. Mamma mia.*"
+            );
+            Ok(())
+        })
+        .await;
+
         h.scenario("the spoken lines > text read aloud is cleaned: no emoji, markdown, small print or mentions", async |_| {
             assert_eq!(lines::clean("🎮 **R.E.P.O.** with <@212567787896307713> in <#123> 🔥\n-# small print"), "R.E.P.O. with Koral in the channel");
             assert_eq!(lines::clean("~~Party~~ _Pooper_ `x` <:pog:123> 🇱🇹"), "Party Pooper x");
@@ -506,68 +558,12 @@ fn tts() {
     });
 }
 
-// ---------------------------------------------------------------- newer than the Node recording
-
 fn vals() -> Values<'static> {
     Values { game: Some("World of Warcraft"), who: Some("306836805825593344"), mins: Some(12) }
 }
 
-/// "the spoken lines > every piece of every line can only be cast to a voice of its own language, from the allowed list"
-#[test]
-fn newer_every_piece_can_only_be_cast_to_its_own_language() {
-    let allowed: std::collections::HashSet<String> = voices::english().into_iter().chain(voices::native().into_iter().flat_map(|(_, v)| v)).map(|v| v.name).collect();
-    for l in every() {
-        for piece in lines::parse(&lines::fill(l, &Values { game: Some("World of Warcraft"), who: Some("212567787896307713"), mins: Some(12) })).pieces {
-            let pool = cast_pool(piece.lang);
-            assert!(!pool.is_empty());
-            for v in pool {
-                assert!(allowed.contains(&v));
-                assert_eq!(voice_lang(&v), Some(piece.lang));
-            }
-        }
-    }
-}
 
-/// "the spoken lines > every line with a span in another language carries its English; the facts stay outside the spans"
-#[test]
-fn newer_every_foreign_line_carries_its_english() {
-    let markup = regex::Regex::new(r"[‹›⟦⟧‖\[]").unwrap();
-    for l in every() {
-        let foreign = l.contains('⟦');
-        assert_eq!(lines::translation_of(l).is_some(), foreign, "{l}");
-        let Some(en) = lines::translation_of(l) else { continue };
-        assert!(!markup.is_match(en));
-        for ph in ["{game}", "{who}", "{mins} minutes"] {
-            assert_eq!(en.contains(ph), l.contains(ph)); // same facts as the line
-        }
-    }
-}
 
-/// "the spoken lines > the #game-night line: the words as spoken, no markup left, names plain; foreign lines get their English in italics"
-#[test]
-fn newer_the_game_night_line() {
-    let bad = regex::Regex::new(r"[‹›⟦⟧‖]|\[(slow|fast|whisper|shout|gemini)|<@|\{").unwrap();
-    for l in every() {
-        let post = lines::spoken_post("⚔️ World of Warcraft", &lines::spoken_line(l, &vals()));
-        assert!(post.starts_with("🔊 ⚔️ World of Warcraft: “"));
-        assert!(!bad.is_match(&post), "{post}");
-        assert_eq!(post.split('\n').count(), if l.contains('⟦') { 2 } else { 1 });
-    }
-    let post = |room: &str, raw: &str, v: &Values<'_>| lines::spoken_post(room, &lines::spoken_line(raw, v));
-    assert_eq!(
-        post("⚔️ World of Warcraft", "Attention please. Flight {game} is now boarding at gate three. ‖ ‹Keleiviai, prašome nesivėluoti.›", &vals()),
-        "🔊 ⚔️ World of Warcraft: “Attention please. Flight World of Warcraft is now boarding at gate three. Keleiviai, prašome nesivėluoti.”"
-    );
-    assert_eq!(
-        post("🛋️ Lobby", "⟦de:Was spielen wir?⟧ ‖ The buttons are in game night.", &Values::default()),
-        "🔊 🛋️ Lobby: “Was spielen wir? The buttons are in game night.”\n*What are we playing? The buttons are in game night.*"
-    );
-    assert_eq!(post("⚔️ World of Warcraft", "[gemini: Say it like a herald] Hear ye! {game} begins!", &vals()), "🔊 ⚔️ World of Warcraft: “Hear ye! World of Warcraft begins!”");
-    assert_eq!(
-        post("⚔️ World of Warcraft", "⟦it:Finalmente!⟧ {who}, {mins} minutes late. ⟦it:Mamma mia.⟧", &vals()),
-        "🔊 ⚔️ World of Warcraft: “Finalmente! Vithis, 12 minutes late. Mamma mia.”\n*Finally! Vithis, 12 minutes late. Mamma mia.*"
-    );
-}
 
 // ---------------------------------------------------------------- parity with what Node makes (fixtures)
 
