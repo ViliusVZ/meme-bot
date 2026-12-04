@@ -27,11 +27,12 @@ sha2 = "0.10"
 sqlx = { version = "0.9.1", default-features = false, features = ["postgres", "runtime-tokio", "json"] }
 tokio = { version = "1", features = ["fs", "io-util", "macros", "rt", "signal", "sync", "time"] }
 tracing = "0.1"
+unicode-normalization = "0.1"
 twilight-gateway = { version = "0.17.1", default-features = false, features = ["rustls-webpki-roots"] }
 tracing-subscriber = { version = "0.3", default-features = false, features = ["registry", "std"] }
 # ---- WP8a audio: base64 (Gemini, jingles), symphonia (WebM demux), the Edge WebSocket
 base64 = "0.22"
-futures-util = { version = "0.3", default-features = false, features = ["sink"] }
+futures-util = { version = "0.3", default-features = false, features = ["alloc", "sink"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
 symphonia = { version = "0.5", default-features = false, features = ["mkv", "ogg"] }
 tokio-tungstenite = { version = "0.30", default-features = false, features = ["connect", "rustls-tls-webpki-roots"] }

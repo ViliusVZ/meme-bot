@@ -405,6 +405,16 @@ impl Overrides {
     }
 }
 
+/// `laravel::task::spawn` that keeps the caller's overrides (Effect's forked fibers inherited them;
+/// a plain spawned task starts without): a quiet admin call stays quiet in everything it starts.
+pub fn spawn<F>(work: F) -> tokio::task::JoinHandle<F::Output>
+where
+    F: Future + Send + 'static,
+    F::Output: Send + 'static,
+{
+    laravel::task::spawn(Overrides::current().scope(work))
+}
+
 /// `withOverrides`: run `work` with some overrides changed and the rest kept.
 pub async fn with_overrides<F: Future>(change: OverrideChange, work: F) -> F::Output {
     let mut o = Overrides::current();

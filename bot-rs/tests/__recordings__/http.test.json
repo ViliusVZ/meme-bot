@@ -12,16 +12,16 @@
   }
  },
  "POST /interactions: a ping, a bad signature, a body that isn't JSON, a body over 1 MB": {
-  "calls": [
-   "-- not ported --"
-  ],
-  "db": {}
+  "calls": [],
+  "db": {
+   "games": "8:44c5a8b0c098"
+  }
  },
  "POST /ingest: a bad token, then the good case": {
-  "calls": [
-   "-- not ported --"
-  ],
-  "db": {}
+  "calls": [],
+  "db": {
+   "games": "8:44c5a8b0c098"
+  }
  },
  "admin routes: a bad token, an unknown action, an internal failure": {
   "calls": [
@@ -36,10 +36,10 @@
   }
  },
  "a tap whose handling breaks gets a private apology, not Discord's failure": {
-  "calls": [
-   "-- not ported --"
-  ],
-  "db": {}
+  "calls": [],
+  "db": {
+   "games": "8:44c5a8b0c098"
+  }
  },
  "a failure of ours is reported to the owner; a request that's too large isn't": {
   "calls": [
@@ -60,28 +60,31 @@
   }
  },
  "an admin body that isn't JSON is a 400 with the reason, not an empty object": {
-  "calls": [
-   "-- not ported --"
-  ],
-  "db": {}
+  "calls": [],
+  "db": {
+   "games": "8:44c5a8b0c098"
+  }
  },
  "a body over 1 MB is answered before the token is looked at, as Fastify read bodies first": {
-  "calls": [
-   "-- not ported --"
-  ],
-  "db": {}
+  "calls": [],
+  "db": {
+   "games": "8:44c5a8b0c098"
+  }
  },
  "the alert test goes to the owner when no user is given": {
   "calls": [
-   "-- not ported --"
+   "POST https://discord.com/api/v10/users/@me/channels e68e7f1412ff",
+   "POST https://discord.com/api/v10/channels/40000/messages 3955f704201e"
   ],
-  "db": {}
+  "db": {
+   "games": "8:44c5a8b0c098"
+  }
  },
  "a public key that can't be read answers 500 with the reason, as before": {
-  "calls": [
-   "-- not ported --"
-  ],
-  "db": {}
+  "calls": [],
+  "db": {
+   "games": "8:44c5a8b0c098"
+  }
  },
  "the admin schema takes what the QA scripts send, null for none included": {
   "calls": [
@@ -90,10 +93,10 @@
   "db": {}
  },
  "a tap is counted and timed (architecture §14 metrics)": {
-  "calls": [
-   "-- not ported --"
-  ],
-  "db": {}
+  "calls": [],
+  "db": {
+   "games": "8:44c5a8b0c098"
+  }
  },
  "POST /admin/news: a bad token, and with no news channel configured an empty answer and nothing fetched": {
   "calls": [],

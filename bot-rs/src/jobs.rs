@@ -124,7 +124,7 @@ impl Jobs {
     /// One job, in a task of its own (so a panic is a failure, not the end of the clock), cut off
     /// at [`JOB_LIMIT`]. Dropping this (the term ends) stops the job too.
     async fn run_one(&self, name: &str, job: &Job) -> Result<Value, Problem> {
-        let mut task = AbortOnDrop(laravel::task::spawn(job()));
+        let mut task = AbortOnDrop(crate::config::spawn(job()));
         match self.clock.timeout(JOB_LIMIT, &mut task.0).await {
             Ok(Ok(result)) => result,
             Ok(Err(join)) => Err(Problem::error(panic_text(join))),

@@ -75,6 +75,7 @@ pub fn configure() -> ApplicationBuilder {
                 let presence = app.resolve::<crate::presence::Presence>().await?;
                 let jobs = crate::jobs::Jobs::new(alerts.clone(), app.resolve::<Metrics>().await?, (*app.resolve::<Clock>().await?).clone());
                 // the minute jobs: one line each, in any order (jobs::ORDER is the order they run in)
+                crate::interactions::jobs(&jobs, &app).await?;
                 // WP7: the meme pool's refill, the WoW news, the downtime poll
                 let (reddit, news, downtime) = (app.resolve::<crate::reddit::Reddit>().await?, app.resolve::<crate::news::News>().await?, app.resolve::<crate::downtime::Downtime>().await?);
                 jobs.register("refill", move || { let r = reddit.clone(); async move { r.maybe_refill().await.map(crate::reddit::Refill::to_json).map_err(crate::alerts::Problem::error) } });
@@ -85,6 +86,7 @@ pub fn configure() -> ApplicationBuilder {
                 Ok(jobs)
             });
             // ---- WP3
+            crate::interactions::services(app);
             // ---- WP4
             crate::voice::services(app);
             // ---- WP5, WP6
@@ -115,6 +117,7 @@ pub fn configure() -> ApplicationBuilder {
             routing.routes(routes::health::routes);
             routing.routes(routes::shell::routes);
             // ---- WP3: /interactions, /ingest, /admin/*, /jokes*
+            routing.routes(|r| { routes::interactions::routes(r); routes::admin::routes(r); routes::jokes::routes(r); });
             // ---- WP7: /news/*
             routing.routes(routes::news::routes);
         })

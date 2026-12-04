@@ -89,6 +89,20 @@ pub async fn body_text(request: Request) -> Result<(laravel::axum::http::request
     Ok((parts, String::from_utf8_lossy(&bytes).into_owned()))
 }
 
+/// [`body_text`] for a handler that takes the raw request (`axum::extract::Request`): the
+/// framework's `Request` parses a JSON body before the handler runs and answers its own 400 for
+/// one that isn't JSON, where app.ts's routes answered for it (/interactions: a reported 500;
+/// the admin routes: 400 `{ error }`).
+///
+/// # Errors
+///
+/// Too large or unreadable: [`RouteError::NotOurs`].
+pub async fn raw_body_text(request: laravel::axum::extract::Request) -> Result<(laravel::axum::http::request::Parts, String), RouteError> {
+    let (parts, body) = request.into_parts();
+    let bytes = laravel::axum::body::to_bytes(body, BODY_LIMIT).await.map_err(|_| RouteError::NotOurs(TOO_LARGE.to_owned()))?;
+    Ok((parts, String::from_utf8_lossy(&bytes).into_owned()))
+}
+
 /// The route boundary: a handler's failure answers as app.ts's `route` did.
 pub async fn boundary(method: &str, url: &str, result: Result<Response, RouteError>) -> Response {
     let error = match result {

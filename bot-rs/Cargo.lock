@@ -381,6 +381,7 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "twilight-gateway",
+ "unicode-normalization",
  "webpki-roots 1.0.12",
 ]
 

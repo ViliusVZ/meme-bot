@@ -2,12 +2,39 @@
 //! and content types as Fastify had them. The routes themselves (/interactions, /ingest,
 //! /admin/*, /news/*) are their packages' to port.
 
+use app::alerts::Alerts;
+use app::config::AppConfig;
 use app::lifecycle::Lifecycle;
-use app::testing::{ClockMode, Harness, Options, Stub};
+use app::metrics::{Metrics, TAP_TIME, TAPS};
+use app::testing::{ClockMode, Harness, Options, Scenario, Stub};
 use laravel::testing::prelude::*;
 use serde_json::json;
 
-const WP3: &str = "WP3: the /interactions, /ingest and /admin routes";
+const WP5_COPY: &str = "WP5: the admin \"copy\" action (a private copy of a game-night card) is what fails here";
+const WP6_LOBBY: &str = "WP6: the admin \"lobby\" action (spontaneous.rs)";
+const TOO_LARGE: &str = "FastifyError [FST_ERR_CTP_BODY_TOO_LARGE]: Request body is too large";
+
+/// The test's signer: the private half of `TEST_PUBLIC_KEY`.
+fn sign(body: &str, ts: &str) -> String {
+    use ed25519_dalek::{Signer, SigningKey};
+    let key = SigningKey::from_bytes(&[7; 32]);
+    hex::encode(key.sign(format!("{ts}{body}").as_bytes()).to_bytes())
+}
+
+/// A signed POST /interactions (`sig`: a signature of something else).
+async fn interaction(s: &Scenario, payload: &str, sig: Option<String>) -> laravel::testing::TestResponse {
+    let sig = sig.unwrap_or_else(|| sign(payload, "42"));
+    s.app.post("/interactions").header("content-type", "application/json").header("x-signature-ed25519", &sig).header("x-signature-timestamp", "42").body(payload.to_owned()).await
+}
+
+/// The app with the test's public key (and any other change to the configuration).
+fn signed(s: &Scenario) {
+    s.app.swap(AppConfig { discord_public_key: app::testing::TEST_PUBLIC_KEY.into(), ..s.config().clone() });
+}
+
+fn dms(s: &Scenario) -> Vec<app::testing::Call> {
+    s.calls().into_iter().filter(|c| c.method == "POST" && c.path == "/users/@me/channels").collect()
+}
 
 fn not_found(method: &str, url: &str) -> serde_json::Value {
     json!({ "message": format!("Route {method}:{url} not found"), "error": "Not Found", "statusCode": 404 })
@@ -46,9 +73,33 @@ fn http() {
         })
         .await;
 
-        h.not_ported("POST /interactions: a ping, a bad signature, a body that isn't JSON, a body over 1 MB", WP3);
-        h.not_ported("POST /ingest: a bad token, then the good case", WP3);
-        h.not_ported("admin routes: a bad token, an unknown action, an internal failure", WP3);
+        h.scenario("POST /interactions: a ping, a bad signature, a body that isn't JSON, a body over 1 MB", async |s| {
+            signed(s);
+            let ping = interaction(s, r#"{"type":1}"#, None).await;
+            ping.assert_status(200).assert_exact_json(json!({ "type": 1 }));
+            let forged = interaction(s, r#"{"type":1}"#, Some(sign("something else", "42"))).await;
+            forged.assert_status(401);
+            assert_eq!(forged.text(), "bad signature");
+            let garbage = interaction(s, "{not json", None).await;
+            garbage.assert_status(500);
+            assert!(garbage.json().get("error").is_some());
+            let huge = json!({ "type": 1, "pad": "x".repeat(1_100_000) }).to_string();
+            interaction(s, &huge, None).await.assert_status(500).assert_exact_json(json!({ "error": TOO_LARGE }));
+            Ok(())
+        })
+        .await;
+
+        h.scenario("POST /ingest: a bad token, then the good case", async |s| {
+            let bad = s.app.post("/ingest").header("authorization", "Bearer nope").body(json!({ "memes": [] }).to_string()).await;
+            bad.assert_status(401);
+            assert_eq!(bad.text(), "nope");
+            let good = s.app.post("/ingest").header("authorization", "Bearer i").body(json!({ "memes": [] }).to_string()).await;
+            good.assert_status(200).assert_exact_json(json!({ "ingested": 0, "daily": null }));
+            Ok(())
+        })
+        .await;
+
+        h.not_ported("admin routes: a bad token, an unknown action, an internal failure", WP5_COPY);
 
         h.scenario("an unknown route answers like Fastify's 404", async |s| {
             s.app.get("/nope").await.assert_status(404).assert_exact_json(not_found("GET", "/nope"));
@@ -59,8 +110,15 @@ fn http() {
         })
         .await;
 
-        h.not_ported("a tap whose handling breaks gets a private apology, not Discord's failure", WP3);
-        h.not_ported("a failure of ours is reported to the owner; a request that's too large isn't", WP3);
+        h.scenario("a tap whose handling breaks gets a private apology, not Discord's failure", async |s| {
+            signed(s);
+            let payload = json!({ "type": 3, "token": "tok", "data": { "custom_id": "v:t3_x:fire" } }).to_string(); // no user: the handler can't go on
+            interaction(s, &payload, None).await.assert_status(200).assert_exact_json(json!({ "type": 4, "data": { "content": "Something went wrong on my end 🤕 Try again in a moment.", "flags": 64 } }));
+            Ok(())
+        })
+        .await;
+
+        h.not_ported("a failure of ours is reported to the owner; a request that's too large isn't", WP5_COPY);
 
         h.scenario("paths match as Fastify's did: HEAD for a GET route, case and a trailing slash count", async |s| {
             s.app.request(laravel::http::Method::HEAD, "/health").await.assert_status(200);
@@ -78,27 +136,61 @@ fn http() {
         })
         .await;
 
-        for name in [
-            "an admin body that isn't JSON is a 400 with the reason, not an empty object",
-            "a body over 1 MB is answered before the token is looked at, as Fastify read bodies first",
-            "the alert test goes to the owner when no user is given",
-            "a public key that can't be read answers 500 with the reason, as before",
-            "the admin schema takes what the QA scripts send, null for none included",
-            "a tap is counted and timed (architecture §14 metrics)",
-        ] {
-            h.not_ported(name, WP3);
-        }
-        // WP7
-        h.scenario("POST /admin/news: a bad token, and with no news channel configured an empty answer and nothing fetched", async |s| {
-            let bad = s.app.post("/admin/news").token("i").json(json!({})).await;
-            bad.assert_status(401);
-            assert_eq!(bad.text(), "nope");
-            s.app.post("/admin/news").token("a").json(json!({ "fallback": true })).await.assert_status(200).assert_exact_json(json!({}));
-            assert!(s.calls().is_empty());
+        h.scenario("an admin body that isn't JSON is a 400 with the reason, not an empty object", async |s| {
+            let r = s.app.post("/admin/gamenight").header("authorization", "Bearer a").header("content-type", "application/json").body("{not json").await;
+            r.assert_status(400);
+            let error = r.json()["error"].clone();
+            assert!(error.is_string(), "{error}");
+            assert_ne!(error, "action?"); // the body's own problem, not an empty body's missing action
             Ok(())
         })
         .await;
-        h.not_ported("the admin lobby action runs the early birds too, as live.ts does (plan 07's QA)", WP3);
+
+        h.scenario("a body over 1 MB is answered before the token is looked at, as Fastify read bodies first", async |s| {
+            let body = json!({ "memes": [], "pad": "x".repeat(1_100_000) }).to_string();
+            s.app.post("/ingest").header("authorization", "Bearer nope").body(body).await.assert_status(500).assert_exact_json(json!({ "error": TOO_LARGE }));
+            Ok(())
+        })
+        .await;
+
+        h.scenario("the alert test goes to the owner when no user is given", async |s| {
+            // the owner in the configuration, as production has it (Alerts reads it at startup, the route per call)
+            let alerts = s.service::<Alerts>().await;
+            alerts.set_owner(Some("owner".into()));
+            s.app.swap(AppConfig { alert_user_id: Some("owner".into()), ..s.config().clone() });
+            let r = s.app.post("/admin/gamenight").header("authorization", "Bearer a").body(json!({ "action": "alert-test" }).to_string()).await;
+            alerts.settle().await;
+            assert!(r.json().get("sent").is_some(), "{}", r.text());
+            assert_eq!(dms(s).iter().map(|c| c.body_str("recipient_id").unwrap_or_default().to_owned()).collect::<Vec<_>>(), vec!["owner".to_owned()]);
+            Ok(())
+        })
+        .await;
+
+        h.scenario("a public key that can't be read answers 500 with the reason, as before", async |s| {
+            s.app.swap(AppConfig { discord_public_key: "zz".into(), ..s.config().clone() });
+            let r = interaction(s, "{}", Some("a".repeat(128))).await;
+            r.assert_status(500);
+            let error = r.json()["error"].as_str().unwrap_or_default().to_owned();
+            assert!(!error.contains("SignatureUnreadable") && error.contains("Error"), "{error}");
+            Ok(())
+        })
+        .await;
+
+        h.not_ported("the admin schema takes what the QA scripts send, null for none included", WP6_LOBBY);
+
+        h.scenario("a tap is counted and timed (architecture §14 metrics)", async |s| {
+            signed(s);
+            let metrics = s.service::<Metrics>().await;
+            let before = (metrics.counted(TAPS, &[("outcome", "ok")]), metrics.timed(TAP_TIME, &[]));
+            interaction(s, r#"{"type":1}"#, None).await.assert_status(200);
+            assert_eq!((metrics.counted(TAPS, &[("outcome", "ok")]), metrics.timed(TAP_TIME, &[])), (before.0 + 1, before.1 + 1));
+            Ok(())
+        })
+        .await;
+        // WP7
+        h.scenario("POST /admin/news: a bad token, and with no news channel configured an empty answer and nothing fetched", async |s| {
+            let bad = s.app.post("/admin/news").token("i").json(json!({})).await;
+        h.not_ported("the admin lobby action runs the early birds too, as live.ts does (plan 07's QA)", WP6_LOBBY);
     });
 }
 
