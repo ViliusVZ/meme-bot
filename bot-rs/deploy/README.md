@@ -22,8 +22,11 @@ until the switch-over.
 
 ## The way back: the Node bot on the test bot slot
 
-The Rust bot's migrations only add tables (`migrations`, `cache`, `cache_locks`, `jobs`,
-`job_batches`, `failed_jobs`); the Node bot ignores them, so nothing in the database needs undoing.
+The Rust bot's migrations only add tables (`migrations`, `cache`, `cache_locks`; the test bot's
+database also has `jobs`, `job_batches`, `job_batch_jobs` and `failed_jobs` from the spike); the Node
+bot ignores them, so nothing in the database needs undoing. Leadership hands over either way (the
+Node and Rust bots share advisory lock 4242002): tried both ways on 4 Dec, about 0.15 s apart.
+Tried on 4 Dec: by hand 8 s, from GitHub 4.5 min.
 
 **From GitHub (normal):** Actions → *Bot* → Run workflow on `main` with `target: dev` and
 `node_to_dev: true`. It tests and builds the Node bot at `main` and deploys it to `meme-bot-dev`
