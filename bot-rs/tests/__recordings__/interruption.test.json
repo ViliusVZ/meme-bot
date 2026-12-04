@@ -1,0 +1,999 @@
+{
+ "a new game room (placeholder → channel → its id): interrupted before its claim, nothing is done": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "a new game room (placeholder → channel → its id): interrupted during the claim, everything is done, once": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "a new game room (placeholder → channel → its id): interrupted during the post, everything is done, once": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "a new game room (placeholder → channel → its id): interrupted during the record, everything is done, once": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "the Lobby question (claim → post → its message id): interrupted before its claim, nothing is done": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "the Lobby question (claim → post → its message id): interrupted during the claim, everything is done, once": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "the Lobby question (claim → post → its message id): interrupted during the post, everything is done, once": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "the Lobby question (claim → post → its message id): interrupted during the record, everything is done, once": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "a late slip (the ETA → the slip → its id): interrupted before its claim, nothing is done": {
+  "calls": [],
+  "db": {
+   "game_nights": "1:cc0a4abfad8c",
+   "games": "8:44c5a8b0c098"
+  }
+ },
+ "a late slip (the ETA → the slip → its id): interrupted during the claim, everything is done, once": {
+  "calls": [
+   "POST https://discord.com/api/v10/channels/gn/messages d813a83b2e5a"
+  ],
+  "db": {
+   "game_nights": "1:cc0a4abfad8c",
+   "games": "8:44c5a8b0c098",
+   "night_attendance": "1:283ec37b2e53"
+  }
+ },
+ "a late slip (the ETA → the slip → its id): interrupted during the post, everything is done, once": {
+  "calls": [
+   "POST https://discord.com/api/v10/channels/gn/messages d813a83b2e5a"
+  ],
+  "db": {
+   "game_nights": "1:cc0a4abfad8c",
+   "games": "8:44c5a8b0c098",
+   "night_attendance": "1:a305c1cdd1af"
+  }
+ },
+ "a late slip (the ETA → the slip → its id): interrupted during the record, everything is done, once": {
+  "calls": [
+   "POST https://discord.com/api/v10/channels/gn/messages d813a83b2e5a"
+  ],
+  "db": {
+   "game_nights": "1:cc0a4abfad8c",
+   "games": "8:44c5a8b0c098",
+   "night_attendance": "1:283ec37b2e53"
+  }
+ },
+ "a session's quiet line (claim → post → its message id): interrupted before its claim, nothing is done": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "a session's quiet line (claim → post → its message id): interrupted during the claim, everything is done, once": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "a session's quiet line (claim → post → its message id): interrupted during the post, everything is done, once": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "a session's quiet line (claim → post → its message id): interrupted during the record, everything is done, once": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "the game-night card (the day's claim → the card → its message id): interrupted before its claim, nothing is done": {
+  "calls": [],
+  "db": {
+   "games": "8:44c5a8b0c098"
+  }
+ },
+ "the game-night card (the day's claim → the card → its message id): interrupted during the claim, everything is done, once": {
+  "calls": [
+   "POST https://discord.com/api/v10/channels/gn/messages 259fb8a34375"
+  ],
+  "db": {
+   "game_nights": "1:43b2c8a275e9",
+   "games": "8:44c5a8b0c098"
+  }
+ },
+ "the game-night card (the day's claim → the card → its message id): interrupted during the post, everything is done, once": {
+  "calls": [
+   "POST https://discord.com/api/v10/channels/gn/messages 259fb8a34375"
+  ],
+  "db": {
+   "game_nights": "1:fdc0c17fb9bd",
+   "games": "8:44c5a8b0c098"
+  }
+ },
+ "the game-night card (the day's claim → the card → its message id): interrupted during the record, everything is done, once": {
+  "calls": [
+   "POST https://discord.com/api/v10/channels/gn/messages 259fb8a34375"
+  ],
+  "db": {
+   "game_nights": "1:43b2c8a275e9",
+   "games": "8:44c5a8b0c098"
+  }
+ },
+ "the start (its claim → the start ping → the night counted as played): interrupted before its claim, nothing is done": {
+  "calls": [],
+  "db": {
+   "game_nights": "1:1eb979bf0908",
+   "games": "8:745dc9153deb"
+  }
+ },
+ "the start (its claim → the start ping → the night counted as played): interrupted during the claim, everything is done, once": {
+  "calls": [
+   "POST https://discord.com/api/v10/guilds/guild/channels 8775bc2c40f3",
+   "GET https://discord.com/api/v10/guilds/guild/channels -",
+   "PATCH https://discord.com/api/v10/guilds/guild/channels d91ec9c2960b",
+   "GET https://discord.com/api/v10/guilds/guild/voice-states/a -",
+   "GET https://discord.com/api/v10/guilds/guild/voice-states/b -",
+   "GET https://discord.com/api/v10/guilds/guild/voice-states/c -",
+   "POST https://discord.com/api/v10/channels/gn/messages 1121606b260b",
+   "PATCH https://discord.com/api/v10/channels/gn/messages/card 6c277c37e03b"
+  ],
+  "db": {
+   "game_nights": "1:a966e79e0386",
+   "games": "8:20142a6ccc67",
+   "rooms": "1:212c39e99eee"
+  }
+ },
+ "the start (its claim → the start ping → the night counted as played): interrupted during the post, everything is done, once": {
+  "calls": [
+   "POST https://discord.com/api/v10/guilds/guild/channels 8775bc2c40f3",
+   "GET https://discord.com/api/v10/guilds/guild/channels -",
+   "PATCH https://discord.com/api/v10/guilds/guild/channels d91ec9c2960b",
+   "GET https://discord.com/api/v10/guilds/guild/voice-states/a -",
+   "GET https://discord.com/api/v10/guilds/guild/voice-states/b -",
+   "GET https://discord.com/api/v10/guilds/guild/voice-states/c -",
+   "POST https://discord.com/api/v10/channels/gn/messages 1121606b260b",
+   "PATCH https://discord.com/api/v10/channels/gn/messages/card 6c277c37e03b"
+  ],
+  "db": {
+   "game_nights": "1:a966e79e0386",
+   "games": "8:20142a6ccc67",
+   "rooms": "1:212c39e99eee"
+  }
+ },
+ "the start (its claim → the start ping → the night counted as played): interrupted during the record, everything is done, once": {
+  "calls": [
+   "POST https://discord.com/api/v10/guilds/guild/channels 8775bc2c40f3",
+   "GET https://discord.com/api/v10/guilds/guild/channels -",
+   "PATCH https://discord.com/api/v10/guilds/guild/channels d91ec9c2960b",
+   "GET https://discord.com/api/v10/guilds/guild/voice-states/a -",
+   "GET https://discord.com/api/v10/guilds/guild/voice-states/b -",
+   "GET https://discord.com/api/v10/guilds/guild/voice-states/c -",
+   "POST https://discord.com/api/v10/channels/gn/messages 1121606b260b",
+   "PATCH https://discord.com/api/v10/channels/gn/messages/card 6c277c37e03b"
+  ],
+  "db": {
+   "game_nights": "1:a966e79e0386",
+   "games": "8:20142a6ccc67",
+   "rooms": "1:212c39e99eee"
+  }
+ },
+ "the roast (the due roasts read → its claim → the roast): interrupted before its claim, nothing is done": {
+  "calls": [],
+  "db": {
+   "game_nights": "1:9d5a16b2205e",
+   "games": "8:20142a6ccc67"
+  }
+ },
+ "the roast (the due roasts read → its claim → the roast): interrupted during the claim, everything is done, once": {
+  "calls": [
+   "POST https://discord.com/api/v10/channels/gn/messages 289829207256"
+  ],
+  "db": {
+   "game_nights": "1:e1ddc1eb3beb",
+   "games": "8:20142a6ccc67",
+   "roast_bags": "1:98dee6e29e8b",
+   "settings": "1:124fa8470eb2"
+  }
+ },
+ "the roast (the due roasts read → its claim → the roast): interrupted during the post, everything is done, once": {
+  "calls": [
+   "POST https://discord.com/api/v10/channels/gn/messages 6e1947a252b1"
+  ],
+  "db": {
+   "game_nights": "1:e1ddc1eb3beb",
+   "games": "8:20142a6ccc67",
+   "roast_bags": "1:35b4871d9cc9",
+   "settings": "1:51c00d6e9e0f"
+  }
+ },
+ "the late watcher's slip (its claim → the slip → its id): interrupted before its claim, nothing is done": {
+  "calls": [],
+  "db": {
+   "game_nights": "1:19f0b8d0ba42",
+   "games": "8:20142a6ccc67",
+   "roast_bags": "1:35b4871d9cc9",
+   "rooms": "1:41c643dac21f",
+   "settings": "1:51c00d6e9e0f"
+  }
+ },
+ "the late watcher's slip (its claim → the slip → its id): interrupted during the claim, everything is done, once": {
+  "calls": [
+   "GET https://discord.com/api/v10/guilds/guild/voice-states/a -",
+   "POST https://discord.com/api/v10/channels/gn/messages 9f73137b7c6c"
+  ],
+  "db": {
+   "game_nights": "1:19f0b8d0ba42",
+   "games": "8:20142a6ccc67",
+   "night_attendance": "1:31e53117721e",
+   "roast_bags": "1:35b4871d9cc9",
+   "rooms": "1:41c643dac21f",
+   "settings": "1:51c00d6e9e0f"
+  }
+ },
+ "the late watcher's slip (its claim → the slip → its id): interrupted during the post, everything is done, once": {
+  "calls": [
+   "GET https://discord.com/api/v10/guilds/guild/voice-states/a -",
+   "POST https://discord.com/api/v10/channels/gn/messages 9f73137b7c6c"
+  ],
+  "db": {
+   "game_nights": "1:19f0b8d0ba42",
+   "games": "8:20142a6ccc67",
+   "night_attendance": "1:47c012ad1d2e",
+   "roast_bags": "1:35b4871d9cc9",
+   "rooms": "1:41c643dac21f",
+   "settings": "1:51c00d6e9e0f"
+  }
+ },
+ "the late watcher's slip (its claim → the slip → its id): interrupted during the record, everything is done, once": {
+  "calls": [
+   "GET https://discord.com/api/v10/guilds/guild/voice-states/a -",
+   "POST https://discord.com/api/v10/channels/gn/messages 9f73137b7c6c"
+  ],
+  "db": {
+   "game_nights": "1:19f0b8d0ba42",
+   "games": "8:20142a6ccc67",
+   "night_attendance": "1:31e53117721e",
+   "roast_bags": "1:35b4871d9cc9",
+   "rooms": "1:41c643dac21f",
+   "settings": "1:51c00d6e9e0f"
+  }
+ },
+ "the weekly recap (its claim → the recap): interrupted before its claim, nothing is done": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "the weekly recap (its claim → the recap): interrupted during the claim, everything is done, once": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "the weekly recap (its claim → the recap): interrupted during the post, everything is done, once": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "the meme call-out (the day's claim → the person's claim → the call-out): interrupted before its claim, nothing is done": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "the meme call-out (the day's claim → the person's claim → the call-out): interrupted during the claim, everything is done, once": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "the meme call-out (the day's claim → the person's claim → the call-out): interrupted during the post, everything is done, once": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "the 03:00 sweep (its claim → the deletes → the cleared ids): interrupted before its claim, nothing is done": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "the 03:00 sweep (its claim → the deletes → the cleared ids): interrupted during the claim, everything is done, once": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "the 03:00 sweep (its claim → the deletes → the cleared ids): interrupted during the post, everything is done, once": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "the 03:00 sweep (its claim → the deletes → the cleared ids): interrupted during the record, everything is done, once": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "a room got ready ahead (its claim → the room → its id): interrupted before its claim, nothing is done": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "a room got ready ahead (its claim → the room → its id): interrupted during the claim, everything is done, once": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "a room got ready ahead (its claim → the room → its id): interrupted during the post, everything is done, once": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "a room got ready ahead (its claim → the room → its id): interrupted during the record, everything is done, once": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "an auto-move (its claim → the room → its id): interrupted before its claim, nothing is done": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "an auto-move (its claim → the room → its id): interrupted during the claim, everything is done, once": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "an auto-move (its claim → the room → its id): interrupted during the post, everything is done, once": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "an auto-move (its claim → the room → its id): interrupted during the record, everything is done, once": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "a pull-in (its claim → the move → the note): interrupted before its claim, nothing is done": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "a pull-in (its claim → the move → the note): interrupted during the claim, everything is done, once": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "a pull-in (its claim → the move → the note): interrupted during the post, everything is done, once": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "a pull-in (its claim → the move → the note): interrupted during the record, everything is done, once": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "a pick on the Lobby question (the pick → the room → its id): interrupted before its claim, nothing is done": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "a pick on the Lobby question (the pick → the room → its id): interrupted during the claim, everything is done, once": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "a pick on the Lobby question (the pick → the room → its id): interrupted during the post, everything is done, once": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "a pick on the Lobby question (the pick → the room → its id): interrupted during the record, everything is done, once": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "a night locked in (the stage → the event → its id → the ping): interrupted before its claim, nothing is done": {
+  "calls": [],
+  "db": {
+   "game_night_votes": "2:21289dc1807f",
+   "game_nights": "1:dddfe3c11beb",
+   "games": "8:20142a6ccc67",
+   "settings": "1:51c00d6e9e0f"
+  }
+ },
+ "a night locked in (the stage → the event → its id → the ping): interrupted during the claim, everything is done, once": {
+  "calls": [
+   "POST https://discord.com/api/v10/guilds/guild/scheduled-events 5c0a3237e363",
+   "PATCH https://discord.com/api/v10/channels/gn/messages/card 0486082c9733",
+   "POST https://discord.com/api/v10/channels/gn/messages 1c1c95359ca1"
+  ],
+  "db": {
+   "game_night_votes": "3:3c3cccc40f6a",
+   "game_nights": "1:dbf1fc07c6df",
+   "games": "8:20142a6ccc67",
+   "settings": "1:51c00d6e9e0f"
+  }
+ },
+ "a night locked in (the stage → the event → its id → the ping): interrupted during the post, everything is done, once": {
+  "calls": [
+   "POST https://discord.com/api/v10/guilds/guild/scheduled-events 5c0a3237e363",
+   "PATCH https://discord.com/api/v10/channels/gn/messages/card 366bba6de36e",
+   "POST https://discord.com/api/v10/channels/gn/messages 1c1c95359ca1"
+  ],
+  "db": {
+   "game_night_votes": "3:3c3cccc40f6a",
+   "game_nights": "1:4a6c56f4f1eb",
+   "games": "8:20142a6ccc67",
+   "settings": "1:51c00d6e9e0f"
+  }
+ },
+ "a night locked in (the stage → the event → its id → the ping): interrupted during the record, everything is done, once": {
+  "calls": [
+   "POST https://discord.com/api/v10/guilds/guild/scheduled-events 5c0a3237e363",
+   "PATCH https://discord.com/api/v10/channels/gn/messages/card 0486082c9733",
+   "POST https://discord.com/api/v10/channels/gn/messages 1c1c95359ca1"
+  ],
+  "db": {
+   "game_night_votes": "3:3c3cccc40f6a",
+   "game_nights": "1:dbf1fc07c6df",
+   "games": "8:20142a6ccc67",
+   "settings": "1:51c00d6e9e0f"
+  }
+ },
+ "a re-nudge (its claim → the ping → its id): interrupted before its claim, nothing is done": {
+  "calls": [],
+  "db": {
+   "game_night_votes": "1:b37c045ea7a5",
+   "game_nights": "1:f73cb692bcd6",
+   "games": "8:20142a6ccc67",
+   "settings": "1:51c00d6e9e0f"
+  }
+ },
+ "a re-nudge (its claim → the ping → its id): interrupted during the claim, everything is done, once": {
+  "calls": [
+   "POST https://discord.com/api/v10/channels/gn/messages 7caca20c899f"
+  ],
+  "db": {
+   "chases": "2:0fb62f6f86c9",
+   "game_night_votes": "1:b37c045ea7a5",
+   "game_nights": "1:68e4eda7d57e",
+   "games": "8:20142a6ccc67",
+   "settings": "1:51c00d6e9e0f"
+  }
+ },
+ "a re-nudge (its claim → the ping → its id): interrupted during the post, everything is done, once": {
+  "calls": [
+   "POST https://discord.com/api/v10/channels/gn/messages 7caca20c899f"
+  ],
+  "db": {
+   "chases": "2:0fb62f6f86c9",
+   "game_night_votes": "1:b37c045ea7a5",
+   "game_nights": "1:b007b3d4e485",
+   "games": "8:20142a6ccc67",
+   "settings": "1:51c00d6e9e0f"
+  }
+ },
+ "a re-nudge (its claim → the ping → its id): interrupted during the record, everything is done, once": {
+  "calls": [
+   "POST https://discord.com/api/v10/channels/gn/messages 7caca20c899f"
+  ],
+  "db": {
+   "chases": "2:0fb62f6f86c9",
+   "game_night_votes": "1:b37c045ea7a5",
+   "game_nights": "1:68e4eda7d57e",
+   "games": "8:20142a6ccc67",
+   "settings": "1:51c00d6e9e0f"
+  }
+ },
+ "the daily meme (its claim → the post → its id): interrupted before its claim, nothing is done": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "the daily meme (its claim → the post → its id): interrupted during the claim, everything is done, once": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "the daily meme (its claim → the post → its id): interrupted during the post, everything is done, once": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "the daily meme (its claim → the post → its id): interrupted during the record, everything is done, once": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "the Meme of the Week (its claim → the post): interrupted before its claim, nothing is done": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "the Meme of the Week (its claim → the post): interrupted during the claim, everything is done, once": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "the Meme of the Week (its claim → the post): interrupted during the post, everything is done, once": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "a name the news writer placed: interrupted while its answer is written, the alias is written too (phase 5 audit)": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "the Lobby question (its claim → the question → its id): interrupted before its claim, nothing is done": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "the Lobby question (its claim → the question → its id): interrupted during the claim, everything is done, once": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "the Lobby question (its claim → the question → its id): interrupted during the post, everything is done, once": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "the Lobby question (its claim → the question → its id): interrupted during the record, everything is done, once": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "the Lobby question closed when the gathering ends (its claim → the message gone): interrupted before its claim, nothing is done": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "the Lobby question closed when the gathering ends (its claim → the message gone): interrupted during the claim, everything is done, once": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "the Lobby question closed when the gathering ends (its claim → the message gone): interrupted during the post, everything is done, once": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "an ETA on a late slip (the ETA → the slip → its id): interrupted before its claim, nothing is done": {
+  "calls": [],
+  "db": {
+   "activity_guesses": "1:0e82556f3e84",
+   "game_aliases": "1:1731edb01033",
+   "game_night_votes": "1:b37c045ea7a5",
+   "game_nights": "1:19f0b8d0ba42",
+   "games": "8:20142a6ccc67",
+   "memes": "1:7d751880cc55",
+   "recaps": "1:146271b47b81",
+   "settings": "1:51c00d6e9e0f",
+   "votes": "1:27fd349c6e9d"
+  }
+ },
+ "an ETA on a late slip (the ETA → the slip → its id): interrupted during the claim, everything is done, once": {
+  "calls": [
+   "POST https://discord.com/api/v10/channels/gn/messages 5114db8e25af"
+  ],
+  "db": {
+   "activity_guesses": "1:0e82556f3e84",
+   "game_aliases": "1:1731edb01033",
+   "game_night_votes": "1:b37c045ea7a5",
+   "game_nights": "1:19f0b8d0ba42",
+   "games": "8:20142a6ccc67",
+   "memes": "1:7d751880cc55",
+   "night_attendance": "1:5e5199e84c8a",
+   "recaps": "1:146271b47b81",
+   "settings": "1:51c00d6e9e0f",
+   "votes": "1:27fd349c6e9d"
+  }
+ },
+ "an ETA on a late slip (the ETA → the slip → its id): interrupted during the post, everything is done, once": {
+  "calls": [
+   "POST https://discord.com/api/v10/channels/gn/messages 5114db8e25af"
+  ],
+  "db": {
+   "activity_guesses": "1:0e82556f3e84",
+   "game_aliases": "1:1731edb01033",
+   "game_night_votes": "1:b37c045ea7a5",
+   "game_nights": "1:19f0b8d0ba42",
+   "games": "8:20142a6ccc67",
+   "memes": "1:7d751880cc55",
+   "night_attendance": "1:fcace8483a81",
+   "recaps": "1:146271b47b81",
+   "settings": "1:51c00d6e9e0f",
+   "votes": "1:27fd349c6e9d"
+  }
+ },
+ "an ETA on a late slip (the ETA → the slip → its id): interrupted during the record, everything is done, once": {
+  "calls": [
+   "POST https://discord.com/api/v10/channels/gn/messages 5114db8e25af"
+  ],
+  "db": {
+   "activity_guesses": "1:0e82556f3e84",
+   "game_aliases": "1:1731edb01033",
+   "game_night_votes": "1:b37c045ea7a5",
+   "game_nights": "1:19f0b8d0ba42",
+   "games": "8:20142a6ccc67",
+   "memes": "1:7d751880cc55",
+   "night_attendance": "1:5e5199e84c8a",
+   "recaps": "1:146271b47b81",
+   "settings": "1:51c00d6e9e0f",
+   "votes": "1:27fd349c6e9d"
+  }
+ },
+ "a hold resumed (its claim → the re-ask ping → its id): interrupted before its claim, nothing is done": {
+  "calls": [],
+  "db": {
+   "activity_guesses": "1:0e82556f3e84",
+   "game_aliases": "1:1731edb01033",
+   "game_night_votes": "3:1fde1c44a1e4",
+   "game_nights": "1:246aaf69ee16",
+   "games": "8:20142a6ccc67",
+   "memes": "1:7d751880cc55",
+   "recaps": "1:146271b47b81",
+   "settings": "1:51c00d6e9e0f",
+   "votes": "1:27fd349c6e9d"
+  }
+ },
+ "a hold resumed (its claim → the re-ask ping → its id): interrupted during the claim, everything is done, once": {
+  "calls": [
+   "PATCH https://discord.com/api/v10/channels/gn/messages/card 9c2b57003b12",
+   "POST https://discord.com/api/v10/channels/gn/messages 30568853c65d"
+  ],
+  "db": {
+   "activity_guesses": "1:0e82556f3e84",
+   "game_aliases": "1:1731edb01033",
+   "game_night_votes": "2:fd341fb76d4d",
+   "game_nights": "1:ac9e22683476",
+   "games": "8:20142a6ccc67",
+   "memes": "1:7d751880cc55",
+   "recaps": "1:146271b47b81",
+   "settings": "2:92d1946943c6",
+   "votes": "1:27fd349c6e9d"
+  }
+ },
+ "a hold resumed (its claim → the re-ask ping → its id): interrupted during the post, everything is done, once": {
+  "calls": [
+   "PATCH https://discord.com/api/v10/channels/gn/messages/card 9c2b57003b12",
+   "POST https://discord.com/api/v10/channels/gn/messages 30568853c65d"
+  ],
+  "db": {
+   "activity_guesses": "1:0e82556f3e84",
+   "game_aliases": "1:1731edb01033",
+   "game_night_votes": "2:fd341fb76d4d",
+   "game_nights": "1:dda2391c7e83",
+   "games": "8:20142a6ccc67",
+   "memes": "1:7d751880cc55",
+   "recaps": "1:146271b47b81",
+   "settings": "2:9705f89f8e99",
+   "votes": "1:27fd349c6e9d"
+  }
+ },
+ "a hold resumed (its claim → the re-ask ping → its id): interrupted during the record, everything is done, once": {
+  "calls": [
+   "PATCH https://discord.com/api/v10/channels/gn/messages/card 9c2b57003b12",
+   "POST https://discord.com/api/v10/channels/gn/messages 30568853c65d"
+  ],
+  "db": {
+   "activity_guesses": "1:0e82556f3e84",
+   "game_aliases": "1:1731edb01033",
+   "game_night_votes": "2:fd341fb76d4d",
+   "game_nights": "1:ac9e22683476",
+   "games": "8:20142a6ccc67",
+   "memes": "1:7d751880cc55",
+   "recaps": "1:146271b47b81",
+   "settings": "2:9705f89f8e99",
+   "votes": "1:27fd349c6e9d"
+  }
+ },
+ "the last call (its claim → the ping → its id): interrupted before its claim, nothing is done": {
+  "calls": [],
+  "db": {
+   "activity_guesses": "1:0e82556f3e84",
+   "game_aliases": "1:1731edb01033",
+   "game_night_votes": "2:fd341fb76d4d",
+   "game_nights": "1:254a0ae2ecb8",
+   "games": "8:20142a6ccc67",
+   "memes": "1:7d751880cc55",
+   "recaps": "1:146271b47b81",
+   "settings": "2:9705f89f8e99",
+   "votes": "1:27fd349c6e9d"
+  }
+ },
+ "the last call (its claim → the ping → its id): interrupted during the claim, everything is done, once": {
+  "calls": [
+   "POST https://discord.com/api/v10/channels/gn/messages 85aef5c075eb"
+  ],
+  "db": {
+   "activity_guesses": "1:0e82556f3e84",
+   "chases": "1:046591c1eb5b",
+   "game_aliases": "1:1731edb01033",
+   "game_night_votes": "2:fd341fb76d4d",
+   "game_nights": "1:b9b7a4cbfe62",
+   "games": "8:20142a6ccc67",
+   "memes": "1:7d751880cc55",
+   "recaps": "1:146271b47b81",
+   "settings": "2:9705f89f8e99",
+   "votes": "1:27fd349c6e9d"
+  }
+ },
+ "the last call (its claim → the ping → its id): interrupted during the post, everything is done, once": {
+  "calls": [
+   "POST https://discord.com/api/v10/channels/gn/messages 85aef5c075eb"
+  ],
+  "db": {
+   "activity_guesses": "1:0e82556f3e84",
+   "chases": "1:046591c1eb5b",
+   "game_aliases": "1:1731edb01033",
+   "game_night_votes": "2:fd341fb76d4d",
+   "game_nights": "1:d99d295e940e",
+   "games": "8:20142a6ccc67",
+   "memes": "1:7d751880cc55",
+   "recaps": "1:146271b47b81",
+   "settings": "2:9705f89f8e99",
+   "votes": "1:27fd349c6e9d"
+  }
+ },
+ "the last call (its claim → the ping → its id): interrupted during the record, everything is done, once": {
+  "calls": [
+   "POST https://discord.com/api/v10/channels/gn/messages 85aef5c075eb"
+  ],
+  "db": {
+   "activity_guesses": "1:0e82556f3e84",
+   "chases": "1:046591c1eb5b",
+   "game_aliases": "1:1731edb01033",
+   "game_night_votes": "2:fd341fb76d4d",
+   "game_nights": "1:b9b7a4cbfe62",
+   "games": "8:20142a6ccc67",
+   "memes": "1:7d751880cc55",
+   "recaps": "1:146271b47b81",
+   "settings": "2:9705f89f8e99",
+   "votes": "1:27fd349c6e9d"
+  }
+ },
+ "a split's last call (its claim → the ping → its id): interrupted before its claim, nothing is done": {
+  "calls": [],
+  "db": {
+   "activity_guesses": "1:0e82556f3e84",
+   "game_aliases": "1:1731edb01033",
+   "game_night_votes": "3:f98beaf65529",
+   "game_nights": "1:5b4a9cc3f6e4",
+   "games": "8:20142a6ccc67",
+   "memes": "1:7d751880cc55",
+   "recaps": "1:146271b47b81",
+   "settings": "2:9705f89f8e99",
+   "votes": "1:27fd349c6e9d"
+  }
+ },
+ "a split's last call (its claim → the ping → its id): interrupted during the claim, everything is done, once": {
+  "calls": [
+   "POST https://discord.com/api/v10/channels/gn/messages ec901ce314a3"
+  ],
+  "db": {
+   "activity_guesses": "1:0e82556f3e84",
+   "game_aliases": "1:1731edb01033",
+   "game_night_votes": "3:f98beaf65529",
+   "game_nights": "1:f03bb65ca87f",
+   "games": "8:20142a6ccc67",
+   "memes": "1:7d751880cc55",
+   "recaps": "1:146271b47b81",
+   "settings": "2:9705f89f8e99",
+   "votes": "1:27fd349c6e9d"
+  }
+ },
+ "a split's last call (its claim → the ping → its id): interrupted during the post, everything is done, once": {
+  "calls": [
+   "POST https://discord.com/api/v10/channels/gn/messages ec901ce314a3"
+  ],
+  "db": {
+   "activity_guesses": "1:0e82556f3e84",
+   "game_aliases": "1:1731edb01033",
+   "game_night_votes": "3:f98beaf65529",
+   "game_nights": "1:217fa934595d",
+   "games": "8:20142a6ccc67",
+   "memes": "1:7d751880cc55",
+   "recaps": "1:146271b47b81",
+   "settings": "2:9705f89f8e99",
+   "votes": "1:27fd349c6e9d"
+  }
+ },
+ "a split's last call (its claim → the ping → its id): interrupted during the record, everything is done, once": {
+  "calls": [
+   "POST https://discord.com/api/v10/channels/gn/messages ec901ce314a3"
+  ],
+  "db": {
+   "activity_guesses": "1:0e82556f3e84",
+   "game_aliases": "1:1731edb01033",
+   "game_night_votes": "3:f98beaf65529",
+   "game_nights": "1:f03bb65ca87f",
+   "games": "8:20142a6ccc67",
+   "memes": "1:7d751880cc55",
+   "recaps": "1:146271b47b81",
+   "settings": "2:9705f89f8e99",
+   "votes": "1:27fd349c6e9d"
+  }
+ },
+ "an unplanned session wrapped up (its claim → the count → the line): interrupted before its claim, nothing is done": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "an unplanned session wrapped up (its claim → the count → the line): interrupted during the claim, everything is done, once": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "an unplanned session wrapped up (its claim → the count → the line): interrupted during the post, everything is done, once": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "an unplanned session wrapped up (its claim → the count → the line): interrupted during the record, everything is done, once": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "an unplanned session counted: interrupted during its claim, the play is counted too (phase 7 audit)": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "/meme: interrupted during its claim, the reply's message id is still recorded (phase 7 audit)": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "/meme: its reply's message id is recorded even when the background work is cut off during the lookup (phase 7 audit)": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "the early start (its claim, the start moved to now → the silent line → the night counted as played): interrupted before its claim, nothing is done": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "the early start (its claim, the start moved to now → the silent line → the night counted as played): interrupted during the claim, everything is done, once": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "the early start (its claim, the start moved to now → the silent line → the night counted as played): interrupted during the post, everything is done, once": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "the early start (its claim, the start moved to now → the silent line → the night counted as played): interrupted during the record, everything is done, once": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "a WoW news card (its claim → the post → its id): interrupted before its claim, nothing is done": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "a WoW news card (its claim → the post → its id): interrupted during the claim, everything is done, once": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "a WoW news card (its claim → the post → its id): interrupted during the post, everything is done, once": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "a WoW news card (its claim → the post → its id): interrupted during the record, everything is done, once": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "a backtest card posted on the test bot (its claim → the post → its id): interrupted before its claim, nothing is done": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "a backtest card posted on the test bot (its claim → the post → its id): interrupted during the claim, everything is done, once": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "a backtest card posted on the test bot (its claim → the post → its id): interrupted during the post, everything is done, once": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "a backtest card posted on the test bot (its claim → the post → its id): interrupted during the record, everything is done, once": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "🐦 the lone early bird: interrupted during its claim, the line is still queued (once per night, never claimed and lost)": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ }
+}
