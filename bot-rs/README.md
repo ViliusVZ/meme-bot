@@ -31,6 +31,7 @@ and drop it when the file ends. They never use the bot's prod or dev databases.
 
 On CI (`CI` set) the workflow's throwaway Postgres service is used: `DATABASE_URL`'s server.
 
-Databases are named `{TEST_DB_PREFIX}_{file}_{random}`. A crashed run can leave one behind;
+Databases are named `{TEST_DB_PREFIX}_{file}_{random}`, dropped when the file ends, also when a
+scenario panics. A killed run can still leave one behind;
 list and drop your own (`SELECT datname FROM pg_database WHERE datname LIKE 'rs_wp1_%'`, then
 `DROP DATABASE … WITH (FORCE)`).

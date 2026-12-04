@@ -4,11 +4,36 @@
 
 use sqlx::{Connection, Executor};
 
-/// One file's database.
+/// One file's database. Dropped by [`FileDb::drop`], or when it goes out of scope (a test that
+/// panicked), so a failed run leaves nothing behind.
 pub struct FileDb {
     pub name: String,
     pub url: String,
     admin: String,
+    dropped: bool,
+}
+
+async fn drop_database(admin: &str, name: &str) {
+    if let Ok(mut conn) = sqlx::PgConnection::connect(admin).await {
+        let _ = conn.execute(sqlx::AssertSqlSafe(format!("DROP DATABASE IF EXISTS \"{name}\" WITH (FORCE)"))).await;
+        let _ = conn.close().await;
+    }
+}
+
+impl Drop for FileDb {
+    fn drop(&mut self) {
+        if self.dropped {
+            return;
+        }
+        // not inside the test's runtime (it may be unwinding): a thread and a runtime of its own
+        let (admin, name) = (self.admin.clone(), self.name.clone());
+        let _ = std::thread::spawn(move || {
+            if let Ok(rt) = tokio::runtime::Builder::new_current_thread().enable_all().build() {
+                rt.block_on(drop_database(&admin, &name));
+            }
+        })
+        .join();
+    }
 }
 
 /// A setting from the process environment, else from `bot-rs/.env.testing`.
@@ -64,15 +89,13 @@ impl FileDb {
         let mut conn = sqlx::PgConnection::connect(&admin).await.expect("connecting with TEST_DATABASE_URL");
         conn.execute(sqlx::AssertSqlSafe(format!("CREATE DATABASE \"{name}\""))).await.expect("CREATE DATABASE (does the role have CREATEDB?)");
         let _ = conn.close().await;
-        Self { url: with_database(&admin, &name), name, admin }
+        Self { url: with_database(&admin, &name), name, admin, dropped: false }
     }
 
     /// Drop it (connections still open are closed).
-    pub async fn drop(self) {
-        if let Ok(mut conn) = sqlx::PgConnection::connect(&self.admin).await {
-            let _ = conn.execute(sqlx::AssertSqlSafe(format!("DROP DATABASE IF EXISTS \"{}\" WITH (FORCE)", self.name))).await;
-            let _ = conn.close().await;
-        }
+    pub async fn drop(mut self) {
+        drop_database(&self.admin, &self.name).await;
+        self.dropped = true;
     }
 }
 
