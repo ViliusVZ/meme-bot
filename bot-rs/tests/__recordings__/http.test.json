@@ -90,10 +90,10 @@
   }
  },
  "the admin schema takes what the QA scripts send, null for none included": {
-  "calls": [
-   "-- not ported --"
-  ],
-  "db": {}
+  "calls": [],
+  "db": {
+   "games": "8:44c5a8b0c098"
+  }
  },
  "a tap is counted and timed (architecture §14 metrics)": {
   "calls": [],
@@ -109,8 +109,16 @@
  },
  "the admin lobby action runs the early birds too, as live.ts does (plan 07's QA)": {
   "calls": [
-   "-- not ported --"
+   "POST https://discord.com/api/v10/guilds/guild/channels fc9067a1596a",
+   "GET https://discord.com/api/v10/guilds/guild/channels -",
+   "POST https://discord.com/api/v10/channels/gn/messages d4d09b338d40"
   ],
-  "db": {}
+  "db": {
+   "game_nights": "1:015e17a7565f",
+   "games": "8:297130793490",
+   "rooms": "1:342f104b3d5c",
+   "settings": "2:98a8ebcdc7ed",
+   "voice_segments": "3:afa955e26f0f"
+  }
  }
 }

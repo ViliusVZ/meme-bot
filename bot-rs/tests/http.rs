@@ -12,7 +12,6 @@ use serde_json::json;
 
 /// A private copy of a card that doesn't exist: the admin route's failure of ours.
 const COPY_MISSING: &str = r#"{"action":"copy","day":"2026-01-01","user":"a"}"#;
-const WP6_LOBBY: &str = "WP6: the admin \"lobby\" action (spontaneous.rs)";
 const TOO_LARGE: &str = "FastifyError [FST_ERR_CTP_BODY_TOO_LARGE]: Request body is too large";
 
 /// The test's signer: the private half of `TEST_PUBLIC_KEY`.
@@ -209,7 +208,12 @@ fn http() {
         })
         .await;
 
-        h.not_ported("the admin schema takes what the QA scripts send, null for none included", WP6_LOBBY);
+        h.scenario("the admin schema takes what the QA scripts send, null for none included", async |s| {
+            let body = json!({ "action": "lobby", "players": "qa_s1,qa_s2", "where": {}, "t": 1_794_000_000, "change": null });
+            s.app.post("/admin/gamenight").token("a").json(body).await.assert_status(200);
+            Ok(())
+        })
+        .await;
 
         h.scenario("a tap is counted and timed (architecture §14 metrics)", async |s| {
             signed(s);
@@ -230,7 +234,21 @@ fn http() {
             Ok(())
         })
         .await;
-        h.not_ported("the admin lobby action runs the early birds too, as live.ts does (plan 07's QA)", WP6_LOBBY);
+        h.scenario("the admin lobby action runs the early birds too, as live.ts does (plan 07's QA)", async |s| {
+            let t0 = app::clock::parse_ms("2026-11-06T15:00:00Z") / 1000; // 17:00 in Vilnius
+            let start = t0 + 3600;
+            laravel::db::query!("INSERT INTO game_nights (day, stage, game, start_at) VALUES ('2026-11-06', 'set', 'World of Warcraft', {start})").insert().await?;
+            let lobby = async |t: i64| {
+                let body = json!({ "action": "lobby", "players": "qa_e1,qa_e2,qa_e3", "where": { "qa_e1": "LOBBY", "qa_e2": "LOBBY", "qa_e3": "LOBBY" }, "t": t });
+                s.app.post("/admin/gamenight").token("a").json(body).await.json()
+            };
+            assert_eq!(lobby(t0).await, json!({ "due": t0 + 30, "early": { "started": null, "due": t0 + 30 } })); // (the gathering's 30 s, and the early start's)
+            assert_eq!(lobby(t0 + 30).await, json!({ "due": null, "early": { "started": "2026-11-06", "due": null } }));
+            let rows = laravel::db::query!("SELECT reminded::text || ':' || start_at::text FROM game_nights WHERE day = '2026-11-06'").select_as::<String>().await?;
+            assert_eq!(rows, [format!("true:{}", t0 + 30)]);
+            Ok(())
+        })
+        .await;
     });
 }
 
