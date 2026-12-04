@@ -18,7 +18,7 @@ import sys
 import time
 
 from dc import admin, call
-from qa_guard import TEST_DAYS, Snapshot, require_idle, sql, vilnius
+from qa_guard import Snapshot, require_idle, sql, vilnius
 
 sys.stdout.reconfigure(encoding="utf-8")
 failed = []
@@ -35,7 +35,6 @@ GAME = "QA Spontaneous"
 lobby = lambda where, t, change=None: admin("/admin/gamenight", {"action": "lobby", "players": PLAYERS, "where": where, "t": t, "change": change})
 require_idle()
 chans = call("GET", "/guilds/{guild}/channels")
-lobby_ch = next(c["id"] for c in chans if c["type"] == 2 and "Lobby" in c["name"])
 gn_ch = next(c["id"] for c in chans if c["type"] == 0 and "game-night" in c["name"])
 
 t0 = int(time.time())
@@ -52,7 +51,8 @@ try:
     ok(len(p) == 1 and p[0]["state"] == "open" and p[0]["message_id"], "the question is posted at 30 s")
     made["prompt"] = p[0]["id"] if p else None
     if p:
-        msg = call("GET", f"/channels/{lobby_ch}/messages/{p[0]['message_id']}")
+        # (a578c0a, 19 Nov: the Lobby question is posted in #game-night, not the Lobby's chat)
+        msg = call("GET", f"/channels/{gn_ch}/messages/{p[0]['message_id']}")
         text = str(msg)
         ok("Playing something?" in text and "Just hanging out" in text, "Discord shows it with its buttons")
         ok(msg.get("flags", 0) & (1 << 12), "it's silent (no notification)")
@@ -64,8 +64,9 @@ try:
     room = sql(f"SELECT * FROM rooms WHERE game = '{GAME}' AND archived_at IS NULL")
     ok(len(room) == 1, f"the tap opened the {GAME} room ({r.get('notice')})")
     made["room"] = room[0]["channel_id"] if room else None
-    gone = call("GET", f"/channels/{lobby_ch}/messages/{p[0]['message_id']}") if p else {}
-    ok("error" in gone and "404" in str(gone), "the question is gone from the Lobby")
+    # (a578c0a, 19 Nov: a picked question turns into its result, "room's open …"; it isn't deleted)
+    result = call("GET", f"/channels/{gn_ch}/messages/{p[0]['message_id']}") if p else {}
+    ok(f"**{GAME}**: room's open" in str(result) and "Playing something?" not in str(result), "the question turns into its result")
     late = admin("/admin/gamenight", {"action": "lobby", "players": PLAYERS, "answer": {"id": made["prompt"], "user": "qa_s2", "what": "g", "game": "Other"}})
     ok("already picked" in str(late.get("notice")), f"a late tap hears who won ({late.get('notice')})")
 
@@ -86,7 +87,9 @@ try:
     line = call("GET", f"/channels/{gn_ch}/messages/{made['line']}")
     ok("played" in str(line.get("content")) and "25 min" in str(line.get("content")), f"the line says how long: {line.get('content')}")
 finally:
-    # tidy: the line, the room, and every row this run made
+    # tidy: the question (now its result), the line, the room, and every row this run made
+    for x in sql(f"SELECT message_id FROM lobby_prompts WHERE id = {made['prompt'] or 0} AND message_id IS NOT NULL"):
+        call("DELETE", f"/channels/{gn_ch}/messages/{x['message_id']}")
     if made["line"] and made["line"] != "posting":
         call("DELETE", f"/channels/{gn_ch}/messages/{made['line']}")
     if made["room"]:
@@ -101,8 +104,14 @@ finally:
 # ---------------------------------------------------------------- ⚔️ early birds (plan 07)
 EPLAYERS = "qa_e1,qa_e2,qa_e3"
 EGAME = "QA Early Birds"
-DAY = TEST_DAYS[6]
-START = int(vilnius(DAY, "19:00"))
+# (19 Nov, a578c0a: the early start is today's night, the real date, no longer the night found from
+# the reaction's `t`; so this runs on today's date at 23:45, and only when the test bot has no night
+# of its own today)
+DAY = time.strftime("%Y-%m-%d", time.gmtime(time.time() + 2 * 3600))  # Vilnius (EET in winter)
+START = int(vilnius(DAY, "23:45"))
+if sql(f"SELECT day FROM game_nights WHERE day = '{DAY}'"):
+    print(f"🛑 today ({DAY}) already has a night on the test bot; not touching it")
+    sys.exit(1)
 early = lambda where, t, change=None: admin("/admin/gamenight", {"action": "lobby", "players": EPLAYERS, "where": where, "t": t, "change": change})
 answer = lambda pid, what, game=None: admin("/admin/gamenight", {"action": "lobby", "players": EPLAYERS, "answer": {"id": pid, "user": "qa_e1", "what": what, **({"game": game} if game else {})}})
 current = lambda: sql("SELECT p.*, c.day AS night, c.start_at AS shows FROM lobby_prompts p LEFT JOIN night_cards c ON c.prompt_id = p.id WHERE p.current")
@@ -121,13 +130,13 @@ try:
     ok(len(p) == 1 and p[0]["night"] == DAY and p[0]["state"] == "open" and p[0]["message_id"], f"two early: the night's card, not the question ({r})")
     made["prompts"] += [x["id"] for x in p]
     if p:
-        msg = call("GET", f"/channels/{lobby_ch}/messages/{p[0]['message_id']}")
+        msg = call("GET", f"/channels/{gn_ch}/messages/{p[0]['message_id']}")
         text = str(msg)
         ok("Playing something?" not in text and "you're early" in text and f"<t:{START}:t>" in text, "Discord shows the night's card with its start")
         ok("Still waiting on <@qa_e3>" in text and "Open the room" in text and "Just hanging out" in text, "it says who's missing, with both buttons")
         ok(msg.get("flags", 0) & (1 << 12) and msg.get("flags", 0) & (1 << 15) and not msg.get("mentions"), "it's silent, components v2, and pings nobody")
         answer(p[0]["id"], "chill")
-        gone = call("GET", f"/channels/{lobby_ch}/messages/{p[0]['message_id']}")
+        gone = call("GET", f"/channels/{gn_ch}/messages/{p[0]['message_id']}")
         ok("404" in str(gone), "🛋️ Just hanging out takes the card away")
         early({"qa_e1": "LOBBY", "qa_e2": "LOBBY", "qa_e3": "LOBBY"}, t1 + 90)
         r = early({"qa_e1": "LOBBY", "qa_e2": "LOBBY", "qa_e3": "LOBBY"}, t1 + 130)
@@ -145,7 +154,7 @@ try:
         room = sql(f"SELECT * FROM rooms WHERE game = '{EGAME}' AND archived_at IS NULL")
         ok(len(room) == 1, f"⚔️ Open the room opens the night's room ({a.get('notice')})")
         made["room"] = room[0]["channel_id"] if room else None
-        gone = call("GET", f"/channels/{lobby_ch}/messages/{p[0]['message_id']}")
+        gone = call("GET", f"/channels/{gn_ch}/messages/{p[0]['message_id']}")
         ok("404" in str(gone), "and the card goes")
         ok(not on_air()["reminded"], "the night itself hasn't started")
     R = made["room"]
@@ -175,7 +184,7 @@ finally:
         call("DELETE", f"/channels/{made['room']}")
     for pid in made["prompts"]:
         for x in sql(f"SELECT message_id FROM lobby_prompts WHERE id = {pid} AND message_id IS NOT NULL"):
-            call("DELETE", f"/channels/{lobby_ch}/messages/{x['message_id']}")
+            call("DELETE", f"/channels/{gn_ch}/messages/{x['message_id']}")
     admin("/admin/gamenight", {"action": "reset", "day": DAY})
     ids = ", ".join(str(i) for i in made["prompts"]) or "0"
     sql(
