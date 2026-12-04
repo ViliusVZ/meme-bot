@@ -1,27 +1,116 @@
-//! Port of `bot/test/flows.test.ts`: end-to-end flows against a real Postgres. WP4's part: rooms
-//! (one per game when two open at once, archived after 15 empty minutes, brought back for the next
-//! night) and the game list. WP3's part: polls (secret until all voted, take-backs, splits, private
-//! copies following the poll), the daily meme and votes, and the meme call-outs' shared bag. The
-//! rest is game night (WP5).
+//! Port of `bot/test/flows.test.ts` (WP5's part): game night from "are we playing?" to the start
+//! ping, secret ballots, reopen, split re-votes, latecomers, snoozes and private panels, against
+//! the test database with Discord stubbed. The rooms and games scenarios are WP4's; polls, the
+//! daily meme and votes, and the meme call-outs' shared bag are WP3's.
+
+mod gamenight_support;
 
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use app::alerts::Problem;
 use app::clock::Clock;
+use app::games::Games;
 use app::interactions::Interactions;
+use app::late::LateSlips;
 use app::memes::{Incoming, MemePosts, Memes, VoteResult};
 use app::polls::Polls;
-use app::roasts::Roasts;
-use app::games::Games;
 use app::presence::Presence;
-use app::testing::{ClockMode, Harness, Options, Stub, channel_exists, lobby_only, no_voice_state};
+use app::roasts::Roasts;
+use app::testing::{ClockMode, Harness, Options, Scenario, Stub, channel_exists, lobby_only, no_voice_state};
 use app::voice::{OpenOptions, Voice};
+use gamenight_support::{act_on, card, content, full, gn, night, posts, wall};
 use laravel::db;
+use serde_json::{Value, json};
 
 const DAY: &str = "2026-11-06";
 
-const WP5: &str = "WP5: game night";
+fn options() -> Options {
+    Options {
+        tables: vec![
+            "panels",
+            "game_night_votes",
+            "night_attendance",
+            "rooms",
+            "game_nights",
+            "chases",
+            "poll_votes",
+            "polls",
+            "votes",
+            "memes",
+            "games",
+            "roast_bags",
+            "settings",
+        ],
+        seed: Some("INSERT INTO games (name, emoji, added_at) VALUES ('R.E.P.O.', '📦', '2026-11-03'), ('Phasmophobia', '👻', '2026-11-03'), ('Palworld', '🐑', '2026-11-03')"),
+        discord: Some(Stub { first_id: 1000, routes: vec![no_voice_state(), lobby_only(), channel_exists()], ..Stub::default() }),
+        clock: ClockMode::At("2026-11-06T15:00:00Z"), // Friday 17:00 in Vilnius
+        ..Options::default()
+    }
+}
+
+/// `act(user, action, value)` on `DAY`.
+async fn act(s: &Scenario, user: &str, action: &str, value: Option<&str>) -> laravel::Result<()> {
+    act_on(s, DAY, user, action, value).await.map(|_| ())
+}
+
+fn w(s: &Scenario, d: i64, hour: i64, minute: i64) -> i64 {
+    wall(s, 2026, 11, d, hour, minute)
+}
+
+async fn at(s: &Scenario, sec: i64) {
+    s.set_time(&app::clock::iso(sec * 1000)).await;
+}
+
+fn bodies_with(s: &Scenario, needle: &str) -> usize {
+    posts(s).iter().filter(|p| p.body.as_ref().is_some_and(|b| b.to_string().contains(needle))).count()
+}
+
+fn content_with(s: &Scenario, needle: &str) -> usize {
+    posts(s).iter().filter(|p| content(p).contains(needle)).count()
+}
+
+async fn plays(game: &str) -> laravel::Result<i32> {
+    let g = game.to_owned();
+    let rows = db::query!("SELECT plays FROM games WHERE name = {g}::citext").select().await?;
+    Ok(rows.first().map(|r| r.try_get::<i32>("plays")).transpose()?.unwrap_or(0))
+}
+
+async fn count(table: &str) -> laravel::Result<i64> {
+    let rows = db::default_connection()?.query(sqlx::AssertSqlSafe(format!("SELECT count(*)::bigint AS n FROM {table}"))).select().await?;
+    rows[0].try_get("n")
+}
+
+async fn room(start: i64) -> laravel::Result<()> {
+    db::query!("INSERT INTO rooms (channel_id, game, day, created_at) VALUES ('room1', 'R.E.P.O.', {DAY}, {start})").insert().await?;
+    Ok(())
+}
+
+async fn slip(user: &str) -> laravel::Result<app::gamenight::ports::Attendance> {
+    let u = user.to_owned();
+    let rows = db::query!("SELECT state, eta, message_id FROM night_attendance WHERE day = {DAY} AND user_id = {u}").select().await?;
+    let r = rows.first().ok_or_else(|| std::io::Error::other(format!("no slip for {user}")))?;
+    Ok(app::gamenight::ports::Attendance { day: DAY.into(), user_id: user.into(), state: r.try_get("state")?, eta: r.try_get("eta")?, message_id: r.try_get("message_id")?, ..Default::default() })
+}
+
+fn sorted_users(c: &app::testing::Call) -> Vec<String> {
+    let mut u: Vec<String> = c.body.as_ref().and_then(|b| b["allowed_mentions"]["users"].as_array().cloned()).unwrap_or_default().iter().filter_map(|u| u.as_str().map(str::to_owned)).collect();
+    u.sort();
+    u
+}
+
+fn who(n: &app::gamenight::Night) -> Value {
+    n.roast.as_ref().map_or(Value::Null, |r| r["who"].clone())
+}
+
+fn roast_posts(s: &Scenario) -> Vec<app::testing::Call> {
+    posts(s).into_iter().filter(|p| content(p).starts_with('🔥')).collect()
+}
+
+async fn vote_rows() -> laravel::Result<Vec<(String, String)>> {
+    let rows = db::query!("SELECT user_id, choice FROM game_night_votes").select().await?;
+    rows.iter().map(|r| Ok((r.try_get("user_id")?, r.try_get("choice")?))).collect()
+}
 
 fn ours<T>(r: Result<T, Problem>) -> laravel::Result<T> {
     r.map_err(|e| laravel::Error::msg(e.detail().to_owned()))
@@ -40,27 +129,186 @@ fn pooled(id: &str, title: &str, published: &str, rank: f64) -> Incoming {
     Incoming { id: Some(id.into()), title: Some(title.into()), image: Some("i".into()), link: Some("l".into()), author: Some("u".into()), published: Some(published.into()), rank: Some(rank) }
 }
 
+/// Every scenario, dumped with `WP5_FULL`.
+async fn sc(h: &mut Harness, n: usize, name: &str, test: impl AsyncFnOnce(&Scenario) -> laravel::Result<()>) {
+    h.scenario(name, async |s| {
+        let r = test(s).await;
+        full(s, n).await?;
+        r
+    })
+    .await;
+}
+
 #[test]
 #[allow(clippy::too_many_lines)]
 fn flows() {
-    let options = Options {
-        tables: vec!["panels", "game_night_votes", "night_attendance", "rooms", "game_nights", "chases", "poll_votes", "polls", "votes", "memes", "games", "roast_bags", "settings"],
-        seed: Some("INSERT INTO games (name, emoji, added_at) VALUES ('R.E.P.O.', '📦', '2026-11-03'), ('Phasmophobia', '👻', '2026-11-03'), ('Palworld', '🐑', '2026-11-03')"),
-        discord: Some(Stub { first_id: 1000, routes: vec![no_voice_state(), lobby_only(), channel_exists()], ..Stub::default() }),
-        clock: ClockMode::At("2026-11-06T15:00:00Z"), // Friday 17:00 in Vilnius
-        ..Options::default()
-    };
-    Harness::run("flows.test.json", options, async |h| {
-        for name in [
-            "17:00 posts one card per day, however many times it runs",
-            "three people planning the same day at once: one card, and only whoever claimed it is in",
-            "the whole night: secret answers → game → time → locked in → started on the dot",
-            "a clash pings once, and never locks",
-            "a three-way split reveals the picks and stays open for a re-vote; two agreeing settles it",
-            "a split that never resolves: last call for everyone, then the night's off (nobody roasted)",
-        ] {
-            h.not_ported(name, WP5);
-        }
+    Harness::run("flows.test.json", options(), async |h| {
+        sc(h, 0, "17:00 posts one card per day, however many times it runs", async |s| {
+            s.race("two daily jobs at once; whether both get as far as posting depends on timing", &[("game_nights", &["message_id"])], true, true);
+            let g = gn(s).await;
+            let (a, b) = tokio::join!(g.start_night(None, false, None), g.start_night(None, false, None));
+            assert_eq!([a?, b?].iter().filter(|r| r.started()).count(), 1);
+            let deleted = s.calls().iter().filter(|c| c.method == "DELETE" && c.path.contains("/messages/")).count();
+            assert_eq!(posts(s).len() - deleted, 1);
+            assert!(night(DAY).await?.message_id.is_some());
+            let before = posts(s).len();
+            s.set_time("2026-11-06T16:00:00Z").await;
+            assert!(!g.start_night(None, false, None).await?.started());
+            assert_eq!(posts(s).len(), before);
+            Ok(())
+        })
+        .await;
+
+        sc(h, 1, "three people planning the same day at once: one card, and only whoever claimed it is in", async |s| {
+            let day = "2026-11-10";
+            s.race(
+                "three startNight calls at once; whichever claims the day first wins",
+                &[("game_nights", &["started_by", "message_id", "nudge_id"]), ("game_night_votes", &["user_id"])],
+                false,
+                true,
+            );
+            let g = gn(s).await;
+            let (a, b, c) = tokio::join!(g.start_night(Some("a"), true, Some(day)), g.start_night(Some("b"), true, Some(day)), g.start_night(Some("c"), true, Some(day)));
+            assert_eq!([a?, b?, c?].iter().filter(|r| r.started()).count(), 1);
+            let n = night(day).await?;
+            let yes = db::query!("SELECT user_id, choice FROM game_night_votes").select().await?;
+            let yes: Vec<(String, String)> = yes.iter().map(|r| Ok::<_, laravel::Error>((r.try_get("user_id")?, r.try_get("choice")?))).collect::<Result<_, _>>()?;
+            assert_eq!(yes, vec![(n.started_by.clone().unwrap_or_default(), "yes".to_owned())]);
+            assert_eq!(n.stage, "ask");
+            Ok(())
+        })
+        .await;
+
+        sc(h, 2, "the whole night: secret answers → game → time → locked in → started on the dot", async |s| {
+            let g = gn(s).await;
+            g.start_night(Some("a"), false, None).await?;
+            assert!(card(s, DAY, None).await?.contains("🤫 Secret until all three answer"));
+            act(s, "b", "yes", None).await?;
+            let mine = g.render_card(DAY, Some("b"), None).await?;
+            assert_eq!(mine["flags"].as_i64().unwrap_or(0) & 64, 64);
+            assert!(mine.to_string().contains("You're **in**"));
+            assert!(!mine.to_string().contains("Game night?"));
+            let buttons: Vec<Value> = mine["components"][0]["components"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter(|c| c["type"] == 1)
+                .flat_map(|r| r["components"].as_array().cloned().unwrap_or_default())
+                .collect();
+            let labels: Vec<&str> = buttons.iter().filter_map(|b| b["label"].as_str()).filter(|l| ["Yes, any time", "Maybe", "No"].contains(l)).collect();
+            assert_eq!(labels, ["Yes, any time", "Maybe", "No"]);
+            assert_eq!(g.render_card(DAY, None, None).await?["flags"].as_i64().unwrap_or(0) & 64, 0);
+            act(s, "c", "yes", None).await?;
+            assert_eq!(night(DAY).await?.stage, "game");
+
+            act(s, "a", "game", Some("R.E.P.O.")).await?;
+            assert!(!card(s, DAY, None).await?.contains("← <@a>"));
+            act(s, "b", "game", Some("R.E.P.O.")).await?;
+            assert_eq!(night(DAY).await?.stage, "game");
+            let a_copy = g.render_card(DAY, Some("a"), None).await?;
+            let select = a_copy["components"][0]["components"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .find(|c| c["type"] == 1 && c["components"][0]["type"] == 3)
+                .map(|c| c["components"][0].clone())
+                .unwrap_or_default();
+            let picked: Vec<&str> = select["options"].as_array().into_iter().flatten().filter(|o| o["default"] == true).filter_map(|o| o["value"].as_str()).collect();
+            assert_eq!(picked, ["R.E.P.O."]);
+            act(s, "c", "game", Some("Palworld")).await?;
+            let n = night(DAY).await?;
+            assert_eq!((n.stage.as_str(), n.game.as_deref()), ("time", Some("R.E.P.O.")));
+            assert!(card(s, DAY, None).await?.contains("R.E.P.O.** ← <@a> <@b>"));
+            assert!(content_with(s, "Everyone's voted") > 0);
+
+            let at19 = w(s, 6, 19, 0);
+            let at20 = w(s, 6, 20, 0);
+            act(s, "a", "time", Some(&at19.to_string())).await?;
+            act(s, "b", "time", Some(&at20.to_string())).await?;
+            act(s, "c", "until", Some("23:00")).await?;
+            act(s, "c", "time", Some(&at19.to_string())).await?;
+            let set = night(DAY).await?;
+            assert_eq!((set.stage.as_str(), set.start_at), ("set", Some(at20)));
+            assert!(set.event_id.is_some());
+            assert_eq!(set.event_end, Some(w(s, 6, 23, 0)));
+            assert_eq!(plays("R.E.P.O.").await?, 0);
+            assert!(card(s, DAY, None).await?.contains("Slowpoke of the night: <@b>"));
+
+            at(s, at20).await;
+            let before = posts(s).len();
+            let (x, y) = tokio::join!(g.maintain(), g.maintain());
+            assert_eq!([x?, y?].iter().filter(|r| r.get("reminded").is_some_and(|v| !v.is_null() && v != false)).count(), 1);
+            let pings = posts(s)[before..].iter().filter(|p| p.body.as_ref().is_some_and(|b| b.to_string().contains("starts now"))).count();
+            assert_eq!(pings, 1);
+            assert_eq!(count("rooms").await?, 1);
+            assert_eq!(plays("R.E.P.O.").await?, 1);
+            Ok(())
+        })
+        .await;
+
+        sc(h, 3, "a clash pings once, and never locks", async |s| {
+            gn(s).await.start_night(Some("a"), false, None).await?;
+            act(s, "b", "yes", None).await?;
+            act(s, "c", "yes", None).await?;
+            for u in ["a", "b", "c"] {
+                act(s, u, "game", Some("Palworld")).await?;
+            }
+            act(s, "a", "until", Some("20:30")).await?;
+            let at20 = w(s, 6, 20, 0).to_string();
+            act(s, "a", "time", Some(&w(s, 6, 19, 0).to_string())).await?;
+            act(s, "b", "time", Some(&at20)).await?;
+            act(s, "c", "time", Some(&at20)).await?;
+            assert_eq!(night(DAY).await?.stage, "time");
+            assert_eq!(bodies_with(s, "don't fit"), 1);
+            act(s, "c", "time", Some(&at20)).await?;
+            act(s, "c", "time", Some(&at20)).await?;
+            assert_eq!(bodies_with(s, "don't fit"), 1);
+            assert!(card(s, DAY, None).await?.contains("Doesn't fit yet"));
+            Ok(())
+        })
+        .await;
+
+        sc(h, 4, "a three-way split reveals the picks and stays open for a re-vote; two agreeing settles it", async |s| {
+            gn(s).await.start_night(Some("a"), false, None).await?;
+            act(s, "b", "yes", None).await?;
+            act(s, "c", "yes", None).await?;
+            act(s, "a", "game", Some("R.E.P.O.")).await?;
+            act(s, "b", "game", Some("Phasmophobia")).await?;
+            act(s, "c", "game", Some("Palworld")).await?;
+            assert_eq!(night(DAY).await?.stage, "game");
+            let c = card(s, DAY, None).await?;
+            assert!(c.contains("Split vote"));
+            assert!(c.contains("R.E.P.O.** ← <@a>"));
+            assert_eq!(content_with(s, "Split vote"), 1);
+            act(s, "c", "game", Some("Phasmophobia")).await?;
+            let n = night(DAY).await?;
+            assert_eq!((n.stage.as_str(), n.game.as_deref()), ("time", Some("Phasmophobia")));
+            Ok(())
+        })
+        .await;
+
+        sc(h, 5, "a split that never resolves: last call for everyone, then the night's off (nobody roasted)", async |s| {
+            let g = gn(s).await;
+            g.start_night(Some("a"), false, None).await?;
+            act(s, "b", "yes", None).await?;
+            act(s, "c", "yes", None).await?;
+            act(s, "a", "game", Some("R.E.P.O.")).await?;
+            act(s, "b", "game", Some("Phasmophobia")).await?;
+            act(s, "c", "game", Some("Palworld")).await?;
+            let opened = night(DAY).await?.stage_at.unwrap_or(0);
+            at(s, opened + 3 * 3600 - 20 * 60).await;
+            g.maintain().await?;
+            assert!(content_with(s, "Still split") > 0);
+            at(s, opened + 3 * 3600 + 60).await;
+            g.maintain().await?;
+            let n = night(DAY).await?;
+            assert_eq!((n.stage.as_str(), n.roast.clone()), ("off", None));
+            assert!(n.note.unwrap_or_default().contains("couldn't agree"));
+            Ok(())
+        })
+        .await;
+
+        // WP3's
         h.scenario("polls: secret until everyone's voted, then most votes wins; your answer is highlighted on your copy", async |s| {
             let polls = s.service::<Polls>().await;
             let id = polls.create("a", "Pizza?", "Yes\nNo").await?;
@@ -80,6 +328,7 @@ fn flows() {
             Ok(())
         })
         .await;
+        // WP3's
         h.scenario("polls: tapping your vote again takes it back; a split stays open until one answer leads", async |s| {
             let polls = s.service::<Polls>().await;
             let id = polls.create("a", "Where?", "A\nB\nC").await?;
@@ -97,28 +346,281 @@ fn flows() {
             Ok(())
         })
         .await;
+
+        sc(h, 8, "reopen starts the day over; reset wipes it", async |s| {
+            let g = gn(s).await;
+            g.start_night(Some("a"), false, None).await?;
+            act(s, "b", "yes", None).await?;
+            act(s, "c", "yes", None).await?;
+            assert_eq!(night(DAY).await?.stage, "game");
+            act(s, "c", "out", None).await?;
+            assert_eq!(night(DAY).await?.stage, "off");
+            act(s, "b", "reopen", None).await?;
+            let n = night(DAY).await?;
+            assert_eq!((n.stage.as_str(), n.started_by.as_deref()), ("ask", Some("b")));
+            assert_eq!(vote_rows().await?, vec![("b".to_owned(), "yes".to_owned())]);
+            assert_eq!(g.wipe_night(DAY).await?, serde_json::json!({ "reset": true }));
+            assert!(app::gamenight::store::night(DAY).await?.is_none());
+            Ok(())
+        })
+        .await;
+
+        sc(h, 9, "midnight closes an unfinished card; the roast waits for the morning", async |s| {
+            let g = gn(s).await;
+            g.start_night(Some("a"), false, None).await?;
+            s.set_time("2026-11-06T22:30:00Z").await;
+            assert_eq!(g.close_stale().await?, vec![DAY.to_owned()]);
+            let n = night(DAY).await?;
+            assert_eq!(n.stage, "off");
+            assert_eq!(who(&n), serde_json::json!({ "b": "ghost", "c": "ghost" }));
+            assert_eq!(n.roast_due, Some(app::clock::parse_ms("2026-11-07T07:30:00Z") / 1000));
+            assert!(g.due_roasts().await?.is_empty());
+            s.set_time("2026-11-07T07:31:00Z").await;
+            assert_eq!(g.due_roasts().await?, vec![DAY.to_owned()]);
+            assert!(g.due_roasts().await?.is_empty());
+            Ok(())
+        })
+        .await;
+
+        sc(h, 10, "a no stays secret until everyone's answered, then the night's off and the no-sayer is roasted", async |s| {
+            gn(s).await.start_night(Some("a"), false, None).await?;
+            act(s, "b", "no", None).await?;
+            assert_eq!(night(DAY).await?.stage, "ask");
+            let c = card(s, DAY, None).await?;
+            assert!(c.contains("🤫 Secret until all three answer"));
+            assert!(c.contains("vote by"));
+            act(s, "c", "yes", None).await?;
+            let n = night(DAY).await?;
+            assert_eq!((n.stage.as_str(), who(&n)), ("off", serde_json::json!({ "b": "no" })));
+            let r = roast_posts(s);
+            let first = content(&r[0]);
+            assert!(first.starts_with("🔥 **Tonight's game night is off** · <@b> ❌ said no\n> "), "{first}");
+            assert!(first.split_once("\n> ").is_some_and(|(_, l)| l.contains("<@b>")));
+            let mut users: Vec<String> = r[0].body.as_ref().and_then(|b| b["allowed_mentions"]["users"].as_array().cloned()).unwrap_or_default().iter().filter_map(|u| u.as_str().map(str::to_owned)).collect();
+            users.sort();
+            assert_eq!(users, ["a", "b", "c"]);
+            let c = card(s, DAY, None).await?;
+            assert!(c.contains("How everyone voted"));
+            assert!(c.contains("Reopen"));
+            Ok(())
+        })
+        .await;
+
+        sc(h, 11, "3 h after voting opens: last call at 2.5 h, then non-voters (and no-sayers) are roasted", async |s| {
+            let g = gn(s).await;
+            g.start_night(Some("a"), false, None).await?;
+            act(s, "b", "no", None).await?;
+            s.set_time("2026-11-06T17:29:00Z").await;
+            g.maintain().await?;
+            assert_eq!(content_with(s, "Last call"), 0);
+            s.set_time("2026-11-06T17:31:00Z").await;
+            g.maintain().await?;
+            let warn: Vec<String> = posts(s).iter().map(content).filter(|c| c.contains("Last call")).collect();
+            assert_eq!(warn.len(), 1);
+            assert!(warn[0].starts_with("<@c> ⏳ Last call: 29 min"), "{}", warn[0]);
+            g.maintain().await?;
+            assert_eq!(content_with(s, "Last call"), 1);
+            s.set_time("2026-11-06T18:00:00Z").await;
+            g.maintain().await?;
+            let n = night(DAY).await?;
+            assert_eq!((n.stage.as_str(), who(&n)), ("off", serde_json::json!({ "b": "no", "c": "ghost" })));
+            assert!(content(&roast_posts(s)[0]).contains("<@b> ❌ said no · <@c> 👻 didn't vote in time"));
+            Ok(())
+        })
+        .await;
+
+        sc(h, 12, "🤔 a maybe holds it for 2 h once everyone's answered, then the unsure get an hour to answer", async |s| {
+            let g = gn(s).await;
+            g.start_night(Some("a"), false, None).await?;
+            act(s, "c", "maybe", None).await?;
+            let n = night(DAY).await?;
+            assert_eq!((n.stage.as_str(), n.maybes, n.paused_until), ("ask", 0, None));
+            assert!(card(s, DAY, None).await?.contains("🤫 Secret until all three answer"));
+            assert!(card(s, DAY, Some("c")).await?.contains("You said **maybe**"));
+            act(s, "b", "yes", None).await?;
+            let n = night(DAY).await?;
+            let at19 = w(s, 6, 19, 0);
+            assert_eq!((n.stage.as_str(), n.maybes, n.paused_until), ("ask", 1, Some(at19)));
+            let c = card(s, DAY, None).await?;
+            assert!(c.contains("✅ <@a> any time · ✅ <@b> · 🤔 <@c>"));
+            assert!(c.contains("**On hold**"));
+            assert!(!c.contains("Vote by"));
+            let held = posts(s).into_iter().find(|p| content(p).contains("isn't sure yet")).expect("the hold");
+            assert!(content(&held).starts_with("🤔 <@c> isn't sure yet, so tonight is on hold until"));
+            assert_eq!(held.body.as_ref().map(|b| b["allowed_mentions"].clone()), Some(serde_json::json!({ "parse": [] })));
+
+            s.set_time("2026-11-06T16:59:00Z").await;
+            g.maintain().await?;
+            assert_eq!(night(DAY).await?.paused_until, Some(at19));
+            s.set_time("2026-11-06T17:00:00Z").await;
+            g.maintain().await?;
+            g.maintain().await?;
+            let n = night(DAY).await?;
+            assert_eq!((n.stage.as_str(), n.maybes, n.paused_until, n.stage_at), ("ask", 1, None, Some(at19)));
+            let again: Vec<_> = posts(s).into_iter().filter(|p| content(p).contains("Decision time")).collect();
+            assert_eq!(again.len(), 1);
+            assert!(content(&again[0]).starts_with("<@c> ⏰ Decision time: are you in tonight?"));
+            assert_eq!(again[0].body.as_ref().map(|b| b["allowed_mentions"]["users"].clone()), Some(serde_json::json!(["c"])));
+            let c = card(s, DAY, None).await?;
+            assert!(c.contains("✅ <@a> any time · ✅ <@b> · ⏳ <@c>"));
+            assert!(c.contains(&format!("Vote by <t:{}:t>", at19 + 3600)));
+            assert!(c.contains(&format!("gn:{DAY}:maybe")));
+            act(s, "c", "yes", None).await?;
+            assert_eq!(night(DAY).await?.stage, "game");
+            Ok(())
+        })
+        .await;
+
+        sc(h, 13, "🤔 a second maybe holds it 1 h more; then it's yes or no, and no answer gets you roasted", async |s| {
+            let g = gn(s).await;
+            g.start_night(Some("a"), false, None).await?;
+            act(s, "b", "yes", None).await?;
+            act(s, "c", "maybe", None).await?;
+            s.set_time("2026-11-06T17:00:00Z").await;
+            g.maintain().await?;
+            act(s, "c", "maybe", None).await?;
+            let n = night(DAY).await?;
+            assert_eq!((n.maybes, n.paused_until), (2, Some(w(s, 6, 20, 0))));
+            assert!(card(s, DAY, None).await?.contains("This is the last hold"));
+            s.set_time("2026-11-06T18:00:00Z").await;
+            g.maintain().await?;
+            assert!(posts(s).iter().any(|p| content(p).starts_with("<@c> ⏰ Final call")));
+            let c = card(s, DAY, None).await?;
+            assert!(c.contains("⏰ Final call! Game night?"));
+            let maybe = format!("gn:{DAY}:maybe");
+            assert!(!c.contains(&maybe));
+            assert!(!card(s, DAY, Some("c")).await?.contains(&maybe));
+            let r = act_on(s, DAY, "c", "maybe", None).await?;
+            assert!(r.notice.unwrap_or_default().contains("No more maybes"));
+            assert!(card(s, DAY, Some("c")).await?.contains("Final call: are you in tonight? No more maybes."));
+            s.set_time("2026-11-06T18:31:00Z").await;
+            g.maintain().await?;
+            let lc: Vec<String> = posts(s).iter().map(content).filter(|c| c.contains("Last call")).collect();
+            assert_eq!(lc.len(), 1);
+            assert!(lc[0].starts_with("<@c> ⏳ Last call: 29 min"));
+            s.set_time("2026-11-06T19:00:00Z").await;
+            g.maintain().await?;
+            let n = night(DAY).await?;
+            assert_eq!((n.stage.as_str(), who(&n)), ("off", serde_json::json!({ "c": "ghost" })));
+            Ok(())
+        })
+        .await;
+
+        sc(h, 14, "🤔 a no beats a maybe, also during a hold; reopening starts the holds over", async |s| {
+            gn(s).await.start_night(Some("a"), false, None).await?;
+            act(s, "c", "maybe", None).await?;
+            act(s, "b", "no", None).await?;
+            let n = night(DAY).await?;
+            assert_eq!((n.stage.as_str(), n.maybes, who(&n)), ("off", 0, serde_json::json!({ "b": "no" })));
+            assert!(card(s, DAY, None).await?.contains("🤔 <@c>"));
+            act(s, "a", "reopen", None).await?;
+            act(s, "b", "yes", None).await?;
+            act(s, "c", "maybe", None).await?;
+            assert_eq!(night(DAY).await?.maybes, 1);
+            act(s, "b", "no", None).await?;
+            let n = night(DAY).await?;
+            assert_eq!((n.stage.as_str(), n.paused_until, who(&n)), ("off", None, serde_json::json!({ "b": "no" })));
+            act(s, "a", "reopen", None).await?;
+            let n = night(DAY).await?;
+            assert_eq!((n.stage.as_str(), n.maybes, n.paused_until), ("ask", 0, None));
+            Ok(())
+        })
+        .await;
+
+        sc(h, 15, "🤔 a maybe who turns yes during the hold starts it right away; holds never end in the small hours", async |s| {
+            let g = gn(s).await;
+            g.start_night(Some("a"), false, None).await?;
+            act(s, "b", "yes", None).await?;
+            act(s, "c", "maybe", None).await?;
+            act(s, "c", "yes", None).await?;
+            let n = night(DAY).await?;
+            assert_eq!((n.stage.as_str(), n.paused_until), ("game", None));
+            s.set_time("2026-11-06T20:00:00Z").await;
+            let sat = "2026-11-07";
+            g.start_night(Some("a"), true, Some(sat)).await?;
+            let pending = std::sync::Arc::new(app::gamenight::Pending::default());
+            g.act(sat, "b", "yes", None, pending.clone()).await?;
+            g.act(sat, "c", "maybe", None, pending.clone()).await?;
+            pending.settle().await;
+            assert_eq!(night(sat).await?.paused_until, Some(w(s, 7, 9, 30)));
+            Ok(())
+        })
+        .await;
+
+        sc(h, 16, "game and time picks have the same deadline", async |s| {
+            let g = gn(s).await;
+            g.start_night(Some("a"), false, None).await?;
+            act(s, "b", "yes", None).await?;
+            act(s, "c", "yes", None).await?;
+            act(s, "a", "game", Some("Palworld")).await?;
+            s.set_time("2026-11-06T18:01:00Z").await;
+            g.maintain().await?;
+            assert_eq!(who(&night(DAY).await?), serde_json::json!({ "b": "ghost", "c": "ghost" }));
+            Ok(())
+        })
+        .await;
+
+        sc(h, 17, "all three out: the bot sulks alone", async |s| {
+            let g = gn(s).await;
+            g.start_night(None, false, None).await?;
+            s.set_time("2026-11-06T18:00:00Z").await;
+            g.maintain().await?;
+            let r = content(&roast_posts(s)[0]);
+            assert!(r.starts_with("🔥 **Nobody's in, so tonight's game night is off**\n> "), "{r}");
+            let trio: Vec<String> = ["a", "b", "c"].map(String::from).to_vec();
+            let pool = app::roasts::pool_for(&trio);
+            assert!(pool.lines.iter().any(|l| r.ends_with(&app::roasts::fill(l, &trio))));
+            Ok(())
+        })
+        .await;
+
+        sc(h, 18, "bailing with 🚪 gets you roasted, also after the night was locked in", async |s| {
+            gn(s).await.start_night(Some("a"), false, None).await?;
+            act(s, "b", "yes", None).await?;
+            act(s, "c", "yes", None).await?;
+            act(s, "b", "out", None).await?;
+            assert_eq!(who(&night(DAY).await?), serde_json::json!({ "b": "out" }));
+            assert!(content(&roast_posts(s)[0]).contains("<@b> 🚪 bailed"));
+            Ok(())
+        })
+        .await;
+
+        sc(h, 19, "deadlines: never in the small hours, and planned days get until noon on the day", async |s| {
+            let wn = app::gamenight::When { zone: s.config().timezone.clone(), now: gn(s).await.now() };
+            let at = |iso: &str| app::clock::parse_ms(iso) / 1000;
+            let d = |day: &str, opened: &str| app::gamenight::deadline_for(&wn, day, Some(at(opened)), None, 0);
+            assert_eq!(d(DAY, "2026-11-06T21:00:00Z"), at("2026-11-07T07:30:00Z"));
+            assert_eq!(d(DAY, "2026-11-06T15:00:00Z"), at("2026-11-06T18:00:00Z"));
+            assert_eq!(d(DAY, "2026-11-02T08:00:00Z"), at("2026-11-06T10:00:00Z"));
+            assert_eq!(d("2026-11-07", "2026-11-06T20:00:00Z"), at("2026-11-07T10:00:00Z"));
+            Ok(())
+        })
+        .await;
+
+        sc(h, 20, "reopening drops a roast still waiting for the morning", async |s| {
+            let g = gn(s).await;
+            g.start_night(Some("a"), false, None).await?;
+            s.set_time("2026-11-06T21:30:00Z").await;
+            g.maintain().await?;
+            let due = app::clock::parse_ms("2026-11-07T07:30:00Z") / 1000;
+            db::query!("UPDATE game_nights SET roasted_at = NULL, roast_due = {due}").update().await?;
+            act(s, "c", "reopen", None).await?;
+            let n = night(DAY).await?;
+            assert_eq!((n.stage.as_str(), n.roast.clone(), n.roast_due), ("ask", None, None));
+            Ok(())
+        })
+        .await;
+
         for name in [
-            "reopen starts the day over; reset wipes it",
-            "midnight closes an unfinished card; the roast waits for the morning",
-            "a no stays secret until everyone's answered, then the night's off and the no-sayer is roasted",
-            "3 h after voting opens: last call at 2.5 h, then non-voters (and no-sayers) are roasted",
-            "🤔 a maybe holds it for 2 h once everyone's answered, then the unsure get an hour to answer",
-            "🤔 a second maybe holds it 1 h more; then it's yes or no, and no answer gets you roasted",
-            "🤔 a no beats a maybe, also during a hold; reopening starts the holds over",
-            "🤔 a maybe who turns yes during the hold starts it right away; holds never end in the small hours",
-            "game and time picks have the same deadline",
-            "all three out: the bot sulks alone",
-            "bailing with 🚪 gets you roasted, also after the night was locked in",
-            "deadlines: never in the small hours, and planned days get until noon on the day",
-            "reopening drops a roast still waiting for the morning",
             "roast lines rotate: no repeats until the pool is used up",
             "roast rotation is shared: a line used on one person doesn't come up for another in the same cycle",
             "roast rotation: a full cycle, then a fresh one that doesn't open with the last line",
             "roast rotation survives edits: stale queue entries (old indices, removed lines) are dropped",
             "every line is unique within its family (rotation goes by the text)",
         ] {
-            h.not_ported(name, WP5);
+            h.not_ported(name, "WP5: next (roast bags through WP3's roasts)");
         }
+        // WP3's
         h.scenario("meme call-outs share one bag too", async |s| {
             let bag = s.service::<Roasts>().await;
             let trio = ["306836805825593344", "212567787896307713", "747902984003780651"];
@@ -131,8 +633,8 @@ fn flows() {
             Ok(())
         })
         .await;
-        h.not_ported("roast pools: personal lines join the right pools", WP5);
-
+        h.not_ported("roast pools: personal lines join the right pools", "WP5: next (roast bags through WP3's roasts)");
+        // WP4's
         h.scenario("rooms: one room per game even when two open at once; archived after 15 empty minutes", async |s| {
             let voice = s.service::<Voice>().await;
             s.race("two openRoom calls at once; which one's channel is kept depends on timing", &[("rooms", &["channel_id", "game", "created_by"])], true, false);
@@ -156,7 +658,27 @@ fn flows() {
         })
         .await;
 
-        h.not_ported("latecomers: pulled in from the Lobby once; a slip after 10 minutes otherwise", "WP5: late slips");
+        sc(h, 29, "latecomers: pulled in from the Lobby once; a slip after 10 minutes otherwise", async |s| {
+            let late = s.service::<LateSlips>().await;
+            let start = w(s, 6, 20, 0);
+            db::query!("INSERT INTO game_nights (day, stage, game, start_at, reminded, message_id) VALUES ({DAY}, 'set', 'R.E.P.O.', {start}, true, 'card')").insert().await?;
+            room(start).await?;
+            s.service::<Presence>().await.snapshot(&[("a".into(), Some("lobby".into()))]);
+            at(s, start + 60).await;
+            assert_eq!(Value::Object(late.watch().await?), json!({ "moved": ["a"] }));
+            assert!(s.calls().iter().any(|c| c.method == "PATCH" && c.path.ends_with("/members/a") && c.body.as_ref().is_some_and(|b| b["channel_id"] == "room1")));
+            at(s, start + 11 * 60).await;
+            s.service::<Presence>().await.update("a", Some("room1"));
+            assert_eq!(Value::Object(late.watch().await?), json!({ "slipped": ["b", "c"] }));
+            assert_eq!(Value::Object(late.watch().await?), json!({}));
+            late.act(DAY, "b", "b", "15").await?;
+            assert_eq!(slip("b").await?.state, "eta");
+            assert!(late.act(DAY, "b", "c", "out").await?.unwrap_or_default().contains("not your late slip"));
+            Ok(())
+        })
+        .await;
+
+        // WP3's
         h.scenario("memes: one daily per day even when posted twice at once; votes toggle; streaks", async |s| {
             let memes = s.service::<Memes>().await;
             let posts = s.service::<MemePosts>().await;
@@ -183,7 +705,7 @@ fn flows() {
             Ok(())
         })
         .await;
-
+        // WP4's
         h.scenario("games are case-insensitive, most played first", async |s| {
             let gs = s.service::<Games>().await;
             assert_eq!(gs.add("  phasmophobia ", "a").await?.as_deref(), Some("Phasmophobia"));
@@ -196,14 +718,77 @@ fn flows() {
         })
         .await;
 
-        for name in [
-            "all of us or none of us: a bail after the start calls the night off for everyone",
-            "the card's 🚪 after the start does the same",
-            "starting or planning by hand pings the other two; stage changes ping everyone",
-            "your copy: your own leave-by is 'You', and starts that clash with it are greyed out",
-        ] {
-            h.not_ported(name, WP5);
-        }
+        sc(h, 32, "all of us or none of us: a bail after the start calls the night off for everyone", async |s| {
+            let late = s.service::<LateSlips>().await;
+            let start = w(s, 6, 20, 0);
+            db::query!("INSERT INTO game_nights (day, stage, game, start_at, reminded, message_id, event_id) VALUES ({DAY}, 'set', 'R.E.P.O.', {start}, true, 'card', 'ev1')").insert().await?;
+            room(start).await?;
+            s.service::<Presence>().await.snapshot(&[]);
+            at(s, start + 11 * 60).await;
+            late.watch().await?;
+            let rows = db::query!("SELECT user_id, message_id FROM night_attendance").select().await?;
+            let slips: std::collections::HashMap<String, String> = rows.iter().map(|r| Ok::<_, laravel::Error>((r.try_get("user_id")?, r.try_get::<Option<String>>("message_id")?.unwrap_or_default()))).collect::<Result<_, _>>()?;
+            late.act(DAY, "b", "b", "out").await?;
+            let n = night(DAY).await?;
+            assert_eq!((n.stage.as_str(), who(&n)), ("off", json!({ "b": "out" })));
+            assert!(s.calls().iter().any(|c| c.method == "PATCH" && c.path.ends_with("/scheduled-events/ev1") && c.body.as_ref().is_some_and(|b| b["status"] == 3)));
+            let roast = roast_posts(s)[0].clone();
+            assert!(content(&roast).starts_with("🔥 **📦 R.E.P.O. tonight is off** · <@b> 🚪 bailed\n> "), "{}", content(&roast));
+            assert_eq!(sorted_users(&roast), ["a", "b", "c"]);
+            let edited = |id: &str| {
+                s.calls().into_iter().rfind(|c| c.method == "PATCH" && c.path.ends_with(&format!("/messages/{id}"))).and_then(|c| c.body).map(|b| b["components"][0]["content"].as_str().unwrap_or("").to_owned()).unwrap_or_default()
+            };
+            assert!(edited(&slips["a"]).contains("game night's off"));
+            assert!(edited(&slips["b"]).contains("<@b> bailed"));
+            assert!(late.act(DAY, "c", "c", "15").await?.unwrap_or_default().contains("Game night's off"));
+            Ok(())
+        })
+        .await;
+
+        sc(h, 33, "the card's 🚪 after the start does the same", async |s| {
+            let start = w(s, 6, 20, 0);
+            db::query!("INSERT INTO game_nights (day, stage, game, start_at, reminded, message_id) VALUES ({DAY}, 'set', 'R.E.P.O.', {start}, true, 'card')").insert().await?;
+            at(s, start + 5 * 60).await;
+            act(s, "c", "out", None).await?;
+            assert_eq!(who(&night(DAY).await?), json!({ "c": "out" }));
+            assert_eq!(roast_posts(s).len(), 1);
+            Ok(())
+        })
+        .await;
+
+        sc(h, 34, "starting or planning by hand pings the other two; stage changes ping everyone", async |s| {
+            gn(s).await.start_night(Some("a"), false, None).await?;
+            let start = posts(s).into_iter().map(|p| content(&p)).find(|c| c.contains("wants to play")).unwrap_or_default();
+            assert_eq!(start, "<@b> <@c> 🎮 <@a> wants to play tonight! Are you in? ⬆️");
+            act(s, "b", "yes", None).await?;
+            act(s, "c", "yes", None).await?;
+            let next = posts(s).into_iter().map(|p| content(&p)).find(|c| c.contains("Everyone's in")).unwrap_or_default();
+            assert!(next.starts_with("<@a> <@b> <@c>"));
+            Ok(())
+        })
+        .await;
+
+        sc(h, 35, "your copy: your own leave-by is 'You', and starts that clash with it are greyed out", async |s| {
+            let g = gn(s).await;
+            g.start_night(Some("a"), false, None).await?;
+            act(s, "b", "yes", None).await?;
+            act(s, "c", "yes", None).await?;
+            for u in ["a", "b", "c"] {
+                act(s, u, "game", Some("Palworld")).await?;
+            }
+            act(s, "a", "until", Some("20:30")).await?;
+            let mine = g.render_card(DAY, Some("a"), None).await?;
+            assert!(mine.to_string().contains("You have to leave by **20:30**"));
+            assert!(card(s, DAY, Some("b")).await?.contains("Someone has to leave by"));
+            let buttons: Vec<Value> = mine["components"][0]["components"].as_array().into_iter().flatten().filter(|c| c["type"] == 1).flat_map(|r| r["components"].as_array().cloned().unwrap_or_default()).collect();
+            let t = |hm: &str| buttons.iter().find(|b| b["label"] == hm).cloned().unwrap_or_default();
+            assert!(t("19:00").get("disabled").is_none());
+            assert_eq!(t("20:00")["disabled"], true);
+            Ok(())
+        })
+        .await;
+
+        // WP3's
         h.scenario("polls: one vote can't be closed into a decision", async |s| {
             let polls = s.service::<Polls>().await;
             let id = polls.create("a", "Q?", "A\nB").await?;
@@ -215,23 +800,187 @@ fn flows() {
             Ok(())
         })
         .await;
+
+        sc(h, 37, "⏰ running late before the start: we wait, so the start moves to the latest ETA (and back)", async |s| {
+            let g = gn(s).await;
+            let start = w(s, 6, 20, 0);
+            let end = start + 3 * 3600;
+            db::query!("INSERT INTO game_nights (day, stage, game, start_at, message_id, event_id, event_end) VALUES ({DAY}, 'set', 'R.E.P.O.', {start}, 'card', 'ev1', {end})").insert().await?;
+            let leave = (start + 75 * 60).to_string();
+            let now = app::clock::iso(g.now() * 1000);
+            db::query!("INSERT INTO game_night_votes (day, stage, user_id, choice, voted_at) VALUES ({DAY}, 'until', 'c', {leave}, {now})").insert().await?;
+            at(s, start - 15 * 60).await;
+            let c = card(s, DAY, None).await?;
+            assert!(c.contains("Running late?"));
+            assert!(c.contains(&format!("gn:{DAY}:late:15")));
+
+            let r = act_on(s, DAY, "a", "late", Some("15")).await?;
+            assert!(r.notice.unwrap_or_default().contains("start moved to **20:15**"));
+            let n = night(DAY).await?;
+            assert_eq!((n.start_at, n.planned_start), (Some(start + 15 * 60), Some(start)));
+            let moved = posts(s).pop().expect("a post");
+            assert!(content(&moved).contains("<@a> is running 15 min late, so we start at **20:15**"));
+            assert!(!content(&moved).contains("⚠️"));
+            assert_eq!(moved.body.as_ref().map(|b| b["allowed_mentions"]["users"].clone()), Some(json!(["b", "c"])));
+            let ev = s.calls().into_iter().rfind(|c| c.method == "PATCH" && c.path.ends_with("/scheduled-events/ev1")).expect("the event");
+            assert_eq!(ev.body.as_ref().map(|b| b["scheduled_start_time"].clone()), Some(json!(app::clock::iso((start + 15 * 60) * 1000))));
+
+            act(s, "b", "late", Some("30")).await?;
+            assert_eq!(night(DAY).await?.start_at, Some(start + 30 * 60));
+            assert!(content(&posts(s).pop().expect("a post")).contains("⚠️ That leaves 45 min before <@c> has to leave"));
+            assert!(card(s, DAY, None).await?.contains("⏰ Running late: <@a> +15 min · <@b> +30 min · start moved from 20:00"));
+
+            let before = posts(s).len();
+            let r = act_on(s, DAY, "c", "late", Some("5")).await?;
+            assert!(r.notice.unwrap_or_default().contains("start stays at **20:30**"));
+            assert_eq!(posts(s).len(), before);
+
+            let r = act_on(s, DAY, "b", "late", Some("30")).await?;
+            assert!(r.notice.unwrap_or_default().contains("Taken back"));
+            assert_eq!(night(DAY).await?.start_at, Some(start + 15 * 60));
+            assert!(content(&posts(s).pop().expect("a post")).contains("<@b> will be on time after all"));
+
+            at(s, start).await;
+            assert!(g.maintain().await?.get("reminded").is_none());
+            at(s, start + 15 * 60).await;
+            assert_eq!(g.maintain().await?.get("reminded"), Some(&json!(DAY)));
+            Ok(())
+        })
+        .await;
+
+        sc(h, 38, "⏰ after the start it's an ETA on your slip; said-late people who still don't show get a slip", async |s| {
+            let late = s.service::<LateSlips>().await;
+            let start = w(s, 6, 20, 0);
+            db::query!("INSERT INTO game_nights (day, stage, game, start_at, reminded, message_id) VALUES ({DAY}, 'set', 'R.E.P.O.', {start}, true, 'card')").insert().await?;
+            room(start).await?;
+            s.service::<Presence>().await.snapshot(&[("a".into(), Some("room1".into()))]);
+            at(s, start + 3 * 60).await;
+            let r = act_on(s, DAY, "b", "late", Some("15")).await?;
+            assert!(r.notice.unwrap_or_default().contains("ETA"));
+            let b = slip("b").await?;
+            assert_eq!((b.state.as_str(), b.eta, b.message_id.is_some()), ("eta", Some(start + 18 * 60), true));
+            assert!(card(s, DAY, None).await?.contains("Tap your ETA"));
+            assert!(act_on(s, DAY, "a", "late", Some("5")).await?.notice.unwrap_or_default().contains("already here"));
+
+            let eta = start + 5 * 60;
+            db::query!("INSERT INTO night_attendance (day, user_id, state, eta) VALUES ({DAY}, 'c', 'eta', {eta})").insert().await?;
+            at(s, start + 14 * 60).await;
+            assert_eq!(Value::Object(late.watch().await?), json!({ "arrived": ["a"] }));
+            at(s, start + 15 * 60).await;
+            assert_eq!(Value::Object(late.watch().await?), json!({ "slipped": ["c"] }));
+            assert_eq!(slip("c").await?.state, "late");
+            Ok(())
+        })
+        .await;
+
+        sc(h, 39, "⏰ late only makes sense on a locked-in night", async |s| {
+            gn(s).await.start_night(Some("a"), false, None).await?;
+            assert!(act_on(s, DAY, "b", "late", Some("15")).await?.notice.unwrap_or_default().contains("Nothing's locked in yet"));
+            Ok(())
+        })
+        .await;
+
+        sc(h, 40, "weekends: the daily card goes out at 14:00 on Saturday and Sunday, 17:00 on weekdays", async |s| {
+            let c = s.config().clone();
+            let hours: Vec<f64> = ["2026-11-06", "2026-11-07", "2026-11-08", "2026-11-09"].iter().map(|d| app::localtime::poll_hour_of(d, c.game_poll_hour, c.game_poll_hour_weekend)).collect();
+            assert_eq!(hours, [17.0, 14.0, 14.0, 17.0]);
+            let g = gn(s).await;
+            s.set_time("2026-11-07T12:00:00Z").await;
+            let r = g.start_night(None, false, None).await?.to_json();
+            assert_eq!((r["started"].clone(), r["day"].clone()), (json!(true), json!("2026-11-07")));
+            s.set_time("2026-11-09T12:00:00Z").await;
+            assert_eq!(g.start_night(None, false, None).await?.to_json(), json!({ "skipped": "not poll hour" }));
+            Ok(())
+        })
+        .await;
+
         for name in [
-            "⏰ running late before the start: we wait, so the start moves to the latest ETA (and back)",
-            "⏰ after the start it's an ETA on your slip; said-late people who still don't show get a slip",
-            "⏰ late only makes sense on a locked-in night",
-            "weekends: the daily card goes out at 14:00 on Saturday and Sunday, 17:00 on weekdays",
             "😴 snooze: no automatic cards until it runs out; starting by hand still works; wake ends it early",
             "😴 a week, counted from the next card due",
-            "a tap on an out-of-date copy says what changed; the card follows the start",
-            "⏰ edge cases: a take-back after the planned time starts it now; late-sayers get the usual grace",
-            "⏰ a start moved after the timer looked doesn't get claimed at the old time",
-            "😴 during the poll hour, a card not posted yet still counts as today's",
+        ] {
+            h.not_ported(name, "WP5: next (snooze through WP3's Snoozes)");
+        }
+
+        sc(h, 43, "a tap on an out-of-date copy says what changed; the card follows the start", async |s| {
+            let g = gn(s).await;
+            g.start_night(Some("a"), false, None).await?;
+            for u in ["b", "c"] {
+                act(s, u, "yes", None).await?;
+            }
+            for u in ["a", "b", "c"] {
+                act(s, u, "game", Some("Palworld")).await?;
+            }
+            assert_eq!(act_on(s, DAY, "a", "game", Some("R.E.P.O.")).await?.notice.as_deref(), Some("The game's already picked: **Palworld** 🎮"));
+            assert!(act_on(s, DAY, "b", "no", None).await?.notice.unwrap_or_default().contains("past that step"));
+            let at20 = w(s, 6, 20, 0);
+            for u in ["a", "b", "c"] {
+                act(s, u, "time", Some(&at20.to_string())).await?;
+            }
+            assert!(act_on(s, DAY, "a", "time", Some(&at20.to_string())).await?.notice.unwrap_or_default().contains("The time's already set: **20:00**"));
+            assert!(card(s, DAY, None).await?.contains("we wait for you"));
+            at(s, at20).await;
+            g.maintain().await?;
+            let card_id = night(DAY).await?.message_id.unwrap_or_default();
+            let last = s.calls().into_iter().rfind(|c| c.method == "PATCH" && c.path.ends_with(&format!("/messages/{card_id}"))).expect("the card");
+            assert!(last.body.map(|b| b.to_string()).unwrap_or_default().contains("Tap your ETA"));
+            Ok(())
+        })
+        .await;
+
+        sc(h, 44, "⏰ edge cases: a take-back after the planned time starts it now; late-sayers get the usual grace", async |s| {
+            let g = gn(s).await;
+            let late = s.service::<LateSlips>().await;
+            let start = w(s, 6, 20, 0);
+            db::query!("INSERT INTO game_nights (day, stage, game, start_at, message_id) VALUES ({DAY}, 'set', 'R.E.P.O.', {start}, 'card')").insert().await?;
+            at(s, start - 5 * 60).await;
+            act(s, "a", "late", Some("60")).await?;
+            act(s, "b", "late", Some("5")).await?;
+            assert_eq!(night(DAY).await?.start_at, Some(start + 3600));
+            at(s, start + 40 * 60).await;
+            act(s, "a", "late", Some("60")).await?;
+            let n = night(DAY).await?;
+            let begun = n.start_at.unwrap_or(0);
+            assert_eq!(begun, start + 41 * 60);
+            at(s, begun).await;
+            assert_eq!(g.maintain().await?.get("reminded"), Some(&json!(DAY)));
+            db::query!("INSERT INTO rooms (channel_id, game, day, created_at) VALUES ('room1', 'R.E.P.O.', {DAY}, {begun})").insert().await?;
+            s.service::<Presence>().await.snapshot(&[]);
+            at(s, begun + 5 * 60).await;
+            let slipped = |m: &serde_json::Map<String, Value>| m.get("slipped").and_then(Value::as_array).cloned().unwrap_or_default();
+            assert!(!slipped(&late.watch().await?).contains(&json!("b")));
+            at(s, begun + 10 * 60).await;
+            assert!(slipped(&late.watch().await?).contains(&json!("b")));
+            Ok(())
+        })
+        .await;
+
+        sc(h, 45, "⏰ a start moved after the timer looked doesn't get claimed at the old time", async |s| {
+            use app::scheduler::{StandDown, Starts, Upcoming};
+            let g = gn(s).await;
+            let start = w(s, 6, 20, 0);
+            db::query!("INSERT INTO game_nights (day, stage, game, start_at, message_id) VALUES ({DAY}, 'set', 'R.E.P.O.', {start}, 'card')").insert().await?;
+            let stale = Upcoming { day: DAY.into(), start_at: start, game: "R.E.P.O.".into() };
+            let later = start + 900;
+            db::query!("UPDATE game_nights SET start_at = {later}").update().await?;
+            at(s, start).await;
+            g.maintain().await?;
+            assert!(!night(DAY).await?.reminded);
+            let starts = s.service::<dyn Starts>().await;
+            assert!(!starts.start_on_time(stale, StandDown::never()).await.map_err(|e| std::io::Error::other(format!("{e:?}")))?);
+            assert!(!night(DAY).await?.reminded);
+            Ok(())
+        })
+        .await;
+
+        h.not_ported("😴 during the poll hour, a card not posted yet still counts as today's", "WP5: next (snooze through WP3's Snoozes)");
+        for name in [
             "private panels follow the card: one person's vote moves everyone's open panel on",
             "a tap on your own panel keeps its note when the panels sync",
             "panels past Discord's 15 minutes, or dismissed, are let go",
         ] {
-            h.not_ported(name, WP5);
+            h.not_ported(name, "WP5: next (taps through WP3's router and panels)");
         }
+        // WP3's
         h.scenario("private poll copies follow the poll too: once it's decided, everyone's copy shows the result", async |s| {
             let polls = s.service::<Polls>().await;
             let x: Arc<Interactions> = s.service::<Interactions>().await.into();
@@ -259,14 +1008,71 @@ fn flows() {
             Ok(())
         })
         .await;
-        for name in [
-            "😴 asked ahead: the last snoozed day sleeps, the day it runs out is back",
-            "a nudge someone deleted by hand doesn't stop the next one",
-            "start times stay secret until everyone has picked",
-            "🏁 the leave-by box comes filled in with your current one",
-            "⏰ a later start moves the Discord event, and its new end is remembered",
-        ] {
-            h.not_ported(name, WP5);
-        }
+        h.not_ported("😴 asked ahead: the last snoozed day sleeps, the day it runs out is back", "WP5: next (snooze through WP3's Snoozes)");
+
+        sc(h, 52, "a nudge someone deleted by hand doesn't stop the next one", async |s| {
+            gn(s).await.start_night(Some("a"), false, None).await?;
+            let first = night(DAY).await?.nudge_id.expect("a nudge");
+            let gone = format!("/channels/gn/messages/{first}");
+            s.answer_with(move |c| (c.method == "DELETE" && c.path == gone).then(|| app::testing::Reply::status(404, json!({ "message": "Unknown Message", "code": 10008 }))));
+            for u in ["b", "c"] {
+                act(s, u, "yes", None).await?;
+            }
+            let n = night(DAY).await?;
+            assert_eq!(n.stage, "game");
+            assert!(n.nudge_id.is_some());
+            assert_ne!(n.nudge_id.as_deref(), Some(first.as_str()));
+            assert!(content(&posts(s).pop().expect("a post")).contains("Everyone's in! What are we playing?"));
+            Ok(())
+        })
+        .await;
+
+        sc(h, 53, "start times stay secret until everyone has picked", async |s| {
+            gn(s).await.start_night(Some("a"), false, None).await?;
+            for u in ["b", "c"] {
+                act(s, u, "yes", None).await?;
+            }
+            for u in ["a", "b", "c"] {
+                act(s, u, "game", Some("Palworld")).await?;
+            }
+            assert_eq!(night(DAY).await?.stage, "time");
+            act(s, "a", "time", Some(&w(s, 6, 20, 0).to_string())).await?;
+            let c = card(s, DAY, None).await?;
+            assert!(c.contains("🗳️ <@a>"));
+            assert!(!c.contains("from **20:00**"));
+            assert!(c.contains("Picks stay secret"));
+            Ok(())
+        })
+        .await;
+
+        sc(h, 54, "🏁 the leave-by box comes filled in with your current one", async |s| {
+            let g = gn(s).await;
+            g.start_night(Some("a"), false, None).await?;
+            for u in ["b", "c"] {
+                act(s, u, "yes", None).await?;
+            }
+            for u in ["a", "b", "c"] {
+                act(s, u, "game", Some("Palworld")).await?;
+            }
+            act(s, "b", "until", Some("22:30")).await?;
+            assert!(g.leave_by_modal(DAY, "b").await?.to_string().contains(r#""value":"22:30""#));
+            assert!(!g.leave_by_modal(DAY, "c").await?.to_string().contains(r#""value":""#));
+            Ok(())
+        })
+        .await;
+
+        sc(h, 55, "⏰ a later start moves the Discord event, and its new end is remembered", async |s| {
+            let start = w(s, 6, 20, 0);
+            let end = start + 600;
+            db::query!("INSERT INTO game_nights (day, stage, game, start_at, message_id, event_id, event_end) VALUES ({DAY}, 'set', 'R.E.P.O.', {start}, 'card', 'ev1', {end})").insert().await?;
+            act(s, "b", "late", Some("30")).await?;
+            let moved = start + 1800;
+            let ev = s.calls().into_iter().find(|c| c.method == "PATCH" && c.path.ends_with("/scheduled-events/ev1")).expect("the event");
+            assert_eq!(ev.body, Some(json!({ "scheduled_start_time": app::clock::iso(moved * 1000), "scheduled_end_time": app::clock::iso((moved + 900) * 1000) })));
+            let n = night(DAY).await?;
+            assert_eq!((n.start_at, n.event_end), (Some(moved), Some(moved + 900)));
+            Ok(())
+        })
+        .await;
     });
 }

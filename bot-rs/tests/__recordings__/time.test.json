@@ -20,81 +20,55 @@
   "db": {}
  },
  "time stage at 14:00 → afternoon presets": {
-  "calls": [
-   "-- not ported --"
-  ],
+  "calls": [],
   "db": {}
  },
  "time stage at 17:00 → evening presets": {
-  "calls": [
-   "-- not ported --"
-  ],
+  "calls": [],
   "db": {}
  },
  "time stage at 17:20 → starts at 18:30": {
-  "calls": [
-   "-- not ported --"
-  ],
+  "calls": [],
   "db": {}
  },
  "passed presets disappear": {
-  "calls": [
-   "-- not ported --"
-  ],
+  "calls": [],
   "db": {}
  },
  "too few left → regenerated from now": {
-  "calls": [
-   "-- not ported --"
-  ],
+  "calls": [],
   "db": {}
  },
  "custom votes are offered as buttons": {
-  "calls": [
-   "-- not ported --"
-  ],
+  "calls": [],
   "db": {}
  },
  "late night → after-midnight presets": {
-  "calls": [
-   "-- not ported --"
-  ],
+  "calls": [],
   "db": {}
  },
  "parse 20:30 / 2030 / 20.30 / 20h30 / 20": {
-  "calls": [
-   "-- not ported --"
-  ],
+  "calls": [],
   "db": {}
  },
  "parse rejects nonsense and past": {
-  "calls": [
-   "-- not ported --"
-  ],
+  "calls": [],
   "db": {}
  },
  "parse 01:00 late at night means after midnight": {
-  "calls": [
-   "-- not ported --"
-  ],
+  "calls": [],
   "db": {}
  },
  "parse respects summer time": {
-  "calls": [
-   "-- not ported --"
-  ],
+  "calls": [],
   "db": {}
  },
  "planned day → that day's 16:00-21:00": {
-  "calls": [
-   "-- not ported --"
-  ],
+  "calls": [],
   "db": {}
  },
  "custom time on a planned day": {
-  "calls": [
-   "-- not ported --"
-  ],
+  "calls": [],
   "db": {}
  },
  "weekday names": {
@@ -102,69 +76,47 @@
   "db": {}
  },
  "every voted time keeps a button, even with many custom picks": {
-  "calls": [
-   "-- not ported --"
-  ],
+  "calls": [],
   "db": {}
  },
  "no leave-by: start at the latest pick": {
-  "calls": [
-   "-- not ported --"
-  ],
+  "calls": [],
   "db": {}
  },
  "leave-by with room to play: fits, ends at the earliest leave-by": {
-  "calls": [
-   "-- not ported --"
-  ],
+  "calls": [],
   "db": {}
  },
  "exactly one hour together is enough": {
-  "calls": [
-   "-- not ported --"
-  ],
+  "calls": [],
   "db": {}
  },
  "under an hour together is a clash naming who and when": {
-  "calls": [
-   "-- not ported --"
-  ],
+  "calls": [],
   "db": {}
  },
  "leaving before the start is a clash": {
-  "calls": [
-   "-- not ported --"
-  ],
+  "calls": [],
   "db": {}
  },
  "the earliest leave-by is the one that matters": {
-  "calls": [
-   "-- not ported --"
-  ],
+  "calls": [],
   "db": {}
  },
  "several late starters are all named": {
-  "calls": [
-   "-- not ported --"
-  ],
+  "calls": [],
   "db": {}
  },
  "partial picks: not ready, but an early clash warning shows": {
-  "calls": [
-   "-- not ported --"
-  ],
+  "calls": [],
   "db": {}
  },
  "no picks yet: nothing to clash": {
-  "calls": [
-   "-- not ported --"
-  ],
+  "calls": [],
   "db": {}
  },
  "passed picks are bumped to `soonest`, and that can clash": {
-  "calls": [
-   "-- not ported --"
-  ],
+  "calls": [],
   "db": {}
  },
  "ask/game cards close at midnight": {
@@ -180,9 +132,7 @@
   "db": {}
  },
  "after-midnight custom time on DST-end night stays a wall-clock time": {
-  "calls": [
-   "-- not ported --"
-  ],
+  "calls": [],
   "db": {}
  }
 }

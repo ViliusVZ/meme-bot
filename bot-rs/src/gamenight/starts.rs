@@ -111,7 +111,7 @@ impl GameNight {
         }
         // a night counts as played once it actually starts
         let game = n.game.clone().unwrap_or_default();
-        if let Err(e) = db::query!("UPDATE games SET plays = plays + 1 WHERE name = {game}").update().await {
+        if let Err(e) = db::query!("UPDATE games SET plays = plays + 1 WHERE name = {game}::citext").update().await {
             self.failed("counting the night as played", &e.into(), &[&day]);
         }
         // already playing it unplanned today? Then that session is this night now, counted once
@@ -145,23 +145,31 @@ impl GameNight {
         if let Some(ms) = at {
             self.sleep_until(ms).await;
         }
-        // external events don't go live on their own (made live alongside the moves)
-        let live = n.event_id.clone().map(|ev| {
-            let me = self.clone();
-            laravel::task::spawn(crate::config::Overrides::current().scope(async move {
-                if let Err(e) = me.discord().edit_event(&ev, json!({ "status": 2 })).await {
-                    me.log_info(&format!("event start {}", super::Fault::from(e).text()));
-                }
-            }))
-        });
+        // external events don't go live on their own (made live alongside the moves; forked
+        // "immediately" in Node, so its PATCH goes out first: polled first here)
+        let live = async {
+            if let Some(ev) = &n.event_id
+                && let Err(e) = self.discord().edit_event(ev, json!({ "status": 2 })).await
+            {
+                self.log_info(&format!("event start {}", super::Fault::from(e).text()));
+            }
+        };
+        let gathered = async {
+            match &room {
+                Some(r) => Some(self.ports().rooms.bring_in(&r.channel_id).await),
+                None => None,
+            }
+        };
+        let ((), gathered) = tokio::join!(live, gathered);
         let mut moved: Vec<String> = Vec::new();
         if let Some(r) = &room {
-            match self.ports().rooms.bring_in(&r.channel_id).await {
-                Ok((m, a)) => {
+            match gathered {
+                Some(Ok((m, a))) => {
                     moved = m;
                     already = a;
                 }
-                Err(e) => self.failed("moving people from the Lobby", &e, &[&n.day]),
+                Some(Err(e)) => self.failed("moving people from the Lobby", &e, &[&n.day]),
+                None => {}
             }
             // everyone in the room counts as arrived, on the second
             let here: Vec<String> = ps.iter().filter(|p| moved.contains(p) || already.contains(p)).cloned().collect();
@@ -171,9 +179,6 @@ impl GameNight {
                 r.channel_id,
                 if moved.is_empty() { String::new() } else { format!(" (moved {} from the Lobby)", moved.iter().map(|m| mention(m)).collect::<Vec<_>>().join(" ")) }
             );
-        }
-        if let Some(h) = live {
-            let _ = h.await;
         }
         let reference = reply_to(n.message_id.as_deref());
         let to_room = room.as_ref().map_or(String::new(), |r| format!(" → <#{}>", r.channel_id));
