@@ -86,6 +86,23 @@ pub fn no_voice_state() -> Route {
     })
 }
 
+/// `routes.lobbyOnly`: the guild's channels are only the Lobby.
+#[must_use]
+pub fn lobby_only() -> Route {
+    Arc::new(|c: &Call| {
+        (c.path.ends_with("/channels") && c.method == "GET").then(|| Reply::json(json!([{ "id": "lobby", "type": 2, "parent_id": "voice", "position": 0, "name": "Lobby" }])))
+    })
+}
+
+/// `routes.channelExists`: GET /channels/<id> finds the channel.
+#[must_use]
+pub fn channel_exists() -> Route {
+    Arc::new(|c: &Call| {
+        let id = c.path.strip_prefix("/channels/")?;
+        (c.method == "GET" && !id.is_empty() && id.chars().all(|ch| ch.is_ascii_digit())).then(|| Reply::json(json!({ "id": id })))
+    })
+}
+
 #[derive(Default)]
 struct State {
     calls: Vec<Call>,

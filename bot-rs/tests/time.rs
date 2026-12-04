@@ -1,8 +1,9 @@
 //! Port of `bot/test/time.test.ts`: the local-time arithmetic (localtime.ts). The scenarios about
-//! game-night times (`timeOptionsFor`, `parseTimeFor`, `fit`) and `Nights.isOver` belong to the
-//! packages that port those modules.
+//! game-night times (`timeOptionsFor`, `parseTimeFor`, `fit`) belong to WP5; `Nights.isOver` is
+//! WP4's (nights.rs).
 
 use app::localtime::{LocalTime, local_at, wall_to_unix_in, weekday_of};
+use app::nights::Nights;
 use app::testing::{ClockMode, Harness, Options};
 
 const ZONE: &str = "Europe/Vilnius";
@@ -16,7 +17,6 @@ fn local(iso: &str) -> app::localtime::Local {
 }
 
 const GAMENIGHT: &str = "WP5: gamenight.ts (timeOptionsFor, parseTimeFor, fit)";
-const NIGHTS: &str = "WP4: nights.ts (Nights.isOver)";
 
 #[test]
 fn time() {
@@ -93,9 +93,33 @@ fn time() {
         ] {
             h.not_ported(name, GAMENIGHT);
         }
-        for name in ["ask/game cards close at midnight", "time cards stay open after midnight for 🌙 starts", "today's and future cards are never over"] {
-            h.not_ported(name, NIGHTS);
-        }
+        h.scenario("ask/game cards close at midnight", async |s| {
+            s.set_time("2026-11-03T22:05:00Z").await; // 00:05 local on the 4th
+            let n = s.service::<Nights>().await;
+            assert!(n.is_over("2026-11-03", "ask"));
+            assert!(n.is_over("2026-11-03", "game"));
+            Ok(())
+        })
+        .await;
+        h.scenario("time cards stay open after midnight for 🌙 starts", async |s| {
+            let n = s.service::<Nights>().await;
+            s.set_time("2026-11-03T22:05:00Z").await; // 00:05 local
+            assert!(!n.is_over("2026-11-03", "time"));
+            s.set_time("2026-11-04T03:59:00Z").await; // 05:59 local
+            assert!(!n.is_over("2026-11-03", "time"));
+            s.set_time("2026-11-04T04:00:00Z").await; // 06:00 local
+            assert!(n.is_over("2026-11-03", "time"));
+            Ok(())
+        })
+        .await;
+        h.scenario("today's and future cards are never over", async |s| {
+            s.set_time("2026-11-03T21:59:00Z").await; // 23:59 local
+            let n = s.service::<Nights>().await;
+            assert!(!n.is_over("2026-11-03", "ask"));
+            assert!(!n.is_over("2026-11-09", "time"));
+            Ok(())
+        })
+        .await;
         h.not_ported("after-midnight custom time on DST-end night stays a wall-clock time", GAMENIGHT);
     });
 }

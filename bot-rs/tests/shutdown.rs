@@ -167,7 +167,7 @@ async fn the_apps_layer_builds_complete_with_test_config() {
         let _ = app.resolve::<app::scheduler::Ticker>().await;
         let _ = app.resolve::<app::live::Live>().await;
         let jobs = app.resolve::<app::jobs::Jobs>().await;
-        assert_eq!(jobs.names(), ["refill", "wow-news", "downtime", "gateway"]); // WP7: refill, wow-news, downtime
+        assert_eq!(jobs.names(), ["refill", "rooms", "wow-news", "downtime", "recaps", "cleanup", "gateway"]); // WP4: rooms, recaps, cleanup; WP7: refill, wow-news, downtime
     })
     .await;
 }

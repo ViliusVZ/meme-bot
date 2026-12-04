@@ -303,7 +303,7 @@ pub fn services(app: &mut laravel::container::Registrar) {
             (*app.resolve::<Clock>().await?).clone(),
         ))
     });
-    app.singleton_as(async |_| Ok(Arc::new(FeatureHooks) as Arc<dyn LiveHooks>));
+    app.singleton_as(async |app| Ok(Arc::new(FeatureHooks::resolve(&app).await?) as Arc<dyn LiveHooks>));
     app.singleton(async |app| {
         Ok(Live::new(
             (*app.resolve::<AppConfig>().await?).clone(),

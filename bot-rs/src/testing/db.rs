@@ -127,6 +127,13 @@ pub async fn empty(url: &str, tables: &[&str]) {
     let _ = conn.close().await;
 }
 
+/// Run a file's own SQL (`setup`, `seed`) on its database.
+pub async fn run_sql(url: &str, sql: &str) {
+    let mut conn = sqlx::PgConnection::connect(url).await.expect("the test database");
+    conn.execute(sqlx::AssertSqlSafe(sql.to_owned())).await.unwrap_or_else(|e| panic!("running {sql}: {e}"));
+    let _ = conn.close().await;
+}
+
 #[cfg(test)]
 mod tests {
     #[test]

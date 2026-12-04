@@ -81,11 +81,9 @@ fn discord_errors() {
         .await;
 
         h.scenario("not in voice: Discord's Unknown Voice State reads as null", async |s| {
-            // voice.ts's voiceChannel (WP4) reads this NotFound 10065 as "nobody": the call is the same
             let f = fixture("unknown-voice-state");
             s.answer_with(move |c| c.path.contains("/voice-states/").then(|| Reply::status(404, f["body"].clone())));
-            let e = s.service::<dyn DiscordApi>().await.voice_state("someone").await.unwrap_err();
-            assert!(e.is_not_found() && e.code() == Some(10065), "{e}");
+            assert_eq!(s.service::<app::voice::Voice>().await.voice_channel("someone").await?, None);
             Ok(())
         })
         .await;

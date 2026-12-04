@@ -93,10 +93,53 @@ pub trait LiveHooks: Send + Sync {
 }
 
 /// The app's hooks. Each package replaces its methods' bodies here (see the trait for whose is
-/// whose); until then, nothing happens.
-pub struct FeatureHooks;
+/// whose) and adds the services they need as fields, resolved in [`FeatureHooks::resolve`];
+/// until then, nothing happens. `FeatureHooks::default()` does nothing at all.
+#[derive(Default)]
+pub struct FeatureHooks {
+    /// WP4: the game rooms.
+    pub rooms: Option<Arc<crate::voice::Voice>>,
+    /// WP4: voice time for 📊 stats.
+    pub activity: Option<Arc<crate::activity::Activity>>,
+}
 
-impl LiveHooks for FeatureHooks {}
+impl FeatureHooks {
+    /// Every package's services from the container (one line per field).
+    ///
+    /// # Errors
+    ///
+    /// A service couldn't be built.
+    pub async fn resolve(app: &laravel::container::Container) -> laravel::Result<Self> {
+        Ok(Self {
+            rooms: Some(app.resolve::<crate::voice::Voice>().await?),
+            activity: Some(app.resolve::<crate::activity::Activity>().await?),
+        })
+    }
+}
+
+#[async_trait]
+impl LiveHooks for FeatureHooks {
+    async fn left_room(&self, room: &str, at: i64) -> Result<(), Problem> {
+        match &self.rooms {
+            Some(v) => Ok(v.left_room(room, Some(at)).await?),
+            None => Ok(()),
+        }
+    }
+
+    async fn track(&self, place: &Where, at: i64) -> Result<(), Problem> {
+        match &self.activity {
+            Some(a) => Ok(a.track(place, Some(at)).await?),
+            None => Ok(()),
+        }
+    }
+
+    async fn check_rooms(&self, occupied: &BTreeSet<String>) -> Result<RoomCheck, Problem> {
+        match &self.rooms {
+            Some(v) => Ok(v.check_rooms(occupied, None).await?),
+            None => Ok(RoomCheck::default()),
+        }
+    }
+}
 
 /// One thing to handle, in order: Live's queue holds these.
 #[derive(Clone, Debug)]

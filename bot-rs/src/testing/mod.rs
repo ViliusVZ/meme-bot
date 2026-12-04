@@ -13,7 +13,7 @@ pub mod recorder;
 use laravel::Application;
 use laravel::foundation::ApplicationBuilder;
 
-pub use self::fake::{Call, Reply, Route, no_voice_state};
+pub use self::fake::{Call, Reply, Route, channel_exists, lobby_only, no_voice_state};
 pub use self::harness::{ClockMode, Harness, Options, Scenario, StillRunning, Stub};
 use crate::config::{AppConfig, NEWS_AUDIENCE, RedditSource, Secret};
 

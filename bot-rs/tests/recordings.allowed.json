@@ -10,5 +10,13 @@
   "never one good check yet: the owner hears after a day of trying, not on the first failure": "WP7: the same settings rows; the game_nights row is missing because Node's previous scenario (the minute's jobs) also ran game night's jobs, which are WP4's and not ported yet, and its row stays (this file's harness doesn't clear game_nights)",
   "the check's time can't be saved: the check doesn't start, and the next minute tries again": "WP7: the same settings rows; the game_nights row is missing because Node's previous scenario (the minute's jobs) also ran game night's jobs, which are WP4's and not ported yet, and its row stays (this file's harness doesn't clear game_nights)",
   "one check at a time: while one is running, the next minute doesn't start another": "WP7: the same settings rows; the game_nights row is missing because Node's previous scenario (the minute's jobs) also ran game night's jobs, which are WP4's and not ported yet, and its row stays (this file's harness doesn't clear game_nights)"
+ },
+ "activity.test.json": {
+  "a racing duplicate check doesn't open a second segment": "WP4: two concurrent tracks race for one voice_segments id; which insert survives (id N or N+1) is timing in Node too (its comment says so). Node's run kept the lower id; when ours keeps the higher one, the setval after the race carries it into the next two scenarios' ids. Same rows otherwise.",
+  "a recap that fails to post is tried again the next minute": "WP4: two concurrent tracks race for one voice_segments id; which insert survives (id N or N+1) is timing in Node too (its comment says so). Node's run kept the lower id; when ours keeps the higher one, the setval after the race carries it into the next two scenarios' ids. Same rows otherwise.",
+  "the monthly recap comes on the 1st, and only then": "WP4: two concurrent tracks race for one voice_segments id; which insert survives (id N or N+1) is timing in Node too (its comment says so). Node's run kept the lower id; when ours keeps the higher one, the setval after the race carries it into the next two scenarios' ids. Same rows otherwise."
+ },
+ "live.test.json": {
+  "a voice change that fails is reported, and the next one is still handled": "WP4: the owner's DM quotes the database error. Node's is Drizzle's text (\"Failed query: <Drizzle's own SQL>\nparams: …\" and the cause); the Rust bot's queries are different SQL through sqlx, so its error text differs. Same DM count, same subject (live voice (voice change)), same database end state."
  }
 }

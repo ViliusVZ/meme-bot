@@ -168,21 +168,15 @@
   "db": {}
  },
  "ask/game cards close at midnight": {
-  "calls": [
-   "-- not ported --"
-  ],
+  "calls": [],
   "db": {}
  },
  "time cards stay open after midnight for 🌙 starts": {
-  "calls": [
-   "-- not ported --"
-  ],
+  "calls": [],
   "db": {}
  },
  "today's and future cards are never over": {
-  "calls": [
-   "-- not ported --"
-  ],
+  "calls": [],
   "db": {}
  },
  "after-midnight custom time on DST-end night stays a wall-clock time": {

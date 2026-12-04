@@ -81,10 +81,12 @@ pub fn configure() -> ApplicationBuilder {
                 jobs.register("wow-news", move || { let n = news.clone(); async move { n.check().await.map_err(crate::alerts::Problem::error) } });
                 jobs.register("downtime", move || std::future::ready(Ok(downtime.check())));
                 jobs.register("gateway", move || std::future::ready(Ok(alerts.watch_gateway(presence.is_ready()).map_or_else(|| serde_json::json!({}), |mins| serde_json::json!({ "gatewayDown": mins })))));
+                crate::voice::register_jobs(&jobs, &app).await?; // WP4: rooms, recaps, cleanup
                 Ok(jobs)
             });
             // ---- WP3
             // ---- WP4
+            crate::voice::services(app);
             // ---- WP5, WP6
             // ---- WP7
             app.singleton(async |app| Ok(crate::newsfeeds::RedditNews::new(&*app.resolve::<AppConfig>().await?, app.resolve::<dyn Outbound>().await?, (*app.resolve::<Clock>().await?).clone())));

@@ -70,11 +70,17 @@ pub struct Options {
     pub clock: ClockMode,
     /// Emptied before each scenario.
     pub tables: Vec<&'static str>,
+    /// SQL run once, after the migrations (`setup`).
+    pub setup: Option<&'static str>,
+    /// SQL run before each scenario, after the tables are emptied (`seed`). A scenario that isn't
+    /// replayed still empties and seeds when the next one starts, as Node's `beforeEach` did for
+    /// it, so identity columns (`games.seq`) count the same.
+    pub seed: Option<&'static str>,
 }
 
 impl Default for Options {
     fn default() -> Self {
-        Self { db: true, env: Vec::new(), discord: None, clock: ClockMode::Live, tables: Vec::new() }
+        Self { db: true, env: Vec::new(), discord: None, clock: ClockMode::Live, tables: Vec::new(), setup: None, seed: None }
     }
 }
 
@@ -196,6 +202,8 @@ pub struct Harness {
     logs: Logs,
     outcomes: Vec<(String, Outcome)>,
     recordings: Vec<(String, Recording)>,
+    /// Scenarios skipped since the last one that ran: their `beforeEach` (empty, seed) is owed.
+    owed: usize,
 }
 
 impl Harness {
@@ -218,9 +226,13 @@ impl Harness {
                 logs: Logs::default(),
                 outcomes: Vec::new(),
                 recordings: Vec::new(),
+                owed: 0,
             };
             if let Some(url) = &h.db_url {
                 super::db::migrate(url).await;
+                if let Some(sql) = h.options.setup {
+                    super::db::run_sql(url, sql).await;
+                }
             }
             body(&mut h).await;
             if let Some(db) = db {
@@ -272,9 +284,7 @@ impl Harness {
         self.fake.reset();
         self.logs.clear();
         let (app, clock, config) = self.app(name);
-        if let Some(url) = &self.db_url {
-            super::db::empty(url, &self.options.tables).await;
-        }
+        self.before_each().await;
         let s = Scenario { name: key.clone(), app: app.clone(), fake: self.fake.clone(), clock, logs: self.logs.clone(), config, race: std::sync::Mutex::new(None) };
         let guard = self.logs.capture();
         let result = app
@@ -301,8 +311,25 @@ impl Harness {
         self.outcomes.push((key, Outcome::Different { node: Recording { calls: Vec::new(), db: BTreeMap::new() }, rust }));
     }
 
+    /// Node's `beforeEach` on the database: the tables emptied and the seed, for each scenario
+    /// skipped since the last one that ran, then for this one.
+    async fn before_each(&mut self) {
+        let Some(url) = self.db_url.clone() else { return };
+        for _ in 0..=std::mem::take(&mut self.owed) {
+            super::db::empty(&url, &self.options.tables).await;
+            if let Some(sql) = self.options.seed {
+                super::db::run_sql(&url, sql).await;
+            }
+        }
+    }
+
     /// A Node scenario this file doesn't replay yet, and who will (or why not).
     pub fn not_ported(&mut self, name: &str, why: &str) {
+        self.owed += 1;
+        self.skip(name, why);
+    }
+
+    fn skip(&mut self, name: &str, why: &str) {
         let key = self.key(name);
         self.recordings.push((key.clone(), Recording { calls: vec!["-- not ported --".into()], db: BTreeMap::new() }));
         self.outcomes.push((key, Outcome::NotPorted { why: why.to_owned() }));
@@ -313,9 +340,10 @@ impl Harness {
     /// is listed as not ported.
     pub async fn stand_in(&mut self, name: &str, why: &str, effect: impl AsyncFnOnce(&Scenario) -> laravel::Result<()>) {
         let (app, clock, config) = self.app(name);
+        self.before_each().await;
         let s = Scenario { name: name.to_owned(), app: app.clone(), fake: self.fake.clone(), clock, logs: self.logs.clone(), config, race: std::sync::Mutex::new(None) };
         app.scope(async || effect(&s).await).await.unwrap_or_else(|e| panic!("stand-in for {name}: {e:?}"));
-        self.not_ported(name, &format!("{why}; its database writes are stood in"));
+        self.skip(name, &format!("{why}; its database writes are stood in"));
     }
 
     async fn record(&self, s: &Scenario) -> Recording {
