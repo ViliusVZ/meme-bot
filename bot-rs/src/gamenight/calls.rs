@@ -158,6 +158,12 @@ enum Late {
 }
 
 impl GameNight {
+    /// ⏱️ The `calls` job, through this night's hooks (the job and the tests).
+    pub async fn calls(&self) -> Result<Map<String, Value>> {
+        let hooks = self.ports().hooks.clone();
+        hooks.calls(self).await
+    }
+
     async fn others_of(&self, user: &str) -> String {
         let names: Vec<&str> = self.trio().iter().filter(|p| *p != user).map(|p| spoken_name(p)).collect();
         if names.is_empty() { "the others".into() } else { names.join(" and ") }
