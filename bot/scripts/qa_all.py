@@ -17,7 +17,7 @@ from qa_guard import TEST_DAYS, Snapshot, quiet_window, require_idle, vilnius
 sys.stdout.reconfigure(encoding="utf-8")
 V, K, L = "306836805825593344", "212567787896307713", "747902984003780651"
 CH = GAME_CHANNEL
-ASK = ("Yes, any time", "Maybe", "No")  # the card's answer row (fb6fc6b)
+ASK = ("Yes, any time", "Maybe", "Can't")  # the card's answer row (fb6fc6b); a day other than today says "Can't", today "No"
 results = {"pass": 0, "fail": 0}
 
 

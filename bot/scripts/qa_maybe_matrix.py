@@ -60,11 +60,12 @@ def at_deadline(v):
 
 # fb6fc6b ("One tap answers the card"): your private copy offers the card's own answer row, yours
 # coloured, with no Maybe on the final call; it no longer lists "Change to …" switches
-ASK = ("Yes, any time", "Maybe", "No")
+# (its No reads "Can't" on a day other than today, "No" today: gamenight.ts askButtons)
+ASK = ("Yes, any time", "Maybe", "No", "Can't")
 
 
-def panel(final):
-    return [a for a in ASK if not (final and a == "Maybe")]
+def panel(final, today):
+    return [a for a in ("Yes, any time", "Maybe", "No" if today else "Can't") if not (final and a == "Maybe")]
 
 
 def show(v):
@@ -161,7 +162,7 @@ def check(day, v, rnd, tag, held=None):
     for p in P:
         copy = admin("/admin/gamenight", {"action": "copy", "day": day, "user": p})
         got = [b for b in buttons(copy) if b in ASK]
-        ok(got == panel(rnd == 3 and out[0] == "waiting"), f"{tag}: {NAME[p]}'s private panel {got}")
+        ok(got == panel(rnd == 3 and out[0] == "waiting", day == TODAY), f"{tag}: {NAME[p]}'s private panel {got}")
     return n
 
 
