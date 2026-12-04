@@ -1,0 +1,2560 @@
+{
+ "lines": [
+  {
+   "raw": "{game} tonight. Nobody bails. ‹Pažadėjot.›",
+   "filled": "World of Warcraft tonight. Nobody bails. ‹Pažadėjot.›",
+   "one": " tonight. Nobody bails. ‹Pažadėjot.›",
+   "parsed": {
+    "delivery": "plain",
+    "gemini": null,
+    "pieces": [
+     {
+      "lang": "en",
+      "text": "World of Warcraft tonight. Nobody bails.",
+      "handover": false
+     },
+     {
+      "lang": "lt",
+      "text": "Pažadėjot.",
+      "handover": false
+     }
+    ]
+   },
+   "said": {
+    "line": "World of Warcraft tonight. Nobody bails. ‹Pažadėjot.›"
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “World of Warcraft tonight. Nobody bails. Pažadėjot.”",
+   "translation": null
+  },
+  {
+   "raw": "‹Žaidimų vakaras:› {game}. Let's go.",
+   "filled": "‹Žaidimų vakaras:› World of Warcraft. Let's go.",
+   "one": "‹Žaidimų vakaras:› . Let's go.",
+   "parsed": {
+    "delivery": "plain",
+    "gemini": null,
+    "pieces": [
+     {
+      "lang": "lt",
+      "text": "Žaidimų vakaras:",
+      "handover": false
+     },
+     {
+      "lang": "en",
+      "text": "World of Warcraft. Let's go.",
+      "handover": false
+     }
+    ]
+   },
+   "said": {
+    "line": "‹Žaidimų vakaras:› World of Warcraft. Let's go."
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “Žaidimų vakaras: World of Warcraft. Let's go.”",
+   "translation": null
+  },
+  {
+   "raw": "{game}. ‹Pradedam.›",
+   "filled": "World of Warcraft. ‹Pradedam.›",
+   "one": ". ‹Pradedam.›",
+   "parsed": {
+    "delivery": "plain",
+    "gemini": null,
+    "pieces": [
+     {
+      "lang": "en",
+      "text": "World of Warcraft.",
+      "handover": false
+     },
+     {
+      "lang": "lt",
+      "text": "Pradedam.",
+      "handover": false
+     }
+    ]
+   },
+   "said": {
+    "line": "World of Warcraft. ‹Pradedam.›"
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “World of Warcraft. Pradedam.”",
+   "translation": null
+  },
+  {
+   "raw": "[slow] In a world where nobody answered the poll, three heroes rose. {game}. This winter.",
+   "filled": "[slow] In a world where nobody answered the poll, three heroes rose. World of Warcraft. This winter.",
+   "one": "[slow] In a world where nobody answered the poll, three heroes rose. . This winter.",
+   "parsed": {
+    "delivery": "slow",
+    "gemini": null,
+    "pieces": [
+     {
+      "lang": "en",
+      "text": "In a world where nobody answered the poll, three heroes rose. World of Warcraft. This winter.",
+      "handover": false
+     }
+    ]
+   },
+   "said": {
+    "line": "[slow] In a world where nobody answered the poll, three heroes rose. World of Warcraft. This winter."
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “In a world where nobody answered the poll, three heroes rose. World of Warcraft. This winter.”",
+   "translation": null
+  },
+  {
+   "raw": "[gemini: Say it like a deep, dramatic movie trailer narrator, full of gravel] Three legends. Zero preparation. {game}.",
+   "filled": "[gemini: Say it like a deep, dramatic movie trailer narrator, full of gravel] Three legends. Zero preparation. World of Warcraft.",
+   "one": "[gemini: Say it like a deep, dramatic movie trailer narrator, full of gravel] Three legends. Zero preparation. .",
+   "parsed": {
+    "delivery": "plain",
+    "gemini": "Say it like a deep, dramatic movie trailer narrator, full of gravel",
+    "pieces": [
+     {
+      "lang": "en",
+      "text": "Three legends. Zero preparation. World of Warcraft.",
+      "handover": false
+     }
+    ]
+   },
+   "said": {
+    "line": "[gemini: Say it like a deep, dramatic movie trailer narrator, full of gravel] Three legends. Zero preparation. World of Warcraft."
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “Three legends. Zero preparation. World of Warcraft.”",
+   "translation": null
+  },
+  {
+   "raw": "[fast] And it's {game}! What a start! ‹Kokia pradžia!› The crowd goes absolutely mild!",
+   "filled": "[fast] And it's World of Warcraft! What a start! ‹Kokia pradžia!› The crowd goes absolutely mild!",
+   "one": "[fast] And it's ! What a start! ‹Kokia pradžia!› The crowd goes absolutely mild!",
+   "parsed": {
+    "delivery": "fast",
+    "gemini": null,
+    "pieces": [
+     {
+      "lang": "en",
+      "text": "And it's World of Warcraft! What a start!",
+      "handover": false
+     },
+     {
+      "lang": "lt",
+      "text": "Kokia pradžia!",
+      "handover": false
+     },
+     {
+      "lang": "en",
+      "text": "The crowd goes absolutely mild!",
+      "handover": false
+     }
+    ]
+   },
+   "said": {
+    "line": "[fast] And it's World of Warcraft! What a start! ‹Kokia pradžia!› The crowd goes absolutely mild!"
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “And it's World of Warcraft! What a start! Kokia pradžia! The crowd goes absolutely mild!”",
+   "translation": null
+  },
+  {
+   "raw": "[gemini: Say it like a football commentator losing his mind after a last-minute goal, very fast and loud] Vithis to Koral, Koral to Ieva, Ieva logs in, {game}! Game night is ON!",
+   "filled": "[gemini: Say it like a football commentator losing his mind after a last-minute goal, very fast and loud] Vithis to Koral, Koral to Ieva, Ieva logs in, World of Warcraft! Game night is ON!",
+   "one": "[gemini: Say it like a football commentator losing his mind after a last-minute goal, very fast and loud] Vithis to Koral, Koral to Ieva, Ieva logs in, ! Game night is ON!",
+   "parsed": {
+    "delivery": "plain",
+    "gemini": "Say it like a football commentator losing his mind after a last-minute goal, very fast and loud",
+    "pieces": [
+     {
+      "lang": "en",
+      "text": "Vithis to Koral, Koral to Ieva, Ieva logs in, World of Warcraft! Game night is ON!",
+      "handover": false
+     }
+    ]
+   },
+   "said": {
+    "line": "[gemini: Say it like a football commentator losing his mind after a last-minute goal, very fast and loud] Vithis to Koral, Koral to Ieva, Ieva logs in, World of Warcraft! Game night is ON!"
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “Vithis to Koral, Koral to Ieva, Ieva logs in, World of Warcraft! Game night is ON!”",
+   "translation": null
+  },
+  {
+   "raw": "Attention please. Flight {game} is now boarding at gate three. ‖ ‹Keleiviai, prašome nesivėluoti.›",
+   "filled": "Attention please. Flight World of Warcraft is now boarding at gate three. ‖ ‹Keleiviai, prašome nesivėluoti.›",
+   "one": "Attention please. Flight  is now boarding at gate three. ‖ ‹Keleiviai, prašome nesivėluoti.›",
+   "parsed": {
+    "delivery": "plain",
+    "gemini": null,
+    "pieces": [
+     {
+      "lang": "en",
+      "text": "Attention please. Flight World of Warcraft is now boarding at gate three.",
+      "handover": false
+     },
+     {
+      "lang": "lt",
+      "text": "Keleiviai, prašome nesivėluoti.",
+      "handover": true
+     }
+    ]
+   },
+   "said": {
+    "line": "Attention please. Flight World of Warcraft is now boarding at gate three. ‖ ‹Keleiviai, prašome nesivėluoti.›"
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “Attention please. Flight World of Warcraft is now boarding at gate three. Keleiviai, prašome nesivėluoti.”",
+   "translation": null
+  },
+  {
+   "raw": "‹Dėmesio.› This is the final call for {game}. Cats named Pūkis must stay at home.",
+   "filled": "‹Dėmesio.› This is the final call for World of Warcraft. Cats named Pūkis must stay at home.",
+   "one": "‹Dėmesio.› This is the final call for . Cats named Pūkis must stay at home.",
+   "parsed": {
+    "delivery": "plain",
+    "gemini": null,
+    "pieces": [
+     {
+      "lang": "lt",
+      "text": "Dėmesio.",
+      "handover": false
+     },
+     {
+      "lang": "en",
+      "text": "This is the final call for World of Warcraft. Cats named Pūkis must stay at home.",
+      "handover": false
+     }
+    ]
+   },
+   "said": {
+    "line": "‹Dėmesio.› This is the final call for World of Warcraft. Cats named Pūkis must stay at home."
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “Dėmesio. This is the final call for World of Warcraft. Cats named Pūkis must stay at home.”",
+   "translation": null
+  },
+  {
+   "raw": "In two hundred metres, turn left into {game}. ‖ ‹Perskaičiuojamas maršrutas.›",
+   "filled": "In two hundred metres, turn left into World of Warcraft. ‖ ‹Perskaičiuojamas maršrutas.›",
+   "one": "In two hundred metres, turn left into . ‖ ‹Perskaičiuojamas maršrutas.›",
+   "parsed": {
+    "delivery": "plain",
+    "gemini": null,
+    "pieces": [
+     {
+      "lang": "en",
+      "text": "In two hundred metres, turn left into World of Warcraft.",
+      "handover": false
+     },
+     {
+      "lang": "lt",
+      "text": "Perskaičiuojamas maršrutas.",
+      "handover": true
+     }
+    ]
+   },
+   "said": {
+    "line": "In two hundred metres, turn left into World of Warcraft. ‖ ‹Perskaičiuojamas maršrutas.›"
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “In two hundred metres, turn left into World of Warcraft. Perskaičiuojamas maršrutas.”",
+   "translation": null
+  },
+  {
+   "raw": "You have arrived at {game}. ‖ ‹Jūsų kelionės tikslas dešinėje.›",
+   "filled": "You have arrived at World of Warcraft. ‖ ‹Jūsų kelionės tikslas dešinėje.›",
+   "one": "You have arrived at . ‖ ‹Jūsų kelionės tikslas dešinėje.›",
+   "parsed": {
+    "delivery": "plain",
+    "gemini": null,
+    "pieces": [
+     {
+      "lang": "en",
+      "text": "You have arrived at World of Warcraft.",
+      "handover": false
+     },
+     {
+      "lang": "lt",
+      "text": "Jūsų kelionės tikslas dešinėje.",
+      "handover": true
+     }
+    ]
+   },
+   "said": {
+    "line": "You have arrived at World of Warcraft. ‖ ‹Jūsų kelionės tikslas dešinėje.›"
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “You have arrived at World of Warcraft. Jūsų kelionės tikslas dešinėje.”",
+   "translation": null
+  },
+  {
+   "raw": "[whisper] Breathe in. Breathe out. Feel the {game} flowing through you. ‹Ramiai.›",
+   "filled": "[whisper] Breathe in. Breathe out. Feel the World of Warcraft flowing through you. ‹Ramiai.›",
+   "one": "[whisper] Breathe in. Breathe out. Feel the  flowing through you. ‹Ramiai.›",
+   "parsed": {
+    "delivery": "whisper",
+    "gemini": null,
+    "pieces": [
+     {
+      "lang": "en",
+      "text": "Breathe in. Breathe out. Feel the World of Warcraft flowing through you.",
+      "handover": false
+     },
+     {
+      "lang": "lt",
+      "text": "Ramiai.",
+      "handover": false
+     }
+    ]
+   },
+   "said": {
+    "line": "[whisper] Breathe in. Breathe out. Feel the World of Warcraft flowing through you. ‹Ramiai.›"
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “Breathe in. Breathe out. Feel the World of Warcraft flowing through you. Ramiai.”",
+   "translation": null
+  },
+  {
+   "raw": "[gemini: Say it like a calm meditation app voice, soothing, almost whispering] Close your eyes. Imagine no lag. Now open them. {game}.",
+   "filled": "[gemini: Say it like a calm meditation app voice, soothing, almost whispering] Close your eyes. Imagine no lag. Now open them. World of Warcraft.",
+   "one": "[gemini: Say it like a calm meditation app voice, soothing, almost whispering] Close your eyes. Imagine no lag. Now open them. .",
+   "parsed": {
+    "delivery": "plain",
+    "gemini": "Say it like a calm meditation app voice, soothing, almost whispering",
+    "pieces": [
+     {
+      "lang": "en",
+      "text": "Close your eyes. Imagine no lag. Now open them. World of Warcraft.",
+      "handover": false
+     }
+    ]
+   },
+   "said": {
+    "line": "[gemini: Say it like a calm meditation app voice, soothing, almost whispering] Close your eyes. Imagine no lag. Now open them. World of Warcraft."
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “Close your eyes. Imagine no lag. Now open them. World of Warcraft.”",
+   "translation": null
+  },
+  {
+   "raw": "Quick sync before we start. Agenda item one: {game}. Agenda item two: also {game}. Any blockers? Great.",
+   "filled": "Quick sync before we start. Agenda item one: World of Warcraft. Agenda item two: also World of Warcraft. Any blockers? Great.",
+   "one": "Quick sync before we start. Agenda item one: . Agenda item two: also . Any blockers? Great.",
+   "parsed": {
+    "delivery": "plain",
+    "gemini": null,
+    "pieces": [
+     {
+      "lang": "en",
+      "text": "Quick sync before we start. Agenda item one: World of Warcraft. Agenda item two: also World of Warcraft. Any blockers? Great.",
+      "handover": false
+     }
+    ]
+   },
+   "said": {
+    "line": "Quick sync before we start. Agenda item one: World of Warcraft. Agenda item two: also World of Warcraft. Any blockers? Great."
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “Quick sync before we start. Agenda item one: World of Warcraft. Agenda item two: also World of Warcraft. Any blockers? Great.”",
+   "translation": null
+  },
+  {
+   "raw": "Let's take this offline and circle back to {game}. ‖ ‹Šitas susitikimas galėjo būti laiškas.›",
+   "filled": "Let's take this offline and circle back to World of Warcraft. ‖ ‹Šitas susitikimas galėjo būti laiškas.›",
+   "one": "Let's take this offline and circle back to . ‖ ‹Šitas susitikimas galėjo būti laiškas.›",
+   "parsed": {
+    "delivery": "plain",
+    "gemini": null,
+    "pieces": [
+     {
+      "lang": "en",
+      "text": "Let's take this offline and circle back to World of Warcraft.",
+      "handover": false
+     },
+     {
+      "lang": "lt",
+      "text": "Šitas susitikimas galėjo būti laiškas.",
+      "handover": true
+     }
+    ]
+   },
+   "said": {
+    "line": "Let's take this offline and circle back to World of Warcraft. ‖ ‹Šitas susitikimas galėjo būti laiškas.›"
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “Let's take this offline and circle back to World of Warcraft. Šitas susitikimas galėjo būti laiškas.”",
+   "translation": null
+  },
+  {
+   "raw": "Breaking news. Three adults in Lithuania have started {game}. More at eleven.",
+   "filled": "Breaking news. Three adults in Lithuania have started World of Warcraft. More at eleven.",
+   "one": "Breaking news. Three adults in Lithuania have started . More at eleven.",
+   "parsed": {
+    "delivery": "plain",
+    "gemini": null,
+    "pieces": [
+     {
+      "lang": "en",
+      "text": "Breaking news. Three adults in Lithuania have started World of Warcraft. More at eleven.",
+      "handover": false
+     }
+    ]
+   },
+   "said": {
+    "line": "Breaking news. Three adults in Lithuania have started World of Warcraft. More at eleven."
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “Breaking news. Three adults in Lithuania have started World of Warcraft. More at eleven.”",
+   "translation": null
+  },
+  {
+   "raw": "‹Skubios žinios.› {game} has begun. ‖ Experts say nobody will sleep tonight.",
+   "filled": "‹Skubios žinios.› World of Warcraft has begun. ‖ Experts say nobody will sleep tonight.",
+   "one": "‹Skubios žinios.›  has begun. ‖ Experts say nobody will sleep tonight.",
+   "parsed": {
+    "delivery": "plain",
+    "gemini": null,
+    "pieces": [
+     {
+      "lang": "lt",
+      "text": "Skubios žinios.",
+      "handover": false
+     },
+     {
+      "lang": "en",
+      "text": "World of Warcraft has begun.",
+      "handover": false
+     },
+     {
+      "lang": "en",
+      "text": "Experts say nobody will sleep tonight.",
+      "handover": true
+     }
+    ]
+   },
+   "said": {
+    "line": "‹Skubios žinios.› World of Warcraft has begun. ‖ Experts say nobody will sleep tonight."
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “Skubios žinios. World of Warcraft has begun. Experts say nobody will sleep tonight.”",
+   "translation": null
+  },
+  {
+   "raw": "Hear ye, hear ye! By order of the Trio, {game} doth commence! ‹Tegyvuoja karalius!›",
+   "filled": "Hear ye, hear ye! By order of the Trio, World of Warcraft doth commence! ‹Tegyvuoja karalius!›",
+   "one": "Hear ye, hear ye! By order of the Trio,  doth commence! ‹Tegyvuoja karalius!›",
+   "parsed": {
+    "delivery": "plain",
+    "gemini": null,
+    "pieces": [
+     {
+      "lang": "en",
+      "text": "Hear ye, hear ye! By order of the Trio, World of Warcraft doth commence!",
+      "handover": false
+     },
+     {
+      "lang": "lt",
+      "text": "Tegyvuoja karalius!",
+      "handover": false
+     }
+    ]
+   },
+   "said": {
+    "line": "Hear ye, hear ye! By order of the Trio, World of Warcraft doth commence! ‹Tegyvuoja karalius!›"
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “Hear ye, hear ye! By order of the Trio, World of Warcraft doth commence! Tegyvuoja karalius!”",
+   "translation": null
+  },
+  {
+   "raw": "[gemini: Say it like a pompous medieval herald with trumpets in his voice] Lords and ladies of the realm! {game} begins! Bring snacks, or be banished!",
+   "filled": "[gemini: Say it like a pompous medieval herald with trumpets in his voice] Lords and ladies of the realm! World of Warcraft begins! Bring snacks, or be banished!",
+   "one": "[gemini: Say it like a pompous medieval herald with trumpets in his voice] Lords and ladies of the realm!  begins! Bring snacks, or be banished!",
+   "parsed": {
+    "delivery": "plain",
+    "gemini": "Say it like a pompous medieval herald with trumpets in his voice",
+    "pieces": [
+     {
+      "lang": "en",
+      "text": "Lords and ladies of the realm! World of Warcraft begins! Bring snacks, or be banished!",
+      "handover": false
+     }
+    ]
+   },
+   "said": {
+    "line": "[gemini: Say it like a pompous medieval herald with trumpets in his voice] Lords and ladies of the realm! World of Warcraft begins! Bring snacks, or be banished!"
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “Lords and ladies of the realm! World of Warcraft begins! Bring snacks, or be banished!”",
+   "translation": null
+  },
+  {
+   "raw": "Okay everyone, sit nicely! Today we are playing {game}! ‖ ‹Visi pasiruošę?› Wonderful!",
+   "filled": "Okay everyone, sit nicely! Today we are playing World of Warcraft! ‖ ‹Visi pasiruošę?› Wonderful!",
+   "one": "Okay everyone, sit nicely! Today we are playing ! ‖ ‹Visi pasiruošę?› Wonderful!",
+   "parsed": {
+    "delivery": "plain",
+    "gemini": null,
+    "pieces": [
+     {
+      "lang": "en",
+      "text": "Okay everyone, sit nicely! Today we are playing World of Warcraft!",
+      "handover": false
+     },
+     {
+      "lang": "lt",
+      "text": "Visi pasiruošę?",
+      "handover": true
+     },
+     {
+      "lang": "en",
+      "text": "Wonderful!",
+      "handover": false
+     }
+    ]
+   },
+   "said": {
+    "line": "Okay everyone, sit nicely! Today we are playing World of Warcraft! ‖ ‹Visi pasiruošę?› Wonderful!"
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “Okay everyone, sit nicely! Today we are playing World of Warcraft! Visi pasiruošę? Wonderful!”",
+   "translation": null
+  },
+  {
+   "raw": "[gemini: Say it like a sweet, extremely patient kindergarten teacher] Inside voices, please. It's {game} time. Hands where I can see them.",
+   "filled": "[gemini: Say it like a sweet, extremely patient kindergarten teacher] Inside voices, please. It's World of Warcraft time. Hands where I can see them.",
+   "one": "[gemini: Say it like a sweet, extremely patient kindergarten teacher] Inside voices, please. It's  time. Hands where I can see them.",
+   "parsed": {
+    "delivery": "plain",
+    "gemini": "Say it like a sweet, extremely patient kindergarten teacher",
+    "pieces": [
+     {
+      "lang": "en",
+      "text": "Inside voices, please. It's World of Warcraft time. Hands where I can see them.",
+      "handover": false
+     }
+    ]
+   },
+   "said": {
+    "line": "[gemini: Say it like a sweet, extremely patient kindergarten teacher] Inside voices, please. It's World of Warcraft time. Hands where I can see them."
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “Inside voices, please. It's World of Warcraft time. Hands where I can see them.”",
+   "translation": null
+  },
+  {
+   "raw": "[fast] You're listening to Trio FM, number one for {game}! Up next: zero sleep!",
+   "filled": "[fast] You're listening to Trio FM, number one for World of Warcraft! Up next: zero sleep!",
+   "one": "[fast] You're listening to Trio FM, number one for ! Up next: zero sleep!",
+   "parsed": {
+    "delivery": "fast",
+    "gemini": null,
+    "pieces": [
+     {
+      "lang": "en",
+      "text": "You're listening to Trio FM, number one for World of Warcraft! Up next: zero sleep!",
+      "handover": false
+     }
+    ]
+   },
+   "said": {
+    "line": "[fast] You're listening to Trio FM, number one for World of Warcraft! Up next: zero sleep!"
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “You're listening to Trio FM, number one for World of Warcraft! Up next: zero sleep!”",
+   "translation": null
+  },
+  {
+   "raw": "Good evening, night owls. Coming up after the break: {game}, and regret. ‖ Stay tuned.",
+   "filled": "Good evening, night owls. Coming up after the break: World of Warcraft, and regret. ‖ Stay tuned.",
+   "one": "Good evening, night owls. Coming up after the break: , and regret. ‖ Stay tuned.",
+   "parsed": {
+    "delivery": "plain",
+    "gemini": null,
+    "pieces": [
+     {
+      "lang": "en",
+      "text": "Good evening, night owls. Coming up after the break: World of Warcraft, and regret.",
+      "handover": false
+     },
+     {
+      "lang": "en",
+      "text": "Stay tuned.",
+      "handover": true
+     }
+    ]
+   },
+   "said": {
+    "line": "Good evening, night owls. Coming up after the break: World of Warcraft, and regret. ‖ Stay tuned."
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “Good evening, night owls. Coming up after the break: World of Warcraft, and regret. Stay tuned.”",
+   "translation": null
+  },
+  {
+   "raw": "Your game night is important to us. Please hold. {game} will begin shortly. ‖ ‹Ačiū už kantrybę.›",
+   "filled": "Your game night is important to us. Please hold. World of Warcraft will begin shortly. ‖ ‹Ačiū už kantrybę.›",
+   "one": "Your game night is important to us. Please hold.  will begin shortly. ‖ ‹Ačiū už kantrybę.›",
+   "parsed": {
+    "delivery": "plain",
+    "gemini": null,
+    "pieces": [
+     {
+      "lang": "en",
+      "text": "Your game night is important to us. Please hold. World of Warcraft will begin shortly.",
+      "handover": false
+     },
+     {
+      "lang": "lt",
+      "text": "Ačiū už kantrybę.",
+      "handover": true
+     }
+    ]
+   },
+   "said": {
+    "line": "Your game night is important to us. Please hold. World of Warcraft will begin shortly. ‖ ‹Ačiū už kantrybę.›"
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “Your game night is important to us. Please hold. World of Warcraft will begin shortly. Ačiū už kantrybę.”",
+   "translation": null
+  },
+  {
+   "raw": "Thank you for calling {game} support. For Koral, press one. For snacks, press two.",
+   "filled": "Thank you for calling World of Warcraft support. For Koral, press one. For snacks, press two.",
+   "one": "Thank you for calling  support. For Koral, press one. For snacks, press two.",
+   "parsed": {
+    "delivery": "plain",
+    "gemini": null,
+    "pieces": [
+     {
+      "lang": "en",
+      "text": "Thank you for calling World of Warcraft support. For Koral, press one. For snacks, press two.",
+      "handover": false
+     }
+    ]
+   },
+   "said": {
+    "line": "Thank you for calling World of Warcraft support. For Koral, press one. For snacks, press two."
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “Thank you for calling World of Warcraft support. For Koral, press one. For snacks, press two.”",
+   "translation": null
+  },
+  {
+   "raw": "Tonight's forecast: heavy {game}, with a strong chance of nobody going to bed.",
+   "filled": "Tonight's forecast: heavy World of Warcraft, with a strong chance of nobody going to bed.",
+   "one": "Tonight's forecast: heavy , with a strong chance of nobody going to bed.",
+   "parsed": {
+    "delivery": "plain",
+    "gemini": null,
+    "pieces": [
+     {
+      "lang": "en",
+      "text": "Tonight's forecast: heavy World of Warcraft, with a strong chance of nobody going to bed.",
+      "handover": false
+     }
+    ]
+   },
+   "said": {
+    "line": "Tonight's forecast: heavy World of Warcraft, with a strong chance of nobody going to bed."
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “Tonight's forecast: heavy World of Warcraft, with a strong chance of nobody going to bed.”",
+   "translation": null
+  },
+  {
+   "raw": "[slow] Game. Night. Has. Begun. {game}. Beep.",
+   "filled": "[slow] Game. Night. Has. Begun. World of Warcraft. Beep.",
+   "one": "[slow] Game. Night. Has. Begun. . Beep.",
+   "parsed": {
+    "delivery": "slow",
+    "gemini": null,
+    "pieces": [
+     {
+      "lang": "en",
+      "text": "Game. Night. Has. Begun. World of Warcraft. Beep.",
+      "handover": false
+     }
+    ]
+   },
+   "said": {
+    "line": "[slow] Game. Night. Has. Begun. World of Warcraft. Beep."
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “Game. Night. Has. Begun. World of Warcraft. Beep.”",
+   "translation": null
+  },
+  {
+   "raw": "[whisper] Psst. It's {game}. ‖ Pass it on.",
+   "filled": "[whisper] Psst. It's World of Warcraft. ‖ Pass it on.",
+   "one": "[whisper] Psst. It's . ‖ Pass it on.",
+   "parsed": {
+    "delivery": "whisper",
+    "gemini": null,
+    "pieces": [
+     {
+      "lang": "en",
+      "text": "Psst. It's World of Warcraft.",
+      "handover": false
+     },
+     {
+      "lang": "en",
+      "text": "Pass it on.",
+      "handover": true
+     }
+    ]
+   },
+   "said": {
+    "line": "[whisper] Psst. It's World of Warcraft. ‖ Pass it on."
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “Psst. It's World of Warcraft. Pass it on.”",
+   "translation": null
+  },
+  {
+   "raw": "[fast] {game} may cause sleep loss, rage and mild friendship. Terms and conditions apply.",
+   "filled": "[fast] World of Warcraft may cause sleep loss, rage and mild friendship. Terms and conditions apply.",
+   "one": "[fast]  may cause sleep loss, rage and mild friendship. Terms and conditions apply.",
+   "parsed": {
+    "delivery": "fast",
+    "gemini": null,
+    "pieces": [
+     {
+      "lang": "en",
+      "text": "World of Warcraft may cause sleep loss, rage and mild friendship. Terms and conditions apply.",
+      "handover": false
+     }
+    ]
+   },
+   "said": {
+    "line": "[fast] World of Warcraft may cause sleep loss, rage and mild friendship. Terms and conditions apply."
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “World of Warcraft may cause sleep loss, rage and mild friendship. Terms and conditions apply.”",
+   "translation": null
+  },
+  {
+   "raw": "We are gathered here today ‖ to play {game}. ‖ ‹Amen.›",
+   "filled": "We are gathered here today ‖ to play World of Warcraft. ‖ ‹Amen.›",
+   "one": "We are gathered here today ‖ to play . ‖ ‹Amen.›",
+   "parsed": {
+    "delivery": "plain",
+    "gemini": null,
+    "pieces": [
+     {
+      "lang": "en",
+      "text": "We are gathered here today",
+      "handover": false
+     },
+     {
+      "lang": "en",
+      "text": "to play World of Warcraft.",
+      "handover": true
+     },
+     {
+      "lang": "lt",
+      "text": "Amen.",
+      "handover": true
+     }
+    ]
+   },
+   "said": {
+    "line": "We are gathered here today ‖ to play World of Warcraft. ‖ ‹Amen.›"
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “We are gathered here today to play World of Warcraft. Amen.”",
+   "translation": null
+  },
+  {
+   "raw": "Ladies and gentlemen, tonight's main event ‖ is {game}, ‖ ‹ir niekas nepabėgs.›",
+   "filled": "Ladies and gentlemen, tonight's main event ‖ is World of Warcraft, ‖ ‹ir niekas nepabėgs.›",
+   "one": "Ladies and gentlemen, tonight's main event ‖ is , ‖ ‹ir niekas nepabėgs.›",
+   "parsed": {
+    "delivery": "plain",
+    "gemini": null,
+    "pieces": [
+     {
+      "lang": "en",
+      "text": "Ladies and gentlemen, tonight's main event",
+      "handover": false
+     },
+     {
+      "lang": "en",
+      "text": "is World of Warcraft,",
+      "handover": true
+     },
+     {
+      "lang": "lt",
+      "text": "ir niekas nepabėgs.",
+      "handover": true
+     }
+    ]
+   },
+   "said": {
+    "line": "Ladies and gentlemen, tonight's main event ‖ is World of Warcraft, ‖ ‹ir niekas nepabėgs.›"
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “Ladies and gentlemen, tonight's main event is World of Warcraft, ir niekas nepabėgs.”",
+   "translation": null
+  },
+  {
+   "raw": "[shout] {game}! ‹Visi į vietas!›",
+   "filled": "[shout] World of Warcraft! ‹Visi į vietas!›",
+   "one": "[shout] ! ‹Visi į vietas!›",
+   "parsed": {
+    "delivery": "shout",
+    "gemini": null,
+    "pieces": [
+     {
+      "lang": "en",
+      "text": "World of Warcraft!",
+      "handover": false
+     },
+     {
+      "lang": "lt",
+      "text": "Visi į vietas!",
+      "handover": false
+     }
+    ]
+   },
+   "said": {
+    "line": "[shout] World of Warcraft! ‹Visi į vietas!›"
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “World of Warcraft! Visi į vietas!”",
+   "translation": null
+  },
+  {
+   "raw": "‹Dėmesio, dėmesio!› {game}. ‖ ‹Telefonus padėti, užkandžius paruošti.›",
+   "filled": "‹Dėmesio, dėmesio!› World of Warcraft. ‖ ‹Telefonus padėti, užkandžius paruošti.›",
+   "one": "‹Dėmesio, dėmesio!› . ‖ ‹Telefonus padėti, užkandžius paruošti.›",
+   "parsed": {
+    "delivery": "plain",
+    "gemini": null,
+    "pieces": [
+     {
+      "lang": "lt",
+      "text": "Dėmesio, dėmesio!",
+      "handover": false
+     },
+     {
+      "lang": "en",
+      "text": "World of Warcraft.",
+      "handover": false
+     },
+     {
+      "lang": "lt",
+      "text": "Telefonus padėti, užkandžius paruošti.",
+      "handover": true
+     }
+    ]
+   },
+   "said": {
+    "line": "‹Dėmesio, dėmesio!› World of Warcraft. ‖ ‹Telefonus padėti, užkandžius paruošti.›"
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “Dėmesio, dėmesio! World of Warcraft. Telefonus padėti, užkandžius paruošti.”",
+   "translation": null
+  },
+  {
+   "raw": "⟦de:Achtung! Der Spieleabend beginnt jetzt. Heute spielen wir⟧ {game}. ⟦de:Ordnung muss sein.⟧",
+   "filled": "⟦de:Achtung! Der Spieleabend beginnt jetzt. Heute spielen wir⟧ World of Warcraft. ⟦de:Ordnung muss sein.⟧",
+   "one": "⟦de:Achtung! Der Spieleabend beginnt jetzt. Heute spielen wir⟧ . ⟦de:Ordnung muss sein.⟧",
+   "parsed": {
+    "delivery": "plain",
+    "gemini": null,
+    "pieces": [
+     {
+      "lang": "de",
+      "text": "Achtung! Der Spieleabend beginnt jetzt. Heute spielen wir",
+      "handover": false
+     },
+     {
+      "lang": "en",
+      "text": "World of Warcraft.",
+      "handover": false
+     },
+     {
+      "lang": "de",
+      "text": "Ordnung muss sein.",
+      "handover": false
+     }
+    ]
+   },
+   "said": {
+    "line": "⟦de:Achtung! Der Spieleabend beginnt jetzt. Heute spielen wir⟧ World of Warcraft. ⟦de:Ordnung muss sein.⟧",
+    "translation": "Attention! Game night starts now. Today we play World of Warcraft. There must be order."
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “Achtung! Der Spieleabend beginnt jetzt. Heute spielen wir World of Warcraft. Ordnung muss sein.”\n*Attention! Game night starts now. Today we play World of Warcraft. There must be order.*",
+   "translation": "Attention! Game night starts now. Today we play {game}. There must be order."
+  },
+  {
+   "raw": "⟦es:¡Atención, amigos! Esta noche jugamos a⟧ {game}. ⟦es:¡Vamos!⟧",
+   "filled": "⟦es:¡Atención, amigos! Esta noche jugamos a⟧ World of Warcraft. ⟦es:¡Vamos!⟧",
+   "one": "⟦es:¡Atención, amigos! Esta noche jugamos a⟧ . ⟦es:¡Vamos!⟧",
+   "parsed": {
+    "delivery": "plain",
+    "gemini": null,
+    "pieces": [
+     {
+      "lang": "es",
+      "text": "¡Atención, amigos! Esta noche jugamos a",
+      "handover": false
+     },
+     {
+      "lang": "en",
+      "text": "World of Warcraft.",
+      "handover": false
+     },
+     {
+      "lang": "es",
+      "text": "¡Vamos!",
+      "handover": false
+     }
+    ]
+   },
+   "said": {
+    "line": "⟦es:¡Atención, amigos! Esta noche jugamos a⟧ World of Warcraft. ⟦es:¡Vamos!⟧",
+    "translation": "Attention, friends! Tonight we play World of Warcraft. Let's go!"
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “¡Atención, amigos! Esta noche jugamos a World of Warcraft. ¡Vamos!”\n*Attention, friends! Tonight we play World of Warcraft. Let's go!*",
+   "translation": "Attention, friends! Tonight we play {game}. Let's go!"
+  },
+  {
+   "raw": "⟦it:Mamma mia, che serata! Stasera si gioca a⟧ {game}. ⟦it:Andiamo!⟧",
+   "filled": "⟦it:Mamma mia, che serata! Stasera si gioca a⟧ World of Warcraft. ⟦it:Andiamo!⟧",
+   "one": "⟦it:Mamma mia, che serata! Stasera si gioca a⟧ . ⟦it:Andiamo!⟧",
+   "parsed": {
+    "delivery": "plain",
+    "gemini": null,
+    "pieces": [
+     {
+      "lang": "it",
+      "text": "Mamma mia, che serata! Stasera si gioca a",
+      "handover": false
+     },
+     {
+      "lang": "en",
+      "text": "World of Warcraft.",
+      "handover": false
+     },
+     {
+      "lang": "it",
+      "text": "Andiamo!",
+      "handover": false
+     }
+    ]
+   },
+   "said": {
+    "line": "⟦it:Mamma mia, che serata! Stasera si gioca a⟧ World of Warcraft. ⟦it:Andiamo!⟧",
+    "translation": "Mamma mia, what an evening! Tonight we play World of Warcraft. Let's go!"
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “Mamma mia, che serata! Stasera si gioca a World of Warcraft. Andiamo!”\n*Mamma mia, what an evening! Tonight we play World of Warcraft. Let's go!*",
+   "translation": "Mamma mia, what an evening! Tonight we play {game}. Let's go!"
+  },
+  {
+   "raw": "⟦pl:Uwaga, uwaga! Dzisiaj gramy w⟧ {game}. ⟦pl:Do boju!⟧",
+   "filled": "⟦pl:Uwaga, uwaga! Dzisiaj gramy w⟧ World of Warcraft. ⟦pl:Do boju!⟧",
+   "one": "⟦pl:Uwaga, uwaga! Dzisiaj gramy w⟧ . ⟦pl:Do boju!⟧",
+   "parsed": {
+    "delivery": "plain",
+    "gemini": null,
+    "pieces": [
+     {
+      "lang": "pl",
+      "text": "Uwaga, uwaga! Dzisiaj gramy w",
+      "handover": false
+     },
+     {
+      "lang": "en",
+      "text": "World of Warcraft.",
+      "handover": false
+     },
+     {
+      "lang": "pl",
+      "text": "Do boju!",
+      "handover": false
+     }
+    ]
+   },
+   "said": {
+    "line": "⟦pl:Uwaga, uwaga! Dzisiaj gramy w⟧ World of Warcraft. ⟦pl:Do boju!⟧",
+    "translation": "Attention, attention! Today we play World of Warcraft. Into battle!"
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “Uwaga, uwaga! Dzisiaj gramy w World of Warcraft. Do boju!”\n*Attention, attention! Today we play World of Warcraft. Into battle!*",
+   "translation": "Attention, attention! Today we play {game}. Into battle!"
+  },
+  {
+   "raw": "⟦ja:皆さん、こんばんは。今夜のゲームは⟧ {game} ⟦ja:です。頑張りましょう！⟧",
+   "filled": "⟦ja:皆さん、こんばんは。今夜のゲームは⟧ World of Warcraft ⟦ja:です。頑張りましょう！⟧",
+   "one": "⟦ja:皆さん、こんばんは。今夜のゲームは⟧  ⟦ja:です。頑張りましょう！⟧",
+   "parsed": {
+    "delivery": "plain",
+    "gemini": null,
+    "pieces": [
+     {
+      "lang": "ja",
+      "text": "皆さん、こんばんは。今夜のゲームは",
+      "handover": false
+     },
+     {
+      "lang": "en",
+      "text": "World of Warcraft",
+      "handover": false
+     },
+     {
+      "lang": "ja",
+      "text": "です。頑張りましょう！",
+      "handover": false
+     }
+    ]
+   },
+   "said": {
+    "line": "⟦ja:皆さん、こんばんは。今夜のゲームは⟧ World of Warcraft ⟦ja:です。頑張りましょう！⟧",
+    "translation": "Good evening, everyone. Tonight's game is World of Warcraft. Let's do our best!"
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “皆さん、こんばんは。今夜のゲームは World of Warcraft です。頑張りましょう！”\n*Good evening, everyone. Tonight's game is World of Warcraft. Let's do our best!*",
+   "translation": "Good evening, everyone. Tonight's game is {game}. Let's do our best!"
+  },
+  {
+   "raw": "⟦fr:Mesdames et messieurs, ce soir c'est⟧ {game}. ‖ ⟦fr:Bonne chance, mes amis.⟧",
+   "filled": "⟦fr:Mesdames et messieurs, ce soir c'est⟧ World of Warcraft. ‖ ⟦fr:Bonne chance, mes amis.⟧",
+   "one": "⟦fr:Mesdames et messieurs, ce soir c'est⟧ . ‖ ⟦fr:Bonne chance, mes amis.⟧",
+   "parsed": {
+    "delivery": "plain",
+    "gemini": null,
+    "pieces": [
+     {
+      "lang": "fr",
+      "text": "Mesdames et messieurs, ce soir c'est",
+      "handover": false
+     },
+     {
+      "lang": "en",
+      "text": "World of Warcraft.",
+      "handover": false
+     },
+     {
+      "lang": "fr",
+      "text": "Bonne chance, mes amis.",
+      "handover": true
+     }
+    ]
+   },
+   "said": {
+    "line": "⟦fr:Mesdames et messieurs, ce soir c'est⟧ World of Warcraft. ‖ ⟦fr:Bonne chance, mes amis.⟧",
+    "translation": "Ladies and gentlemen, tonight it's World of Warcraft. Good luck, my friends."
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “Mesdames et messieurs, ce soir c'est World of Warcraft. Bonne chance, mes amis.”\n*Ladies and gentlemen, tonight it's World of Warcraft. Good luck, my friends.*",
+   "translation": "Ladies and gentlemen, tonight it's {game}. Good luck, my friends."
+  },
+  {
+   "raw": "{who}, {mins} minutes late. We noticed.",
+   "filled": "Vithis, 12 minutes late. We noticed.",
+   "one": "Koral, 1 minute late. We noticed.",
+   "parsed": {
+    "delivery": "plain",
+    "gemini": null,
+    "pieces": [
+     {
+      "lang": "en",
+      "text": "Vithis, 12 minutes late. We noticed.",
+      "handover": false
+     }
+    ]
+   },
+   "said": {
+    "line": "Vithis, 12 minutes late. We noticed."
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “Vithis, 12 minutes late. We noticed.”",
+   "translation": null
+  },
+  {
+   "raw": "‹Labas,› {who}. Only {mins} minutes late. ‹Rekordas.›",
+   "filled": "‹Labas,› Vithis. Only 12 minutes late. ‹Rekordas.›",
+   "one": "‹Labas,› Koral. Only 1 minute late. ‹Rekordas.›",
+   "parsed": {
+    "delivery": "plain",
+    "gemini": null,
+    "pieces": [
+     {
+      "lang": "lt",
+      "text": "Labas,",
+      "handover": false
+     },
+     {
+      "lang": "en",
+      "text": "Vithis. Only 12 minutes late.",
+      "handover": false
+     },
+     {
+      "lang": "lt",
+      "text": "Rekordas.",
+      "handover": false
+     }
+    ]
+   },
+   "said": {
+    "line": "‹Labas,› Vithis. Only 12 minutes late. ‹Rekordas.›"
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “Labas, Vithis. Only 12 minutes late. Rekordas.”",
+   "translation": null
+  },
+  {
+   "raw": "Look who it is. {who}. {mins} minutes, fashionably late.",
+   "filled": "Look who it is. Vithis. 12 minutes, fashionably late.",
+   "one": "Look who it is. Koral. 1 minute, fashionably late.",
+   "parsed": {
+    "delivery": "plain",
+    "gemini": null,
+    "pieces": [
+     {
+      "lang": "en",
+      "text": "Look who it is. Vithis. 12 minutes, fashionably late.",
+      "handover": false
+     }
+    ]
+   },
+   "said": {
+    "line": "Look who it is. Vithis. 12 minutes, fashionably late."
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “Look who it is. Vithis. 12 minutes, fashionably late.”",
+   "translation": null
+  },
+  {
+   "raw": "‹Pagaliau,› {who}. Now the party can actually start.",
+   "filled": "‹Pagaliau,› Vithis. Now the party can actually start.",
+   "one": "‹Pagaliau,› Koral. Now the party can actually start.",
+   "parsed": {
+    "delivery": "plain",
+    "gemini": null,
+    "pieces": [
+     {
+      "lang": "lt",
+      "text": "Pagaliau,",
+      "handover": false
+     },
+     {
+      "lang": "en",
+      "text": "Vithis. Now the party can actually start.",
+      "handover": false
+     }
+    ]
+   },
+   "said": {
+    "line": "‹Pagaliau,› Vithis. Now the party can actually start."
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “Pagaliau, Vithis. Now the party can actually start.”",
+   "translation": null
+  },
+  {
+   "raw": "Breaking news: {who} has arrived, {mins} minutes late. More at eleven.",
+   "filled": "Breaking news: Vithis has arrived, 12 minutes late. More at eleven.",
+   "one": "Breaking news: Koral has arrived, 1 minute late. More at eleven.",
+   "parsed": {
+    "delivery": "plain",
+    "gemini": null,
+    "pieces": [
+     {
+      "lang": "en",
+      "text": "Breaking news: Vithis has arrived, 12 minutes late. More at eleven.",
+      "handover": false
+     }
+    ]
+   },
+   "said": {
+    "line": "Breaking news: Vithis has arrived, 12 minutes late. More at eleven."
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “Breaking news: Vithis has arrived, 12 minutes late. More at eleven.”",
+   "translation": null
+  },
+  {
+   "raw": "Attention please. Passenger {who}, you are {mins} minutes late. ‖ ‹Lėktuvas jau pakilo.›",
+   "filled": "Attention please. Passenger Vithis, you are 12 minutes late. ‖ ‹Lėktuvas jau pakilo.›",
+   "one": "Attention please. Passenger Koral, you are 1 minute late. ‖ ‹Lėktuvas jau pakilo.›",
+   "parsed": {
+    "delivery": "plain",
+    "gemini": null,
+    "pieces": [
+     {
+      "lang": "en",
+      "text": "Attention please. Passenger Vithis, you are 12 minutes late.",
+      "handover": false
+     },
+     {
+      "lang": "lt",
+      "text": "Lėktuvas jau pakilo.",
+      "handover": true
+     }
+    ]
+   },
+   "said": {
+    "line": "Attention please. Passenger Vithis, you are 12 minutes late. ‖ ‹Lėktuvas jau pakilo.›"
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “Attention please. Passenger Vithis, you are 12 minutes late. Lėktuvas jau pakilo.”",
+   "translation": null
+  },
+  {
+   "raw": "[whisper] {who} is here. Don't look. Just act normal.",
+   "filled": "[whisper] Vithis is here. Don't look. Just act normal.",
+   "one": "[whisper] Koral is here. Don't look. Just act normal.",
+   "parsed": {
+    "delivery": "whisper",
+    "gemini": null,
+    "pieces": [
+     {
+      "lang": "en",
+      "text": "Vithis is here. Don't look. Just act normal.",
+      "handover": false
+     }
+    ]
+   },
+   "said": {
+    "line": "[whisper] Vithis is here. Don't look. Just act normal."
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “Vithis is here. Don't look. Just act normal.”",
+   "translation": null
+  },
+  {
+   "raw": "Recalculating. {who}, {mins} minutes behind schedule. ‖ ‹Perskaičiuojamas maršrutas.›",
+   "filled": "Recalculating. Vithis, 12 minutes behind schedule. ‖ ‹Perskaičiuojamas maršrutas.›",
+   "one": "Recalculating. Koral, 1 minute behind schedule. ‖ ‹Perskaičiuojamas maršrutas.›",
+   "parsed": {
+    "delivery": "plain",
+    "gemini": null,
+    "pieces": [
+     {
+      "lang": "en",
+      "text": "Recalculating. Vithis, 12 minutes behind schedule.",
+      "handover": false
+     },
+     {
+      "lang": "lt",
+      "text": "Perskaičiuojamas maršrutas.",
+      "handover": true
+     }
+    ]
+   },
+   "said": {
+    "line": "Recalculating. Vithis, 12 minutes behind schedule. ‖ ‹Perskaičiuojamas maršrutas.›"
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “Recalculating. Vithis, 12 minutes behind schedule. Perskaičiuojamas maršrutas.”",
+   "translation": null
+  },
+  {
+   "raw": "⟦de:Pünktlichkeit ist eine Tugend,⟧ {who}. {mins} minutes late.",
+   "filled": "⟦de:Pünktlichkeit ist eine Tugend,⟧ Vithis. 12 minutes late.",
+   "one": "⟦de:Pünktlichkeit ist eine Tugend,⟧ Koral. 1 minute late.",
+   "parsed": {
+    "delivery": "plain",
+    "gemini": null,
+    "pieces": [
+     {
+      "lang": "de",
+      "text": "Pünktlichkeit ist eine Tugend,",
+      "handover": false
+     },
+     {
+      "lang": "en",
+      "text": "Vithis. 12 minutes late.",
+      "handover": false
+     }
+    ]
+   },
+   "said": {
+    "line": "⟦de:Pünktlichkeit ist eine Tugend,⟧ Vithis. 12 minutes late.",
+    "translation": "Punctuality is a virtue, Vithis. 12 minutes late."
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “Pünktlichkeit ist eine Tugend, Vithis. 12 minutes late.”\n*Punctuality is a virtue, Vithis. 12 minutes late.*",
+   "translation": "Punctuality is a virtue, {who}. {mins} minutes late."
+  },
+  {
+   "raw": "Hear ye! {who} hath arrived, {mins} minutes tardy! ‖ ‹Gėda, gėda.›",
+   "filled": "Hear ye! Vithis hath arrived, 12 minutes tardy! ‖ ‹Gėda, gėda.›",
+   "one": "Hear ye! Koral hath arrived, 1 minute tardy! ‖ ‹Gėda, gėda.›",
+   "parsed": {
+    "delivery": "plain",
+    "gemini": null,
+    "pieces": [
+     {
+      "lang": "en",
+      "text": "Hear ye! Vithis hath arrived, 12 minutes tardy!",
+      "handover": false
+     },
+     {
+      "lang": "lt",
+      "text": "Gėda, gėda.",
+      "handover": true
+     }
+    ]
+   },
+   "said": {
+    "line": "Hear ye! Vithis hath arrived, 12 minutes tardy! ‖ ‹Gėda, gėda.›"
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “Hear ye! Vithis hath arrived, 12 minutes tardy! Gėda, gėda.”",
+   "translation": null
+  },
+  {
+   "raw": "Your arrival is important to us, {who}. {mins} minutes late. ‖ ‹Ačiū, kad laukėte.›",
+   "filled": "Your arrival is important to us, Vithis. 12 minutes late. ‖ ‹Ačiū, kad laukėte.›",
+   "one": "Your arrival is important to us, Koral. 1 minute late. ‖ ‹Ačiū, kad laukėte.›",
+   "parsed": {
+    "delivery": "plain",
+    "gemini": null,
+    "pieces": [
+     {
+      "lang": "en",
+      "text": "Your arrival is important to us, Vithis. 12 minutes late.",
+      "handover": false
+     },
+     {
+      "lang": "lt",
+      "text": "Ačiū, kad laukėte.",
+      "handover": true
+     }
+    ]
+   },
+   "said": {
+    "line": "Your arrival is important to us, Vithis. 12 minutes late. ‖ ‹Ačiū, kad laukėte.›"
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “Your arrival is important to us, Vithis. 12 minutes late. Ačiū, kad laukėte.”",
+   "translation": null
+  },
+  {
+   "raw": "[fast] And {who} enters the pitch! {mins} minutes late, but who's counting? Everyone is counting.",
+   "filled": "[fast] And Vithis enters the pitch! 12 minutes late, but who's counting? Everyone is counting.",
+   "one": "[fast] And Koral enters the pitch! 1 minute late, but who's counting? Everyone is counting.",
+   "parsed": {
+    "delivery": "fast",
+    "gemini": null,
+    "pieces": [
+     {
+      "lang": "en",
+      "text": "And Vithis enters the pitch! 12 minutes late, but who's counting? Everyone is counting.",
+      "handover": false
+     }
+    ]
+   },
+   "said": {
+    "line": "[fast] And Vithis enters the pitch! 12 minutes late, but who's counting? Everyone is counting."
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “And Vithis enters the pitch! 12 minutes late, but who's counting? Everyone is counting.”",
+   "translation": null
+  },
+  {
+   "raw": "⟦it:Finalmente!⟧ {who}, {mins} minutes late. ⟦it:Mamma mia.⟧",
+   "filled": "⟦it:Finalmente!⟧ Vithis, 12 minutes late. ⟦it:Mamma mia.⟧",
+   "one": "⟦it:Finalmente!⟧ Koral, 1 minute late. ⟦it:Mamma mia.⟧",
+   "parsed": {
+    "delivery": "plain",
+    "gemini": null,
+    "pieces": [
+     {
+      "lang": "it",
+      "text": "Finalmente!",
+      "handover": false
+     },
+     {
+      "lang": "en",
+      "text": "Vithis, 12 minutes late.",
+      "handover": false
+     },
+     {
+      "lang": "it",
+      "text": "Mamma mia.",
+      "handover": false
+     }
+    ]
+   },
+   "said": {
+    "line": "⟦it:Finalmente!⟧ Vithis, 12 minutes late. ⟦it:Mamma mia.⟧",
+    "translation": "Finally! Vithis, 12 minutes late. Mamma mia."
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “Finalmente! Vithis, 12 minutes late. Mamma mia.”\n*Finally! Vithis, 12 minutes late. Mamma mia.*",
+   "translation": "Finally! {who}, {mins} minutes late. Mamma mia."
+  },
+  {
+   "raw": "⟦ja:遅いですよ、⟧ {who}. {mins} minutes. ‖ ‹Labas vakaras.›",
+   "filled": "⟦ja:遅いですよ、⟧ Vithis. 12 minutes. ‖ ‹Labas vakaras.›",
+   "one": "⟦ja:遅いですよ、⟧ Koral. 1 minute. ‖ ‹Labas vakaras.›",
+   "parsed": {
+    "delivery": "plain",
+    "gemini": null,
+    "pieces": [
+     {
+      "lang": "ja",
+      "text": "遅いですよ、",
+      "handover": false
+     },
+     {
+      "lang": "en",
+      "text": "Vithis. 12 minutes.",
+      "handover": false
+     },
+     {
+      "lang": "lt",
+      "text": "Labas vakaras.",
+      "handover": true
+     }
+    ]
+   },
+   "said": {
+    "line": "⟦ja:遅いですよ、⟧ Vithis. 12 minutes. ‖ ‹Labas vakaras.›",
+    "translation": "You're late, Vithis. 12 minutes. Good evening."
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “遅いですよ、 Vithis. 12 minutes. Labas vakaras.”\n*You're late, Vithis. 12 minutes. Good evening.*",
+   "translation": "You're late, {who}. {mins} minutes. Good evening."
+  },
+  {
+   "raw": "{K}, {mins} minutes late. ‹Kaip visada, Venipak'o standartas.›",
+   "filled": "Koral, 12 minutes late. ‹Kaip visada, Venipak'o standartas.›",
+   "one": "Koral, 1 minute late. ‹Kaip visada, Venipak'o standartas.›",
+   "parsed": {
+    "delivery": "plain",
+    "gemini": null,
+    "pieces": [
+     {
+      "lang": "en",
+      "text": "Koral, 12 minutes late.",
+      "handover": false
+     },
+     {
+      "lang": "lt",
+      "text": "Kaip visada, Venipak'o standartas.",
+      "handover": false
+     }
+    ]
+   },
+   "said": {
+    "line": "Koral, 12 minutes late. ‹Kaip visada, Venipak'o standartas.›"
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “Koral, 12 minutes late. Kaip visada, Venipak'o standartas.”",
+   "translation": null
+  },
+  {
+   "raw": "{K}, ‹siunta pristatyta.› Signature not required.",
+   "filled": "Koral, ‹siunta pristatyta.› Signature not required.",
+   "one": "Koral, ‹siunta pristatyta.› Signature not required.",
+   "parsed": {
+    "delivery": "plain",
+    "gemini": null,
+    "pieces": [
+     {
+      "lang": "en",
+      "text": "Koral,",
+      "handover": false
+     },
+     {
+      "lang": "lt",
+      "text": "siunta pristatyta.",
+      "handover": false
+     },
+     {
+      "lang": "en",
+      "text": "Signature not required.",
+      "handover": false
+     }
+    ]
+   },
+   "said": {
+    "line": "Koral, ‹siunta pristatyta.› Signature not required."
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “Koral, siunta pristatyta. Signature not required.”",
+   "translation": null
+  },
+  {
+   "raw": "{V} finally deployed himself. {mins} minutes late. No rollback.",
+   "filled": "Vithis finally deployed himself. 12 minutes late. No rollback.",
+   "one": "Vithis finally deployed himself. 1 minute late. No rollback.",
+   "parsed": {
+    "delivery": "plain",
+    "gemini": null,
+    "pieces": [
+     {
+      "lang": "en",
+      "text": "Vithis finally deployed himself. 12 minutes late. No rollback.",
+      "handover": false
+     }
+    ]
+   },
+   "said": {
+    "line": "Vithis finally deployed himself. 12 minutes late. No rollback."
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “Vithis finally deployed himself. 12 minutes late. No rollback.”",
+   "translation": null
+  },
+  {
+   "raw": "{V} is here. The build only took {mins} minutes longer than promised.",
+   "filled": "Vithis is here. The build only took 12 minutes longer than promised.",
+   "one": "Vithis is here. The build only took 1 minute longer than promised.",
+   "parsed": {
+    "delivery": "plain",
+    "gemini": null,
+    "pieces": [
+     {
+      "lang": "en",
+      "text": "Vithis is here. The build only took 12 minutes longer than promised.",
+      "handover": false
+     }
+    ]
+   },
+   "said": {
+    "line": "Vithis is here. The build only took 12 minutes longer than promised."
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “Vithis is here. The build only took 12 minutes longer than promised.”",
+   "translation": null
+  },
+  {
+   "raw": "{L}, welcome. Pūkis let you go. ‹Ačiū, Pūki.›",
+   "filled": "Ieva, welcome. Pūkis let you go. ‹Ačiū, Pūki.›",
+   "one": "Ieva, welcome. Pūkis let you go. ‹Ačiū, Pūki.›",
+   "parsed": {
+    "delivery": "plain",
+    "gemini": null,
+    "pieces": [
+     {
+      "lang": "en",
+      "text": "Ieva, welcome. Pūkis let you go.",
+      "handover": false
+     },
+     {
+      "lang": "lt",
+      "text": "Ačiū, Pūki.",
+      "handover": false
+     }
+    ]
+   },
+   "said": {
+    "line": "Ieva, welcome. Pūkis let you go. ‹Ačiū, Pūki.›"
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “Ieva, welcome. Pūkis let you go. Ačiū, Pūki.”",
+   "translation": null
+  },
+  {
+   "raw": "{L}, {mins} minutes late. ‹Vieną seriją, sakei.›",
+   "filled": "Ieva, 12 minutes late. ‹Vieną seriją, sakei.›",
+   "one": "Ieva, 1 minute late. ‹Vieną seriją, sakei.›",
+   "parsed": {
+    "delivery": "plain",
+    "gemini": null,
+    "pieces": [
+     {
+      "lang": "en",
+      "text": "Ieva, 12 minutes late.",
+      "handover": false
+     },
+     {
+      "lang": "lt",
+      "text": "Vieną seriją, sakei.",
+      "handover": false
+     }
+    ]
+   },
+   "said": {
+    "line": "Ieva, 12 minutes late. ‹Vieną seriją, sakei.›"
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “Ieva, 12 minutes late. Vieną seriją, sakei.”",
+   "translation": null
+  },
+  {
+   "raw": "{L}, {mins} minutes late. ‹Suprantam, nagai turėjo išdžiūti.›",
+   "filled": "Ieva, 12 minutes late. ‹Suprantam, nagai turėjo išdžiūti.›",
+   "one": "Ieva, 1 minute late. ‹Suprantam, nagai turėjo išdžiūti.›",
+   "parsed": {
+    "delivery": "plain",
+    "gemini": null,
+    "pieces": [
+     {
+      "lang": "en",
+      "text": "Ieva, 12 minutes late.",
+      "handover": false
+     },
+     {
+      "lang": "lt",
+      "text": "Suprantam, nagai turėjo išdžiūti.",
+      "handover": false
+     }
+    ]
+   },
+   "said": {
+    "line": "Ieva, 12 minutes late. ‹Suprantam, nagai turėjo išdžiūti.›"
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “Ieva, 12 minutes late. Suprantam, nagai turėjo išdžiūti.”",
+   "translation": null
+  },
+  {
+   "raw": "Playing something? ‹Ką žaidžiam?› Tap the game in game night.",
+   "filled": "Playing something? ‹Ką žaidžiam?› Tap the game in game night.",
+   "one": "Playing something? ‹Ką žaidžiam?› Tap the game in game night.",
+   "parsed": {
+    "delivery": "plain",
+    "gemini": null,
+    "pieces": [
+     {
+      "lang": "en",
+      "text": "Playing something?",
+      "handover": false
+     },
+     {
+      "lang": "lt",
+      "text": "Ką žaidžiam?",
+      "handover": false
+     },
+     {
+      "lang": "en",
+      "text": "Tap the game in game night.",
+      "handover": false
+     }
+    ]
+   },
+   "said": {
+    "line": "Playing something? ‹Ką žaidžiam?› Tap the game in game night."
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “Playing something? Ką žaidžiam? Tap the game in game night.”",
+   "translation": null
+  },
+  {
+   "raw": "‹Labas.› What are we playing? The buttons are in game night.",
+   "filled": "‹Labas.› What are we playing? The buttons are in game night.",
+   "one": "‹Labas.› What are we playing? The buttons are in game night.",
+   "parsed": {
+    "delivery": "plain",
+    "gemini": null,
+    "pieces": [
+     {
+      "lang": "lt",
+      "text": "Labas.",
+      "handover": false
+     },
+     {
+      "lang": "en",
+      "text": "What are we playing? The buttons are in game night.",
+      "handover": false
+     }
+    ]
+   },
+   "said": {
+    "line": "‹Labas.› What are we playing? The buttons are in game night."
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “Labas. What are we playing? The buttons are in game night.”",
+   "translation": null
+  },
+  {
+   "raw": "‹Nu, ką žaidžiam?› Pick it in the game night channel.",
+   "filled": "‹Nu, ką žaidžiam?› Pick it in the game night channel.",
+   "one": "‹Nu, ką žaidžiam?› Pick it in the game night channel.",
+   "parsed": {
+    "delivery": "plain",
+    "gemini": null,
+    "pieces": [
+     {
+      "lang": "lt",
+      "text": "Nu, ką žaidžiam?",
+      "handover": false
+     },
+     {
+      "lang": "en",
+      "text": "Pick it in the game night channel.",
+      "handover": false
+     }
+    ]
+   },
+   "said": {
+    "line": "‹Nu, ką žaidžiam?› Pick it in the game night channel."
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “Nu, ką žaidžiam? Pick it in the game night channel.”",
+   "translation": null
+  },
+  {
+   "raw": "Welcome to the Lobby. Please hold. The buttons are in game night. ‖ ‹Ačiū.›",
+   "filled": "Welcome to the Lobby. Please hold. The buttons are in game night. ‖ ‹Ačiū.›",
+   "one": "Welcome to the Lobby. Please hold. The buttons are in game night. ‖ ‹Ačiū.›",
+   "parsed": {
+    "delivery": "plain",
+    "gemini": null,
+    "pieces": [
+     {
+      "lang": "en",
+      "text": "Welcome to the Lobby. Please hold. The buttons are in game night.",
+      "handover": false
+     },
+     {
+      "lang": "lt",
+      "text": "Ačiū.",
+      "handover": true
+     }
+    ]
+   },
+   "said": {
+    "line": "Welcome to the Lobby. Please hold. The buttons are in game night. ‖ ‹Ačiū.›"
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “Welcome to the Lobby. Please hold. The buttons are in game night. Ačiū.”",
+   "translation": null
+  },
+  {
+   "raw": "[whisper] What are we playing? Tap it in game night. Quietly.",
+   "filled": "[whisper] What are we playing? Tap it in game night. Quietly.",
+   "one": "[whisper] What are we playing? Tap it in game night. Quietly.",
+   "parsed": {
+    "delivery": "whisper",
+    "gemini": null,
+    "pieces": [
+     {
+      "lang": "en",
+      "text": "What are we playing? Tap it in game night. Quietly.",
+      "handover": false
+     }
+    ]
+   },
+   "said": {
+    "line": "[whisper] What are we playing? Tap it in game night. Quietly."
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “What are we playing? Tap it in game night. Quietly.”",
+   "translation": null
+  },
+  {
+   "raw": "⟦de:Was spielen wir?⟧ ‖ The buttons are in game night.",
+   "filled": "⟦de:Was spielen wir?⟧ ‖ The buttons are in game night.",
+   "one": "⟦de:Was spielen wir?⟧ ‖ The buttons are in game night.",
+   "parsed": {
+    "delivery": "plain",
+    "gemini": null,
+    "pieces": [
+     {
+      "lang": "de",
+      "text": "Was spielen wir?",
+      "handover": false
+     },
+     {
+      "lang": "en",
+      "text": "The buttons are in game night.",
+      "handover": true
+     }
+    ]
+   },
+   "said": {
+    "line": "⟦de:Was spielen wir?⟧ ‖ The buttons are in game night.",
+    "translation": "What are we playing? The buttons are in game night."
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “Was spielen wir? The buttons are in game night.”\n*What are we playing? The buttons are in game night.*",
+   "translation": "What are we playing? The buttons are in game night."
+  },
+  {
+   "raw": "Two players detected. ‖ ‹Ką žaidžiam?› Pick it in game night.",
+   "filled": "Two players detected. ‖ ‹Ką žaidžiam?› Pick it in game night.",
+   "one": "Two players detected. ‖ ‹Ką žaidžiam?› Pick it in game night.",
+   "parsed": {
+    "delivery": "plain",
+    "gemini": null,
+    "pieces": [
+     {
+      "lang": "en",
+      "text": "Two players detected.",
+      "handover": false
+     },
+     {
+      "lang": "lt",
+      "text": "Ką žaidžiam?",
+      "handover": true
+     },
+     {
+      "lang": "en",
+      "text": "Pick it in game night.",
+      "handover": false
+     }
+    ]
+   },
+   "said": {
+    "line": "Two players detected. ‖ ‹Ką žaidžiam?› Pick it in game night."
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “Two players detected. Ką žaidžiam? Pick it in game night.”",
+   "translation": null
+  },
+  {
+   "raw": "Attention, passengers in the Lobby. Please select your game in game night.",
+   "filled": "Attention, passengers in the Lobby. Please select your game in game night.",
+   "one": "Attention, passengers in the Lobby. Please select your game in game night.",
+   "parsed": {
+    "delivery": "plain",
+    "gemini": null,
+    "pieces": [
+     {
+      "lang": "en",
+      "text": "Attention, passengers in the Lobby. Please select your game in game night.",
+      "handover": false
+     }
+    ]
+   },
+   "said": {
+    "line": "Attention, passengers in the Lobby. Please select your game in game night."
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “Attention, passengers in the Lobby. Please select your game in game night.”",
+   "translation": null
+  },
+  {
+   "raw": "Beep beep. What are you waiting for, {who}? Chilling alone?",
+   "filled": "Beep beep. What are you waiting for, Vithis? Chilling alone?",
+   "one": "Beep beep. What are you waiting for, Koral? Chilling alone?",
+   "parsed": {
+    "delivery": "plain",
+    "gemini": null,
+    "pieces": [
+     {
+      "lang": "en",
+      "text": "Beep beep. What are you waiting for, Vithis? Chilling alone?",
+      "handover": false
+     }
+    ]
+   },
+   "said": {
+    "line": "Beep beep. What are you waiting for, Vithis? Chilling alone?"
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “Beep beep. What are you waiting for, Vithis? Chilling alone?”",
+   "translation": null
+  },
+  {
+   "raw": "‹Labas,› {who}. ‹Ko čia sėdi tamsoje?›",
+   "filled": "‹Labas,› Vithis. ‹Ko čia sėdi tamsoje?›",
+   "one": "‹Labas,› Koral. ‹Ko čia sėdi tamsoje?›",
+   "parsed": {
+    "delivery": "plain",
+    "gemini": null,
+    "pieces": [
+     {
+      "lang": "lt",
+      "text": "Labas,",
+      "handover": false
+     },
+     {
+      "lang": "en",
+      "text": "Vithis.",
+      "handover": false
+     },
+     {
+      "lang": "lt",
+      "text": "Ko čia sėdi tamsoje?",
+      "handover": false
+     }
+    ]
+   },
+   "said": {
+    "line": "‹Labas,› Vithis. ‹Ko čia sėdi tamsoje?›"
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “Labas, Vithis. Ko čia sėdi tamsoje?”",
+   "translation": null
+  },
+  {
+   "raw": "{who}, it's not time yet. ‹Bet gerai, sėdėk.›",
+   "filled": "Vithis, it's not time yet. ‹Bet gerai, sėdėk.›",
+   "one": "Koral, it's not time yet. ‹Bet gerai, sėdėk.›",
+   "parsed": {
+    "delivery": "plain",
+    "gemini": null,
+    "pieces": [
+     {
+      "lang": "en",
+      "text": "Vithis, it's not time yet.",
+      "handover": false
+     },
+     {
+      "lang": "lt",
+      "text": "Bet gerai, sėdėk.",
+      "handover": false
+     }
+    ]
+   },
+   "said": {
+    "line": "Vithis, it's not time yet. ‹Bet gerai, sėdėk.›"
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “Vithis, it's not time yet. Bet gerai, sėdėk.”",
+   "translation": null
+  },
+  {
+   "raw": "{who}, early? ‹Gerai, aš irgi niekur neskubu.›",
+   "filled": "Vithis, early? ‹Gerai, aš irgi niekur neskubu.›",
+   "one": "Koral, early? ‹Gerai, aš irgi niekur neskubu.›",
+   "parsed": {
+    "delivery": "plain",
+    "gemini": null,
+    "pieces": [
+     {
+      "lang": "en",
+      "text": "Vithis, early?",
+      "handover": false
+     },
+     {
+      "lang": "lt",
+      "text": "Gerai, aš irgi niekur neskubu.",
+      "handover": false
+     }
+    ]
+   },
+   "said": {
+    "line": "Vithis, early? ‹Gerai, aš irgi niekur neskubu.›"
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “Vithis, early? Gerai, aš irgi niekur neskubu.”",
+   "translation": null
+  },
+  {
+   "raw": "Just checking you're alive, {who}. ‹Viskas gerai?›",
+   "filled": "Just checking you're alive, Vithis. ‹Viskas gerai?›",
+   "one": "Just checking you're alive, Koral. ‹Viskas gerai?›",
+   "parsed": {
+    "delivery": "plain",
+    "gemini": null,
+    "pieces": [
+     {
+      "lang": "en",
+      "text": "Just checking you're alive, Vithis.",
+      "handover": false
+     },
+     {
+      "lang": "lt",
+      "text": "Viskas gerai?",
+      "handover": false
+     }
+    ]
+   },
+   "said": {
+    "line": "Just checking you're alive, Vithis. ‹Viskas gerai?›"
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “Just checking you're alive, Vithis. Viskas gerai?”",
+   "translation": null
+  },
+  {
+   "raw": "‹Tylu, ramu, jauku.› Peak gaming, {who}.",
+   "filled": "‹Tylu, ramu, jauku.› Peak gaming, Vithis.",
+   "one": "‹Tylu, ramu, jauku.› Peak gaming, Koral.",
+   "parsed": {
+    "delivery": "plain",
+    "gemini": null,
+    "pieces": [
+     {
+      "lang": "lt",
+      "text": "Tylu, ramu, jauku.",
+      "handover": false
+     },
+     {
+      "lang": "en",
+      "text": "Peak gaming, Vithis.",
+      "handover": false
+     }
+    ]
+   },
+   "said": {
+    "line": "‹Tylu, ramu, jauku.› Peak gaming, Vithis."
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “Tylu, ramu, jauku. Peak gaming, Vithis.”",
+   "translation": null
+  },
+  {
+   "raw": "Table for one? Right this way, {who}.",
+   "filled": "Table for one? Right this way, Vithis.",
+   "one": "Table for one? Right this way, Koral.",
+   "parsed": {
+    "delivery": "plain",
+    "gemini": null,
+    "pieces": [
+     {
+      "lang": "en",
+      "text": "Table for one? Right this way, Vithis.",
+      "handover": false
+     }
+    ]
+   },
+   "said": {
+    "line": "Table for one? Right this way, Vithis."
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “Table for one? Right this way, Vithis.”",
+   "translation": null
+  },
+  {
+   "raw": "‹Aš irgi čia vienas sėdžiu.› Want to be friends, {who}?",
+   "filled": "‹Aš irgi čia vienas sėdžiu.› Want to be friends, Vithis?",
+   "one": "‹Aš irgi čia vienas sėdžiu.› Want to be friends, Koral?",
+   "parsed": {
+    "delivery": "plain",
+    "gemini": null,
+    "pieces": [
+     {
+      "lang": "lt",
+      "text": "Aš irgi čia vienas sėdžiu.",
+      "handover": false
+     },
+     {
+      "lang": "en",
+      "text": "Want to be friends, Vithis?",
+      "handover": false
+     }
+    ]
+   },
+   "said": {
+    "line": "‹Aš irgi čia vienas sėdžiu.› Want to be friends, Vithis?"
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “Aš irgi čia vienas sėdžiu. Want to be friends, Vithis?”",
+   "translation": null
+  },
+  {
+   "raw": "[whisper] {who}... are you alone? ‖ ‹Labas.›",
+   "filled": "[whisper] Vithis... are you alone? ‖ ‹Labas.›",
+   "one": "[whisper] Koral... are you alone? ‖ ‹Labas.›",
+   "parsed": {
+    "delivery": "whisper",
+    "gemini": null,
+    "pieces": [
+     {
+      "lang": "en",
+      "text": "Vithis... are you alone?",
+      "handover": false
+     },
+     {
+      "lang": "lt",
+      "text": "Labas.",
+      "handover": true
+     }
+    ]
+   },
+   "said": {
+    "line": "[whisper] Vithis... are you alone? ‖ ‹Labas.›"
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “Vithis... are you alone? Labas.”",
+   "translation": null
+  },
+  {
+   "raw": "⟦es:Hola,⟧ {who}. ⟦es:¿Estás solo?⟧ ‖ Waiting is a lifestyle.",
+   "filled": "⟦es:Hola,⟧ Vithis. ⟦es:¿Estás solo?⟧ ‖ Waiting is a lifestyle.",
+   "one": "⟦es:Hola,⟧ Koral. ⟦es:¿Estás solo?⟧ ‖ Waiting is a lifestyle.",
+   "parsed": {
+    "delivery": "plain",
+    "gemini": null,
+    "pieces": [
+     {
+      "lang": "es",
+      "text": "Hola,",
+      "handover": false
+     },
+     {
+      "lang": "en",
+      "text": "Vithis.",
+      "handover": false
+     },
+     {
+      "lang": "es",
+      "text": "¿Estás solo?",
+      "handover": false
+     },
+     {
+      "lang": "en",
+      "text": "Waiting is a lifestyle.",
+      "handover": true
+     }
+    ]
+   },
+   "said": {
+    "line": "⟦es:Hola,⟧ Vithis. ⟦es:¿Estás solo?⟧ ‖ Waiting is a lifestyle.",
+    "translation": "Hello, Vithis. Are you alone? Waiting is a lifestyle."
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “Hola, Vithis. ¿Estás solo? Waiting is a lifestyle.”\n*Hello, Vithis. Are you alone? Waiting is a lifestyle.*",
+   "translation": "Hello, {who}. Are you alone? Waiting is a lifestyle."
+  },
+  {
+   "raw": "This is your captain speaking. {who}, we are early. Please remain seated.",
+   "filled": "This is your captain speaking. Vithis, we are early. Please remain seated.",
+   "one": "This is your captain speaking. Koral, we are early. Please remain seated.",
+   "parsed": {
+    "delivery": "plain",
+    "gemini": null,
+    "pieces": [
+     {
+      "lang": "en",
+      "text": "This is your captain speaking. Vithis, we are early. Please remain seated.",
+      "handover": false
+     }
+    ]
+   },
+   "said": {
+    "line": "This is your captain speaking. Vithis, we are early. Please remain seated."
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “This is your captain speaking. Vithis, we are early. Please remain seated.”",
+   "translation": null
+  },
+  {
+   "raw": "In two hundred metres, the others will arrive. Probably. ‖ Please wait, {who}.",
+   "filled": "In two hundred metres, the others will arrive. Probably. ‖ Please wait, Vithis.",
+   "one": "In two hundred metres, the others will arrive. Probably. ‖ Please wait, Koral.",
+   "parsed": {
+    "delivery": "plain",
+    "gemini": null,
+    "pieces": [
+     {
+      "lang": "en",
+      "text": "In two hundred metres, the others will arrive. Probably.",
+      "handover": false
+     },
+     {
+      "lang": "en",
+      "text": "Please wait, Vithis.",
+      "handover": true
+     }
+    ]
+   },
+   "said": {
+    "line": "In two hundred metres, the others will arrive. Probably. ‖ Please wait, Vithis."
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “In two hundred metres, the others will arrive. Probably. Please wait, Vithis.”",
+   "translation": null
+  },
+  {
+   "raw": "[slow] {who}. Breathe in. The others are coming. Breathe out. They are not.",
+   "filled": "[slow] Vithis. Breathe in. The others are coming. Breathe out. They are not.",
+   "one": "[slow] Koral. Breathe in. The others are coming. Breathe out. They are not.",
+   "parsed": {
+    "delivery": "slow",
+    "gemini": null,
+    "pieces": [
+     {
+      "lang": "en",
+      "text": "Vithis. Breathe in. The others are coming. Breathe out. They are not.",
+      "handover": false
+     }
+    ]
+   },
+   "said": {
+    "line": "[slow] Vithis. Breathe in. The others are coming. Breathe out. They are not."
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “Vithis. Breathe in. The others are coming. Breathe out. They are not.”",
+   "translation": null
+  },
+  {
+   "raw": "Your wait time is approximately: forever. ‖ ‹Ačiū už kantrybę,› {who}.",
+   "filled": "Your wait time is approximately: forever. ‖ ‹Ačiū už kantrybę,› Vithis.",
+   "one": "Your wait time is approximately: forever. ‖ ‹Ačiū už kantrybę,› Koral.",
+   "parsed": {
+    "delivery": "plain",
+    "gemini": null,
+    "pieces": [
+     {
+      "lang": "en",
+      "text": "Your wait time is approximately: forever.",
+      "handover": false
+     },
+     {
+      "lang": "lt",
+      "text": "Ačiū už kantrybę,",
+      "handover": true
+     },
+     {
+      "lang": "en",
+      "text": "Vithis.",
+      "handover": false
+     }
+    ]
+   },
+   "said": {
+    "line": "Your wait time is approximately: forever. ‖ ‹Ačiū už kantrybę,› Vithis."
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “Your wait time is approximately: forever. Ačiū už kantrybę, Vithis.”",
+   "translation": null
+  },
+  {
+   "raw": "Beep beep, {K}. ‹Kurjeris atvyko anksčiau nei siunta.›",
+   "filled": "Beep beep, Koral. ‹Kurjeris atvyko anksčiau nei siunta.›",
+   "one": "Beep beep, Koral. ‹Kurjeris atvyko anksčiau nei siunta.›",
+   "parsed": {
+    "delivery": "plain",
+    "gemini": null,
+    "pieces": [
+     {
+      "lang": "en",
+      "text": "Beep beep, Koral.",
+      "handover": false
+     },
+     {
+      "lang": "lt",
+      "text": "Kurjeris atvyko anksčiau nei siunta.",
+      "handover": false
+     }
+    ]
+   },
+   "said": {
+    "line": "Beep beep, Koral. ‹Kurjeris atvyko anksčiau nei siunta.›"
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “Beep beep, Koral. Kurjeris atvyko anksčiau nei siunta.”",
+   "translation": null
+  },
+  {
+   "raw": "{K}, early for once. ‹Pasižymėsiu kalendoriuje.›",
+   "filled": "Koral, early for once. ‹Pasižymėsiu kalendoriuje.›",
+   "one": "Koral, early for once. ‹Pasižymėsiu kalendoriuje.›",
+   "parsed": {
+    "delivery": "plain",
+    "gemini": null,
+    "pieces": [
+     {
+      "lang": "en",
+      "text": "Koral, early for once.",
+      "handover": false
+     },
+     {
+      "lang": "lt",
+      "text": "Pasižymėsiu kalendoriuje.",
+      "handover": false
+     }
+    ]
+   },
+   "said": {
+    "line": "Koral, early for once. ‹Pasižymėsiu kalendoriuje.›"
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “Koral, early for once. Pasižymėsiu kalendoriuje.”",
+   "translation": null
+  },
+  {
+   "raw": "{K} delivered himself ahead of schedule. ‹Venipak'as niekada taip nedaro.›",
+   "filled": "Koral delivered himself ahead of schedule. ‹Venipak'as niekada taip nedaro.›",
+   "one": "Koral delivered himself ahead of schedule. ‹Venipak'as niekada taip nedaro.›",
+   "parsed": {
+    "delivery": "plain",
+    "gemini": null,
+    "pieces": [
+     {
+      "lang": "en",
+      "text": "Koral delivered himself ahead of schedule.",
+      "handover": false
+     },
+     {
+      "lang": "lt",
+      "text": "Venipak'as niekada taip nedaro.",
+      "handover": false
+     }
+    ]
+   },
+   "said": {
+    "line": "Koral delivered himself ahead of schedule. ‹Venipak'as niekada taip nedaro.›"
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “Koral delivered himself ahead of schedule. Venipak'as niekada taip nedaro.”",
+   "translation": null
+  },
+  {
+   "raw": "{K}, ‹ko lauki?› The others aren't even out for delivery yet.",
+   "filled": "Koral, ‹ko lauki?› The others aren't even out for delivery yet.",
+   "one": "Koral, ‹ko lauki?› The others aren't even out for delivery yet.",
+   "parsed": {
+    "delivery": "plain",
+    "gemini": null,
+    "pieces": [
+     {
+      "lang": "en",
+      "text": "Koral,",
+      "handover": false
+     },
+     {
+      "lang": "lt",
+      "text": "ko lauki?",
+      "handover": false
+     },
+     {
+      "lang": "en",
+      "text": "The others aren't even out for delivery yet.",
+      "handover": false
+     }
+    ]
+   },
+   "said": {
+    "line": "Koral, ‹ko lauki?› The others aren't even out for delivery yet."
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “Koral, ko lauki? The others aren't even out for delivery yet.”",
+   "translation": null
+  },
+  {
+   "raw": "{K} is here, but nobody's home. ‹Paliksim prie durų.›",
+   "filled": "Koral is here, but nobody's home. ‹Paliksim prie durų.›",
+   "one": "Koral is here, but nobody's home. ‹Paliksim prie durų.›",
+   "parsed": {
+    "delivery": "plain",
+    "gemini": null,
+    "pieces": [
+     {
+      "lang": "en",
+      "text": "Koral is here, but nobody's home.",
+      "handover": false
+     },
+     {
+      "lang": "lt",
+      "text": "Paliksim prie durų.",
+      "handover": false
+     }
+    ]
+   },
+   "said": {
+    "line": "Koral is here, but nobody's home. ‹Paliksim prie durų.›"
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “Koral is here, but nobody's home. Paliksim prie durų.”",
+   "translation": null
+  },
+  {
+   "raw": "{K}, here early. ‹Kurjeriai tave išmetė iš grupės?›",
+   "filled": "Koral, here early. ‹Kurjeriai tave išmetė iš grupės?›",
+   "one": "Koral, here early. ‹Kurjeriai tave išmetė iš grupės?›",
+   "parsed": {
+    "delivery": "plain",
+    "gemini": null,
+    "pieces": [
+     {
+      "lang": "en",
+      "text": "Koral, here early.",
+      "handover": false
+     },
+     {
+      "lang": "lt",
+      "text": "Kurjeriai tave išmetė iš grupės?",
+      "handover": false
+     }
+    ]
+   },
+   "said": {
+    "line": "Koral, here early. ‹Kurjeriai tave išmetė iš grupės?›"
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “Koral, here early. Kurjeriai tave išmetė iš grupės?”",
+   "translation": null
+  },
+  {
+   "raw": "Beep beep, {V}. Waiting for your own bot to start the night?",
+   "filled": "Beep beep, Vithis. Waiting for your own bot to start the night?",
+   "one": "Beep beep, Vithis. Waiting for your own bot to start the night?",
+   "parsed": {
+    "delivery": "plain",
+    "gemini": null,
+    "pieces": [
+     {
+      "lang": "en",
+      "text": "Beep beep, Vithis. Waiting for your own bot to start the night?",
+      "handover": false
+     }
+    ]
+   },
+   "said": {
+    "line": "Beep beep, Vithis. Waiting for your own bot to start the night?"
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “Beep beep, Vithis. Waiting for your own bot to start the night?”",
+   "translation": null
+  },
+  {
+   "raw": "{V}, ‹taip anksti? Vėl testuoji ant prodo?›",
+   "filled": "Vithis, ‹taip anksti? Vėl testuoji ant prodo?›",
+   "one": "Vithis, ‹taip anksti? Vėl testuoji ant prodo?›",
+   "parsed": {
+    "delivery": "plain",
+    "gemini": null,
+    "pieces": [
+     {
+      "lang": "en",
+      "text": "Vithis,",
+      "handover": false
+     },
+     {
+      "lang": "lt",
+      "text": "taip anksti? Vėl testuoji ant prodo?",
+      "handover": false
+     }
+    ]
+   },
+   "said": {
+    "line": "Vithis, ‹taip anksti? Vėl testuoji ant prodo?›"
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “Vithis, taip anksti? Vėl testuoji ant prodo?”",
+   "translation": null
+  },
+  {
+   "raw": "{V} is here first. Of course. He built the waiting room.",
+   "filled": "Vithis is here first. Of course. He built the waiting room.",
+   "one": "Vithis is here first. Of course. He built the waiting room.",
+   "parsed": {
+    "delivery": "plain",
+    "gemini": null,
+    "pieces": [
+     {
+      "lang": "en",
+      "text": "Vithis is here first. Of course. He built the waiting room.",
+      "handover": false
+     }
+    ]
+   },
+   "said": {
+    "line": "Vithis is here first. Of course. He built the waiting room."
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “Vithis is here first. Of course. He built the waiting room.”",
+   "translation": null
+  },
+  {
+   "raw": "{V}, compiling friends. Please wait.",
+   "filled": "Vithis, compiling friends. Please wait.",
+   "one": "Vithis, compiling friends. Please wait.",
+   "parsed": {
+    "delivery": "plain",
+    "gemini": null,
+    "pieces": [
+     {
+      "lang": "en",
+      "text": "Vithis, compiling friends. Please wait.",
+      "handover": false
+     }
+    ]
+   },
+   "said": {
+    "line": "Vithis, compiling friends. Please wait."
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “Vithis, compiling friends. Please wait.”",
+   "translation": null
+  },
+  {
+   "raw": "‹Labas,› {V}. Even I'm not ready, and you wrote me.",
+   "filled": "‹Labas,› Vithis. Even I'm not ready, and you wrote me.",
+   "one": "‹Labas,› Vithis. Even I'm not ready, and you wrote me.",
+   "parsed": {
+    "delivery": "plain",
+    "gemini": null,
+    "pieces": [
+     {
+      "lang": "lt",
+      "text": "Labas,",
+      "handover": false
+     },
+     {
+      "lang": "en",
+      "text": "Vithis. Even I'm not ready, and you wrote me.",
+      "handover": false
+     }
+    ]
+   },
+   "said": {
+    "line": "‹Labas,› Vithis. Even I'm not ready, and you wrote me."
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “Labas, Vithis. Even I'm not ready, and you wrote me.”",
+   "translation": null
+  },
+  {
+   "raw": "{L}, early? Pūkis must be asleep.",
+   "filled": "Ieva, early? Pūkis must be asleep.",
+   "one": "Ieva, early? Pūkis must be asleep.",
+   "parsed": {
+    "delivery": "plain",
+    "gemini": null,
+    "pieces": [
+     {
+      "lang": "en",
+      "text": "Ieva, early? Pūkis must be asleep.",
+      "handover": false
+     }
+    ]
+   },
+   "said": {
+    "line": "Ieva, early? Pūkis must be asleep."
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “Ieva, early? Pūkis must be asleep.”",
+   "translation": null
+  },
+  {
+   "raw": "{L}, here first. ‹Netflix'as palauks.›",
+   "filled": "Ieva, here first. ‹Netflix'as palauks.›",
+   "one": "Ieva, here first. ‹Netflix'as palauks.›",
+   "parsed": {
+    "delivery": "plain",
+    "gemini": null,
+    "pieces": [
+     {
+      "lang": "en",
+      "text": "Ieva, here first.",
+      "handover": false
+     },
+     {
+      "lang": "lt",
+      "text": "Netflix'as palauks.",
+      "handover": false
+     }
+    ]
+   },
+   "said": {
+    "line": "Ieva, here first. ‹Netflix'as palauks.›"
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “Ieva, here first. Netflix'as palauks.”",
+   "translation": null
+  },
+  {
+   "raw": "{L}, early? ‹Nagai jau išdžiūvo?›",
+   "filled": "Ieva, early? ‹Nagai jau išdžiūvo?›",
+   "one": "Ieva, early? ‹Nagai jau išdžiūvo?›",
+   "parsed": {
+    "delivery": "plain",
+    "gemini": null,
+    "pieces": [
+     {
+      "lang": "en",
+      "text": "Ieva, early?",
+      "handover": false
+     },
+     {
+      "lang": "lt",
+      "text": "Nagai jau išdžiūvo?",
+      "handover": false
+     }
+    ]
+   },
+   "said": {
+    "line": "Ieva, early? ‹Nagai jau išdžiūvo?›"
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “Ieva, early? Nagai jau išdžiūvo?”",
+   "translation": null
+  },
+  {
+   "raw": "{L}, straight from the pole gym? ‹Bent kažkas čia sportuoja.›",
+   "filled": "Ieva, straight from the pole gym? ‹Bent kažkas čia sportuoja.›",
+   "one": "Ieva, straight from the pole gym? ‹Bent kažkas čia sportuoja.›",
+   "parsed": {
+    "delivery": "plain",
+    "gemini": null,
+    "pieces": [
+     {
+      "lang": "en",
+      "text": "Ieva, straight from the pole gym?",
+      "handover": false
+     },
+     {
+      "lang": "lt",
+      "text": "Bent kažkas čia sportuoja.",
+      "handover": false
+     }
+    ]
+   },
+   "said": {
+    "line": "Ieva, straight from the pole gym? ‹Bent kažkas čia sportuoja.›"
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “Ieva, straight from the pole gym? Bent kažkas čia sportuoja.”",
+   "translation": null
+  },
+  {
+   "raw": "{L}, ‹ko čia viena sėdi?› The boys are still loading.",
+   "filled": "Ieva, ‹ko čia viena sėdi?› The boys are still loading.",
+   "one": "Ieva, ‹ko čia viena sėdi?› The boys are still loading.",
+   "parsed": {
+    "delivery": "plain",
+    "gemini": null,
+    "pieces": [
+     {
+      "lang": "en",
+      "text": "Ieva,",
+      "handover": false
+     },
+     {
+      "lang": "lt",
+      "text": "ko čia viena sėdi?",
+      "handover": false
+     },
+     {
+      "lang": "en",
+      "text": "The boys are still loading.",
+      "handover": false
+     }
+    ]
+   },
+   "said": {
+    "line": "Ieva, ‹ko čia viena sėdi?› The boys are still loading."
+   },
+   "post": "🔊 ⚔️ World of Warcraft: “Ieva, ko čia viena sėdi? The boys are still loading.”",
+   "translation": null
+  }
+ ],
+ "cleans": [
+  {
+   "text": "🎮 **R.E.P.O.** with <@212567787896307713> in <#123> 🔥\n-# small print",
+   "clean": "R.E.P.O. with Koral in the channel"
+  },
+  {
+   "text": "~~Party~~ _Pooper_ `x` <:pog:123> 🇱🇹",
+   "clean": "Party Pooper x"
+  },
+  {
+   "text": "Keycap 1️⃣ and 👨‍👩‍👧 family <a:dance:99> <t:123:R> <t:5> ok .",
+   "clean": "Keycap 1 and family ok."
+  },
+  {
+   "text": "  spaced   out ,  text !  ",
+   "clean": "spaced out, text!"
+  },
+  {
+   "text": "> quote # head | pipe",
+   "clean": "quote head pipe"
+  },
+  {
+   "text": "Ąžuolas ėjo į mišką",
+   "clean": "Ąžuolas ėjo į mišką"
+  }
+ ],
+ "coming": "🎧 <@c>, Vithis and you there are in <#123> (for 🎮 **WoW**). Coming?"
+}

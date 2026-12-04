@@ -174,3 +174,93 @@ impl Outbound for Live {
         })
     }
 }
+
+// ---------------------------------------------------------------- WebSockets (WP8a: Edge TTS)
+
+/// One WebSocket message.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum WsMessage {
+    Text(String),
+    Binary(Vec<u8>),
+}
+
+/// An open WebSocket (one Edge synthesis). Dropping it closes it.
+#[async_trait]
+pub trait WebSocket: Send {
+    /// Send one message.
+    async fn send(&mut self, message: WsMessage) -> Result<(), NetworkError>;
+    /// The next message; `None` once the socket has closed cleanly, an error when it broke or was
+    /// closed by the other side with a code (Edge refuses a changed protocol with 1007).
+    async fn next(&mut self) -> Option<Result<WsMessage, NetworkError>>;
+}
+
+/// Opens WebSockets: the one boundary for them, as [`Outbound`] is for HTTP. Tests swap in a fake.
+#[async_trait]
+pub trait WebSockets: Send + Sync {
+    /// Connect to `url` with these handshake headers (no timeout of its own: the caller's clock).
+    async fn connect(&self, url: &str, headers: &[(String, String)]) -> Result<Box<dyn WebSocket>, NetworkError>;
+}
+
+/// Production: tokio-tungstenite over rustls (webpki roots).
+#[derive(Clone, Debug, Default)]
+pub struct LiveWebSockets;
+
+struct LiveSocket(tokio_tungstenite::WebSocketStream<tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>>);
+
+#[async_trait]
+impl WebSockets for LiveWebSockets {
+    async fn connect(&self, url: &str, headers: &[(String, String)]) -> Result<Box<dyn WebSocket>, NetworkError> {
+        use tokio_tungstenite::tungstenite::client::IntoClientRequest as _;
+        let fail = |e: &dyn std::fmt::Display| NetworkError(e.to_string());
+        let mut request = url.into_client_request().map_err(|e| fail(&e))?;
+        for (name, value) in headers {
+            let name = tokio_tungstenite::tungstenite::http::HeaderName::from_bytes(name.as_bytes()).map_err(|e| fail(&e))?;
+            let value = tokio_tungstenite::tungstenite::http::HeaderValue::from_str(value).map_err(|e| fail(&e))?;
+            request.headers_mut().insert(name, value);
+        }
+        let roots = rustls::RootCertStore { roots: webpki_roots::TLS_SERVER_ROOTS.to_vec() };
+        // ring without the post-quantum key exchange (deprecated for that alone): Edge doesn't need it
+        #[allow(deprecated)]
+        let provider = rustls::crypto::ring::default_provider();
+        let tls = rustls::ClientConfig::builder_with_provider(Arc::new(provider))
+            .with_safe_default_protocol_versions()
+            .map_err(|e| fail(&e))?
+            .with_root_certificates(roots)
+            .with_no_client_auth();
+        let connector = tokio_tungstenite::Connector::Rustls(Arc::new(tls));
+        let (stream, _) = tokio_tungstenite::connect_async_tls_with_config(request, None, false, Some(connector))
+            .await
+            .map_err(|e| fail(&e))?;
+        Ok(Box::new(LiveSocket(stream)))
+    }
+}
+
+#[async_trait]
+impl WebSocket for LiveSocket {
+    async fn send(&mut self, message: WsMessage) -> Result<(), NetworkError> {
+        use futures_util::SinkExt as _;
+        use tokio_tungstenite::tungstenite::Message;
+        let m = match message {
+            WsMessage::Text(t) => Message::text(t),
+            WsMessage::Binary(b) => Message::binary(b),
+        };
+        self.0.send(m).await.map_err(|e| NetworkError(e.to_string()))
+    }
+
+    async fn next(&mut self) -> Option<Result<WsMessage, NetworkError>> {
+        use futures_util::StreamExt as _;
+        use tokio_tungstenite::tungstenite::Message;
+        loop {
+            return match self.0.next().await? {
+                Err(e) => Some(Err(NetworkError(e.to_string()))),
+                Ok(Message::Text(t)) => Some(Ok(WsMessage::Text(t.as_str().to_owned()))),
+                Ok(Message::Binary(b)) => Some(Ok(WsMessage::Binary(b.to_vec()))),
+                Ok(Message::Close(frame)) => match frame {
+                    Some(f) if u16::from(f.code) != 1000 => Some(Err(NetworkError(format!("the socket closed with {}", u16::from(f.code))))),
+                    _ => None,
+                },
+                Ok(_) => continue,
+            };
+        }
+    }
+}

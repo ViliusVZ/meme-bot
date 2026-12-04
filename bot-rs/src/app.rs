@@ -83,6 +83,9 @@ pub fn configure() -> ApplicationBuilder {
             // ---- WP5, WP6
             // ---- WP7
             // ---- WP8
+            app.singleton_as(async |_| Ok(Arc::new(crate::outbound::LiveWebSockets) as Arc<dyn crate::outbound::WebSockets>));
+            app.singleton_as(async |app| Ok(Arc::new(crate::tts::LiveTts::new((*app.resolve::<Clock>().await?).clone(), app.resolve::<dyn Outbound>().await?, app.resolve::<dyn crate::outbound::WebSockets>().await?, app.resolve::<AppConfig>().await?.gemini_api_key.clone())) as Arc<dyn crate::tts::Tts>));
+            app.singleton(async |app| Ok(crate::clips::Clips::new(app.resolve::<dyn crate::tts::Tts>().await?, (*app.resolve::<Clock>().await?).clone())));
         })
         .with_ticks(|ticks, _| {
             // ---- WP2: the leader's term (the gateway, the minute clock, live voice), and shutdown
