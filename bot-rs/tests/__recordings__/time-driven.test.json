@@ -1,9 +1,20 @@
 {
  "a night starts on the exact second: its room 10 s early, the ping on the dot": {
   "calls": [
-   "-- not ported --"
+   "POST https://discord.com/api/v10/guilds/guild/channels 8775bc2c40f3",
+   "GET https://discord.com/api/v10/guilds/guild/channels -",
+   "PATCH https://discord.com/api/v10/guilds/guild/channels 1d140c5facda",
+   "GET https://discord.com/api/v10/guilds/guild/voice-states/a -",
+   "GET https://discord.com/api/v10/guilds/guild/voice-states/b -",
+   "GET https://discord.com/api/v10/guilds/guild/voice-states/c -",
+   "POST https://discord.com/api/v10/channels/gn/messages 9c6952f81d25",
+   "PATCH https://discord.com/api/v10/channels/gn/messages/card 35f78b792d6e"
   ],
-  "db": {}
+  "db": {
+   "game_nights": "1:e5a10420f6a3",
+   "games": "8:a906c10ebcec",
+   "rooms": "1:e57c99f6d359"
+  }
  },
  "two of us in the Lobby: the question comes after 30 s, not before": {
   "calls": [
@@ -13,9 +24,11 @@
  },
  "a private copy follows its card for 14 minutes after the last tap, then it's let go": {
   "calls": [
-   "-- not ported --"
+   "PATCH https://discord.com/api/v10/webhooks/app/tok/messages/@original 3b3a66d5c26c"
   ],
-  "db": {}
+  "db": {
+   "games": "8:a906c10ebcec"
+  }
  },
  "the same problem within 3 hours is counted, not re-sent; after 3 hours it's sent with the count": {
   "calls": [

@@ -18,27 +18,82 @@
  },
  "the one-hour re-nudge, a card deleted by hand, refreshing open cards, the plan picker": {
   "calls": [
-   "-- not ported --"
+   "POST https://discord.com/api/v10/channels/gn/messages 6b9c7ba59198",
+   "POST https://discord.com/api/v10/channels/gn/messages 520ffadc351e",
+   "DELETE https://discord.com/api/v10/channels/gn/messages/5001 -",
+   "POST https://discord.com/api/v10/channels/gn/messages c7a67dd47c74",
+   "PATCH https://discord.com/api/v10/channels/gn/messages/5000 6b9c7ba59198",
+   "POST https://discord.com/api/v10/channels/gn/messages 6b9c7ba59198"
   ],
-  "db": {}
+  "db": {
+   "chases": "2:fea85bcacb28",
+   "game_night_votes": "1:9f4b56233015",
+   "game_nights": "1:abb66d0ccbf0",
+   "games": "8:44c5a8b0c098",
+   "settings": "1:ae207e959861"
+  }
  },
  "exact starts: a failed start ping releases the claim for a retry": {
   "calls": [
-   "-- not ported --"
+   "POST https://discord.com/api/v10/guilds/guild/channels 8775bc2c40f3",
+   "GET https://discord.com/api/v10/guilds/guild/channels -",
+   "PATCH https://discord.com/api/v10/guilds/guild/channels aeb0385dc301",
+   "GET https://discord.com/api/v10/guilds/guild/voice-states/a -",
+   "GET https://discord.com/api/v10/guilds/guild/voice-states/b -",
+   "GET https://discord.com/api/v10/guilds/guild/voice-states/c -",
+   "POST https://discord.com/api/v10/channels/gn/messages 796b9d1a0158",
+   "GET https://discord.com/api/v10/channels/5000 -",
+   "GET https://discord.com/api/v10/guilds/guild/voice-states/a -",
+   "GET https://discord.com/api/v10/guilds/guild/voice-states/b -",
+   "GET https://discord.com/api/v10/guilds/guild/voice-states/c -",
+   "POST https://discord.com/api/v10/channels/gn/messages 796b9d1a0158"
   ],
-  "db": {}
+  "db": {
+   "game_nights": "1:f7f92083526b",
+   "games": "8:a906c10ebcec",
+   "rooms": "1:debbe1b49b61",
+   "settings": "1:ae207e959861"
+  }
  },
  "a roast that fails to post is retried": {
   "calls": [
-   "-- not ported --"
+   "POST https://discord.com/api/v10/channels/gn/messages bbb4fddcd7eb",
+   "POST https://discord.com/api/v10/channels/gn/messages 520ffadc351e",
+   "DELETE https://discord.com/api/v10/channels/gn/messages/5001 -",
+   "PATCH https://discord.com/api/v10/channels/gn/messages/5000 9edd12faf3e5",
+   "POST https://discord.com/api/v10/channels/gn/messages 4f94af6c5256",
+   "POST https://discord.com/api/v10/channels/gn/messages 44a1eadcc9d4"
   ],
-  "db": {}
+  "db": {
+   "game_night_votes": "1:9f4b56233015",
+   "game_nights": "1:7fa4054dfd54",
+   "games": "8:a906c10ebcec",
+   "roast_bags": "1:831c0c1cbc92",
+   "settings": "2:8aed822f752d"
+  }
  },
  "late slips: a failed post releases the claim; the slip renders": {
   "calls": [
-   "-- not ported --"
+   "GET https://discord.com/api/v10/guilds/guild/voice-states/a -",
+   "POST https://discord.com/api/v10/channels/gn/messages a204b5ad3284",
+   "GET https://discord.com/api/v10/guilds/guild/voice-states/b -",
+   "POST https://discord.com/api/v10/channels/gn/messages aa07fd39baac",
+   "GET https://discord.com/api/v10/guilds/guild/voice-states/c -",
+   "POST https://discord.com/api/v10/channels/gn/messages 528ae5142b60",
+   "GET https://discord.com/api/v10/guilds/guild/voice-states/a -",
+   "POST https://discord.com/api/v10/channels/gn/messages a204b5ad3284",
+   "GET https://discord.com/api/v10/guilds/guild/voice-states/b -",
+   "POST https://discord.com/api/v10/channels/gn/messages aa07fd39baac",
+   "GET https://discord.com/api/v10/guilds/guild/voice-states/c -",
+   "POST https://discord.com/api/v10/channels/gn/messages 528ae5142b60"
   ],
-  "db": {}
+  "db": {
+   "game_nights": "1:9007e630cc8c",
+   "games": "8:a906c10ebcec",
+   "night_attendance": "3:6cb0d3d3dbe4",
+   "rooms": "1:5129853fa77d",
+   "settings": "2:8aed822f752d"
+  }
  },
  "daily post: a failed post gives the meme back to the pool": {
   "calls": [
@@ -155,16 +210,36 @@
   }
  },
  "clicking the card opens your private copy; clicking your copy updates it in place": {
-  "calls": [
-   "-- not ported --"
-  ],
-  "db": {}
+  "calls": [],
+  "db": {
+   "game_night_votes": "2:27349f3ce78d",
+   "game_nights": "1:5e721f5dbc69",
+   "games": "8:a906c10ebcec",
+   "panels": "3:724a883e6bff",
+   "settings": "2:8aed822f752d"
+  }
  },
  "clicking the card opens your private copy; clicking your copy updates it in place (each tap done before the next)": {
   "calls": [
-   "-- not ported --"
+   "POST https://discord.com/api/v10/channels/gn/messages bbb4fddcd7eb",
+   "POST https://discord.com/api/v10/channels/gn/messages 520ffadc351e",
+   "PATCH https://discord.com/api/v10/channels/gn/messages/5000 677f0d7e23b3",
+   "PATCH https://discord.com/api/v10/webhooks/app/tok/messages/@original 1915bee19394",
+   "PATCH https://discord.com/api/v10/channels/gn/messages/5000 677f0d7e23b3",
+   "PATCH https://discord.com/api/v10/webhooks/app/tok/messages/@original 1915bee19394",
+   "PATCH https://discord.com/api/v10/webhooks/app/tok/messages/@original 1915bee19394",
+   "-- background reads --",
+   "GET https://discord.com/api/v10/webhooks/app/tok/messages/@original -",
+   "GET https://discord.com/api/v10/webhooks/app/tok/messages/@original -",
+   "GET https://discord.com/api/v10/webhooks/app/tok/messages/@original -"
   ],
-  "db": {}
+  "db": {
+   "game_night_votes": "2:27349f3ce78d",
+   "game_nights": "1:5e721f5dbc69",
+   "games": "8:a906c10ebcec",
+   "panels": "3:c0fc222fa785",
+   "settings": "2:8aed822f752d"
+  }
  },
  "🧹 03:00 sweep: old bot messages go; pins, live cards, recaps and people's messages stay": {
   "calls": [
@@ -274,63 +349,120 @@
  },
  "late: a voice lookup that fails isn't \"already here\"; the ETA goes on a slip": {
   "calls": [
-   "-- not ported --"
+   "GET https://discord.com/api/v10/guilds/guild/voice-states/b -",
+   "POST https://discord.com/api/v10/channels/gn/messages af38b6a8011e"
   ],
-  "db": {}
+  "db": {
+   "game_nights": "1:2adb073d91bc",
+   "games": "8:a906c10ebcec",
+   "night_attendance": "1:3460bf9046d6",
+   "rooms": "1:dd0f90ceaccf",
+   "settings": "2:8aed822f752d"
+  }
  },
  "late: a slip that won't update still takes the ETA": {
   "calls": [
-   "-- not ported --"
+   "PATCH https://discord.com/api/v10/channels/gn/messages/slip-b 9fdc84a954a1"
   ],
-  "db": {}
+  "db": {
+   "game_nights": "1:2adb073d91bc",
+   "games": "8:a906c10ebcec",
+   "night_attendance": "1:de68ea57f618",
+   "settings": "2:8aed822f752d"
+  }
  },
  "a called-off night leaves the slips of people who made it alone": {
   "calls": [
-   "-- not ported --"
+   "PATCH https://discord.com/api/v10/channels/gn/messages/slip-b 419e64c457b5",
+   "PATCH https://discord.com/api/v10/channels/gn/messages/slip-c f9f2eba54b24"
   ],
-  "db": {}
+  "db": {
+   "game_nights": "1:192b90cae77c",
+   "games": "8:a906c10ebcec",
+   "night_attendance": "3:b3adb2fc41d8",
+   "settings": "2:8aed822f752d"
+  }
  },
  "a night another copy already called off isn't touched again": {
-  "calls": [
-   "-- not ported --"
-  ],
-  "db": {}
+  "calls": [],
+  "db": {
+   "game_nights": "1:e719994f5665",
+   "games": "8:a906c10ebcec",
+   "settings": "2:8aed822f752d"
+  }
  },
  "a card that won't post is reported, and its claim kept": {
   "calls": [
-   "-- not ported --"
+   "POST https://discord.com/api/v10/channels/gn/messages f730bde6d6ed"
   ],
-  "db": {}
+  "db": {
+   "game_nights": "1:ccf7a8646862",
+   "games": "8:a906c10ebcec",
+   "settings": "2:8aed822f752d"
+  }
  },
  "no reminders before 09:00: a waiting card is re-nudged from 09:00 on": {
   "calls": [
-   "-- not ported --"
+   "POST https://discord.com/api/v10/channels/gn/messages 665fdcd8c87d"
   ],
-  "db": {}
+  "db": {
+   "chases": "2:21427d7bf043",
+   "game_night_votes": "1:bac87a01c289",
+   "game_nights": "1:a927b0b71325",
+   "games": "8:a906c10ebcec",
+   "settings": "2:8aed822f752d"
+  }
  },
  "one night's trouble doesn't hold up the other's upkeep": {
   "calls": [
-   "-- not ported --"
+   "PATCH https://discord.com/api/v10/channels/gn/messages/card-a 793d410349b1",
+   "PATCH https://discord.com/api/v10/channels/gn/messages/card-b 6e6b0118a419"
   ],
-  "db": {}
+  "db": {
+   "game_nights": "2:d3ff69e11f3a",
+   "games": "8:a906c10ebcec",
+   "settings": "2:8aed822f752d"
+  }
  },
  "a start the timer missed is caught up within half an hour": {
   "calls": [
-   "-- not ported --"
+   "POST https://discord.com/api/v10/guilds/guild/channels 8775bc2c40f3",
+   "GET https://discord.com/api/v10/guilds/guild/channels -",
+   "PATCH https://discord.com/api/v10/guilds/guild/channels aeb0385dc301",
+   "POST https://discord.com/api/v10/channels/gn/messages 16c1c8fad2c9",
+   "PATCH https://discord.com/api/v10/channels/gn/messages/card cd426edec550"
   ],
-  "db": {}
+  "db": {
+   "game_nights": "1:539d1b20bfd8",
+   "games": "8:745dc9153deb",
+   "rooms": "1:97ffae361dcd",
+   "settings": "2:8aed822f752d"
+  }
  },
  "the start times on an open card are refreshed every quarter hour": {
   "calls": [
-   "-- not ported --"
+   "PATCH https://discord.com/api/v10/channels/gn/messages/card 793d410349b1"
   ],
-  "db": {}
+  "db": {
+   "game_nights": "1:f221fac91328",
+   "games": "8:745dc9153deb",
+   "settings": "2:8aed822f752d"
+  }
  },
  "the start ping goes out on the start's second, not before": {
   "calls": [
-   "-- not ported --"
+   "GET https://discord.com/api/v10/guilds/guild/channels <body>",
+   "PATCH https://discord.com/api/v10/channels/gn/messages/card <body>",
+   "PATCH https://discord.com/api/v10/guilds/guild/channels <body>",
+   "POST https://discord.com/api/v10/channels/gn/messages <body>",
+   "POST https://discord.com/api/v10/guilds/guild/channels <body>"
   ],
-  "db": {}
+  "db": {
+   "game_nights": "1:85c4766e3562",
+   "games": "8:20142a6ccc67",
+   "rooms": "1:853eba14b193",
+   "settings": "2:8aed822f752d"
+  }
  },
  "a start whose unplanned session can't be merged still happens": {
   "calls": [
@@ -339,16 +471,25 @@
   "db": {}
  },
  "late: someone who arrived and wandered back to the Lobby is left there": {
-  "calls": [
-   "-- not ported --"
-  ],
-  "db": {}
+  "calls": [],
+  "db": {
+   "game_nights": "1:adc07981488b",
+   "games": "8:1134d6e24e08",
+   "night_attendance": "1:2f76ddafe5d8",
+   "rooms": "1:be996a3dd2c9",
+   "settings": "2:8aed822f752d"
+  }
  },
  "late: a latecomer the bot can't move into the room isn't counted as here": {
   "calls": [
-   "-- not ported --"
+   "PATCH https://discord.com/api/v10/guilds/guild/members/a 8c59c3946348"
   ],
-  "db": {}
+  "db": {
+   "game_nights": "1:adc07981488b",
+   "games": "8:1134d6e24e08",
+   "rooms": "1:be996a3dd2c9",
+   "settings": "2:8aed822f752d"
+  }
  },
  "a poll: tapping your answer again takes your vote back": {
   "calls": [],
@@ -448,9 +589,18 @@
  },
  "a start whose play count fails after the ping keeps its claim: the ping never goes twice": {
   "calls": [
-   "-- not ported --"
+   "POST https://discord.com/api/v10/guilds/guild/channels 8775bc2c40f3",
+   "GET https://discord.com/api/v10/guilds/guild/channels -",
+   "PATCH https://discord.com/api/v10/guilds/guild/channels aeb0385dc301",
+   "POST https://discord.com/api/v10/channels/gn/messages 16c1c8fad2c9",
+   "PATCH https://discord.com/api/v10/channels/gn/messages/card 1ab8f6e604ab"
   ],
-  "db": {}
+  "db": {
+   "game_nights": "1:de3146d5e8ef",
+   "games": "8:1134d6e24e08",
+   "rooms": "1:97ffae361dcd",
+   "settings": "2:8aed822f752d"
+  }
  },
  "the daily meme waits for POST_HOUR_UTC, to the hour": {
   "calls": [

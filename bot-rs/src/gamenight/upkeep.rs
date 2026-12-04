@@ -39,6 +39,11 @@ impl GameNight {
 
     /// The minute's game-night upkeep (`maintainAll`); what it did, by name.
     pub async fn maintain(&self) -> Result<Map<String, Value>> {
+        use tracing::Instrument as _;
+        self.maintain_all().instrument(tracing::info_span!("GameNight.maintain")).await
+    }
+
+    async fn maintain_all(&self) -> Result<Map<String, Value>> {
         let w = self.when();
         let t = w.now;
         let mut done = Map::new();

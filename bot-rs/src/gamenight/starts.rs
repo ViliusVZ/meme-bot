@@ -48,6 +48,12 @@ impl GameNight {
     /// Wait until just before the night's start, then run it on the dot, unless it was cancelled or
     /// moved meanwhile (`startAt`). `stop` ends the wait early.
     pub async fn start_at(&self, n: &Night, stop: StandDown) -> Result<bool> {
+        use tracing::Instrument as _;
+        let span = tracing::info_span!("GameNight.startOnTime", day = n.day.as_str(), game = n.game.as_deref().unwrap_or(""));
+        self.start_at_untraced(n, stop).instrument(span).await
+    }
+
+    async fn start_at_untraced(&self, n: &Night, stop: StandDown) -> Result<bool> {
         let at = (n.start_at.unwrap_or(0) - ROOM_EARLY) * 1000;
         tokio::select! {
             () = self.sleep_until(at) => {}

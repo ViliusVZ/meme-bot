@@ -47,6 +47,13 @@ impl GameNight {
     /// The database, or Discord when the card can't be posted (the claim is kept: the retry job
     /// posts it).
     pub async fn start_night(&self, by: Option<&str>, any_hour: bool, for_day: Option<&str>) -> Result<Started> {
+        use tracing::Instrument as _;
+        // one trace per card (architecture §14)
+        let span = tracing::info_span!("GameNight.startNight", by = by.unwrap_or("the clock"), day = for_day.unwrap_or("today"));
+        self.open_night(by, any_hour, for_day).instrument(span).await
+    }
+
+    async fn open_night(&self, by: Option<&str>, any_hour: bool, for_day: Option<&str>) -> Result<Started> {
         let w = self.when();
         let l = local_of(&w, w.now);
         let today_is = l.day.clone();

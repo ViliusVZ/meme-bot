@@ -3,7 +3,7 @@
 //! restart). WP3's part: the Reddit refill every 6 hours and the 19:00 meme-shame call-out (once a
 //! day, also across a restart). The other scenarios belong to WP1 (alerts), WP2 (gateway, the
 //! minute's runner), WP5 (starts, private copies) and WP6 (the Lobby question, whose job is the one
-//! that hangs); the first one's play count (`games` isn't emptied here) is stood in.
+//! that hangs).
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -69,14 +69,50 @@ fn time_driven() {
         ..Options::default()
     };
     Harness::run("time-driven.test.json", options, async |h| {
-        h.stand_in("a night starts on the exact second: its room 10 s early, the ping on the dot", "WP5: game night starts", async |_| {
-            // the start counted a play
-            db::query!("UPDATE games SET plays = plays + 1 WHERE name = 'R.E.P.O.'::citext").update().await?;
+        h.scenario("a night starts on the exact second: its room 10 s early, the ping on the dot", async |s| {
+            use app::scheduler::{StandDown, Starts, Upcoming};
+            s.set_time(T0).await;
+            db::query!("INSERT INTO games (name, emoji, added_at, plays) VALUES ('R.E.P.O.', '📦', '2026-11-03', 0) ON CONFLICT DO NOTHING").insert().await?;
+            let start = app::clock::parse_ms(T0) / 1000 + 60;
+            db::query!("INSERT INTO game_nights (day, stage, game, start_at, message_id) VALUES ('2026-11-10', 'set', 'R.E.P.O.', {start}, 'card')").insert().await?;
+            let posts = |path: &str| s.calls().iter().filter(|c| c.method == "POST" && c.path == path).count();
+            let starts = s.service::<dyn Starts>().await;
+            let n = Upcoming { day: "2026-11-10".into(), start_at: start, game: "R.E.P.O.".into() };
+            let started = laravel::task::spawn(async move { starts.start_on_time(n, StandDown::never()).await });
+            io().await;
+            let to = async |plus: i64| {
+                s.set_time(&ms_from(T0, plus)).await;
+                io().await;
+            };
+            to(49_900).await;
+            assert_eq!(posts("/guilds/guild/channels"), 0); // no room yet
+            to(50_000).await;
+            assert_eq!(posts("/guilds/guild/channels"), 1); // the room, 10 s before the start
+            to(59_900).await;
+            assert_eq!(posts("/channels/gn/messages"), 0);
+            to(60_000).await;
+            assert_eq!(posts("/channels/gn/messages"), 1); // the ping, on the second
+            assert!(started.await.map_err(|e| laravel::Error::msg(e.to_string()))?.map_err(|e| laravel::Error::msg(format!("{e:?}")))?);
             Ok(())
         })
         .await;
         h.not_ported("two of us in the Lobby: the question comes after 30 s, not before", "WP6: spontaneous play");
-        h.not_ported("a private copy follows its card for 14 minutes after the last tap, then it's let go", "WP5: private copies");
+        h.scenario("a private copy follows its card for 14 minutes after the last tap, then it's let go", async |s| {
+            s.set_time(T0).await;
+            let panels = s.service::<app::panels::Panels>().await;
+            let edits = || s.calls().iter().filter(|c| c.method == "PATCH" && c.path.ends_with("/messages/@original")).count();
+            ours(panels.track("gn:2026-11-10", "a", "tok", Some("m1")).await)?;
+            let render: app::panels::Render = Arc::new(|_, _| Box::pin(async { Ok(json!({ "flags": 0, "content": "the card" })) }));
+            s.set_time(&ms_from(T0, 14 * 60_000 - 1000)).await;
+            ours(panels.sync("gn:2026-11-10", render.clone(), None).await)?;
+            assert_eq!(edits(), 1); // still followed
+            s.set_time(&ms_from(T0, 14 * 60_000 + 1000)).await;
+            ours(panels.sync("gn:2026-11-10", render, None).await)?;
+            assert_eq!(edits(), 1); // let go: not edited again
+            assert!(db::query!("SELECT user_id FROM panels").select().await?.is_empty());
+            Ok(())
+        })
+        .await;
         h.not_ported("the same problem within 3 hours is counted, not re-sent; after 3 hours it's sent with the count", "WP1: alerts");
         h.scenario("Reddit is fetched again 6 hours after the last good refill, and not before", async |s| {
             s.set_time(T0).await;

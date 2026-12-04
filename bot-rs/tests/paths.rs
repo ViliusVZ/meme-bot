@@ -3,11 +3,13 @@
 //! racing click, the Lobby brought along) and the 🧹 03:00 sweep (keepers, bulk/single deletes,
 //! paging, catch-up). WP3's part: HTTP (signatures, admin auth, ingest), /meme, the daily post and
 //! the recaps, polls, meme votes, the 19:00 meme-shame call-outs, the admin meme redraw, and one
-//! failing job in a minute. The rest is game night (WP5); the ones whose database writes later
-//! scenarios see (the `settings` and `games` tables aren't emptied between scenarios) are stood in.
+//! failing job in a minute. The rest is game night (WP5): the
+//! re-nudge, exact starts, roasts, cards and private copies, late slips, and upkeep's failures.
 
 use std::collections::BTreeSet;
 use std::sync::Arc;
+
+mod gamenight_support;
 
 use app::alerts::Problem;
 use app::cleanup::{Cleanup, snowflake_at};
@@ -21,6 +23,9 @@ use app::clock::{Clock, parse_ms};
 use app::presence::Presence;
 use app::testing::{ClockMode, Harness, Options, Reply, Scenario, Stub, lobby_only, no_voice_state};
 use app::voice::{OpenOptions, Voice};
+use app::attendance::Attendances;
+use app::late::LateSlips;
+use gamenight_support::{gn, night};
 use laravel::db;
 use laravel::testing::prelude::*;
 use serde_json::{Map, Value, json};
@@ -29,6 +34,10 @@ const DAY: &str = "2026-11-06";
 
 async fn now(s: &Scenario) -> i64 {
     s.service::<Clock>().await.now_sec()
+}
+
+async fn at(s: &Scenario, sec: i64) {
+    s.set_time(&app::clock::iso(sec * 1000)).await;
 }
 
 async fn snapshot(s: &Scenario, list: &[(&str, &str)]) {
@@ -105,12 +114,6 @@ fn bot(id: &str) -> Value {
     json!({ "id": id, "author": { "id": "bot" } })
 }
 
-/// The game played once more (`games.plays`), as a start does.
-async fn played() -> laravel::Result<()> {
-    db::query!("UPDATE games SET plays = plays + 1 WHERE name = 'R.E.P.O.'::citext").update().await?;
-    Ok(())
-}
-
 /// A failure of ours as the test's error (`expect(…).rejects`'s counterpart is `expect_err`).
 fn ours<T>(r: Result<T, Problem>) -> laravel::Result<T> {
     r.map_err(|e| laravel::Error::msg(e.detail().to_owned()))
@@ -175,6 +178,29 @@ fn boom() -> Reply {
     Reply::status(500, json!({ "message": "boom" }))
 }
 
+/// A tap on the card (or on b's private copy), `settle`d after each when `settled`.
+async fn clicks(s: &Scenario, settled: bool) -> laravel::Result<()> {
+    gn(s).await.start_night(Some("a"), false, None).await?;
+    let click = |flags: i64, cid: &str| json!({ "type": 3, "token": "tok", "data": { "custom_id": cid, "component_type": 2 }, "message": { "flags": flags }, "member": { "user": { "id": "b", "username": "b" } } });
+    let yes = format!("gn:{DAY}:yes");
+    let from_card = interaction(s, &click(1 << 15, &yes)).await?;
+    if settled {
+        let _ = s.settle().await;
+    }
+    assert_eq!(from_card["type"], json!(4)); // a new message…
+    assert_eq!(from_card["data"]["flags"].as_i64().unwrap_or(0) & 64, 64); // …only b sees
+    let from_copy = interaction(s, &click((1 << 15) | 64, &yes)).await?;
+    if settled {
+        let _ = s.settle().await;
+    }
+    assert_eq!(from_copy["type"], json!(7)); // edits b's copy
+    // a refusal on your panel shows in the panel, not as one more message
+    let refused = interaction(s, &click((1 << 15) | 64, &format!("gn:{DAY}:late:15"))).await?;
+    assert_eq!(refused["type"], json!(7));
+    assert!(refused["data"].to_string().contains("⚠️ Nothing's locked in yet"), "{refused}");
+    Ok(())
+}
+
 #[test]
 #[allow(clippy::too_many_lines)]
 fn paths() {
@@ -220,18 +246,70 @@ fn paths() {
             Ok(())
         })
         .await;
-        h.stand_in("the one-hour re-nudge, a card deleted by hand, refreshing open cards, the plan picker", "WP5: game night", async |_| {
-            // starting the night noted who's been asked today
-            app::settings::put_db_now(&format!("gn:any:{DAY}"), &json!(["a"])).await
+        h.scenario("the one-hour re-nudge, a card deleted by hand, refreshing open cards, the plan picker", async |s| {
+            let g = gn(s).await;
+            g.start_night(Some("a"), false, None).await?;
+            at(s, now(s).await + 3601).await;
+            let done = g.maintain().await?;
+            assert_eq!(done.get(&format!("renudged {DAY}")), Some(&json!(["b", "c"])), "{done:?}");
+            s.answer_with(|c| (c.method == "PATCH" && c.path.contains("/messages/")).then(|| Reply::status(404, json!({ "message": "Unknown Message" }))));
+            g.refresh_open().await?;
+            assert_eq!(night(DAY).await?.message_id, None); // forgotten, so it gets reposted
+            s.answer_with(|_| None);
+            assert_eq!(g.retry_cards().await?, vec![DAY.to_owned()]);
+            assert!(night(DAY).await?.message_id.is_some());
+            let picker = g.plan_picker_card().await?.to_string();
+            assert!(picker.contains("Plan a game night"), "{picker}");
+            assert!(picker.contains("🗳️"), "{picker}"); // today already has a poll
+            Ok(())
         })
         .await;
-        h.stand_in("exact starts: a failed start ping releases the claim for a retry", "WP5: game night", async |_| played().await).await;
-        h.stand_in("a roast that fails to post is retried", "WP5: game night", async |_| {
-            let content = "🔥 **Tonight's game night is off** · <@b> 👻 didn't vote in time · <@c> 👻 didn't vote in time\n> <@b> and <@c> ghosted harder than anything in Phasmophobia 👻";
-            app::settings::put_db_now(&format!("gn:roastmsg:{DAY}"), &json!({ "id": "5004", "content": content })).await
+        h.scenario("exact starts: a failed start ping releases the claim for a retry", async |s| {
+            let g = gn(s).await;
+            let start = now(s).await + 30;
+            db::query!("INSERT INTO game_nights (day, stage, game, start_at, reminded) VALUES ({DAY}, 'set', 'R.E.P.O.', {start}, false)").insert().await?;
+            db::query!("INSERT INTO games (name, emoji, added_at) VALUES ('R.E.P.O.', '📦', 'x') ON CONFLICT DO NOTHING").insert().await?;
+            assert_eq!(g.upcoming(start + 10).await?.into_iter().map(|n| n.day).collect::<Vec<_>>(), vec![DAY.to_owned()]);
+            at(s, start).await;
+            s.answer_with(|c| (c.method == "POST" && c.path.ends_with("/messages")).then(boom));
+            assert!(!g.maintain().await?.contains_key("reminded"));
+            assert!(!night(DAY).await?.reminded);
+            s.answer_with(|_| None);
+            assert_eq!(g.maintain().await?.get("reminded"), Some(&json!(DAY)));
+            Ok(())
         })
         .await;
-        h.not_ported("late slips: a failed post releases the claim; the slip renders", "WP5: late slips");
+        h.scenario("a roast that fails to post is retried", async |s| {
+            let g = gn(s).await;
+            g.start_night(Some("a"), false, None).await?;
+            s.answer_with(|c| {
+                let roast = c.body.as_ref().and_then(|b| b.get("content")).and_then(Value::as_str).is_some_and(|t| t.starts_with('🔥'));
+                (c.method == "POST" && c.path.ends_with("/messages") && roast).then(boom)
+            });
+            s.set_time("2026-11-06T18:00:00Z").await;
+            let _ = g.maintain().await; // (a failure here is expected and doesn't matter)
+            assert_eq!(night(DAY).await?.roasted_at, None);
+            s.answer_with(|_| None);
+            assert_eq!(g.due_roasts().await?, vec![DAY.to_owned()]);
+            Ok(())
+        })
+        .await;
+        h.scenario("late slips: a failed post releases the claim; the slip renders", async |s| {
+            let late = s.service::<LateSlips>().await;
+            let start = now(s).await - 700;
+            db::query!("INSERT INTO game_nights (day, stage, game, start_at, reminded) VALUES ({DAY}, 'set', 'R.E.P.O.', {start}, true)").insert().await?;
+            db::query!("INSERT INTO rooms (channel_id, game, day, created_at) VALUES ('room1', 'R.E.P.O.', {DAY}, {start})").insert().await?;
+            s.answer_with(|c| (c.method == "POST" && c.path.ends_with("/messages")).then(boom));
+            assert!(late.watch().await?.is_empty());
+            assert!(db::query!("SELECT user_id FROM night_attendance").select().await?.is_empty());
+            s.answer_with(|_| None);
+            assert_eq!(late.watch().await?.get("slipped"), Some(&json!(["a", "b", "c"])));
+            let slip = s.service::<Attendances>().await.render(DAY, "a").await?.to_string();
+            assert!(slip.contains("Running late?"), "{slip}");
+            assert!(slip.contains("<#room1>"), "{slip}");
+            Ok(())
+        })
+        .await;
         h.scenario("daily post: a failed post gives the meme back to the pool", async |s| {
             let memes = s.service::<Memes>().await;
             let posts = s.service::<MemePosts>().await;
@@ -401,8 +479,12 @@ fn paths() {
         })
         .await;
 
-        h.not_ported("clicking the card opens your private copy; clicking your copy updates it in place", "WP5: game night cards");
-        h.not_ported("clicking the card opens your private copy; clicking your copy updates it in place (each tap done before the next)", "WP5: game night cards");
+        h.scenario("clicking the card opens your private copy; clicking your copy updates it in place", async |s| {
+            s.race("each tap starts its copy's tracking in the background, and the next tap comes before it has landed", &[("panels", &["message_id"])], true, false);
+            clicks(s, false).await
+        })
+        .await;
+        h.scenario("clicking the card opens your private copy; clicking your copy updates it in place (each tap done before the next)", async |s| clicks(s, true).await).await;
 
         h.scenario("🧹 03:00 sweep: old bot messages go; pins, live cards, recaps and people's messages stay", async |s| {
             let cleanup = s.service::<Cleanup>().await;
@@ -567,19 +649,201 @@ fn paths() {
         })
         .await;
 
-        h.not_ported("late: a voice lookup that fails isn't \"already here\"; the ETA goes on a slip", "WP5: late slips");
-        h.not_ported("late: a slip that won't update still takes the ETA", "WP5: late slips");
-        h.not_ported("a called-off night leaves the slips of people who made it alone", "WP5: game night");
-        h.not_ported("a night another copy already called off isn't touched again", "WP5: game night");
-        h.not_ported("a card that won't post is reported, and its claim kept", "WP5: game night");
-        h.not_ported("no reminders before 09:00: a waiting card is re-nudged from 09:00 on", "WP5: game night");
-        h.not_ported("one night's trouble doesn't hold up the other's upkeep", "WP5: game night");
-        h.stand_in("a start the timer missed is caught up within half an hour", "WP5: game night", async |_| played().await).await;
-        h.not_ported("the start times on an open card are refreshed every quarter hour", "WP5: game night");
-        h.stand_in("the start ping goes out on the start's second, not before", "WP5: game night", async |_| played().await).await;
-        h.stand_in("a start whose unplanned session can't be merged still happens", "WP5: game night", async |_| played().await).await;
-        h.not_ported("late: someone who arrived and wandered back to the Lobby is left there", "WP5: late slips");
-        h.not_ported("late: a latecomer the bot can't move into the room isn't counted as here", "WP5: late slips");
+        h.scenario("late: a voice lookup that fails isn't \"already here\"; the ETA goes on a slip", async |s| {
+            let attendance = s.service::<Attendances>().await;
+            let t0 = now(s).await;
+            let (start, created) = (t0 - 600, t0 - 900);
+            db::query!("INSERT INTO game_nights (day, stage, game, start_at, reminded, message_id) VALUES ({DAY}, 'set', 'R.E.P.O.', {start}, true, 'card')").insert().await?;
+            db::query!("INSERT INTO rooms (channel_id, game, day, created_at) VALUES ('r1', 'R.E.P.O.', {DAY}, {created})").insert().await?;
+            s.answer_with(|c| c.path.contains("/voice-states/").then(|| Reply::status(403, json!({ "message": "Missing Access", "code": 50001 }))));
+            let said = attendance.declare(DAY, "b", 15).await.map_err(|e| laravel::Error::msg(format!("{e:?}")))?;
+            assert!(said.contains("Got it 🏃"), "{said}");
+            assert_eq!(s.calls().iter().filter(|c| c.method == "POST" && c.path == "/channels/gn/messages").count(), 1);
+            assert_eq!(attendance.etas(DAY).await?.get("b"), Some(&(t0 + 900)));
+            Ok(())
+        })
+        .await;
+        h.scenario("late: a slip that won't update still takes the ETA", async |s| {
+            let attendance = s.service::<Attendances>().await;
+            let t0 = now(s).await;
+            let start = t0 - 600;
+            db::query!("INSERT INTO game_nights (day, stage, game, start_at, reminded, message_id) VALUES ({DAY}, 'set', 'R.E.P.O.', {start}, true, 'card')").insert().await?;
+            db::query!("INSERT INTO night_attendance (day, user_id, state, message_id) VALUES ({DAY}, 'b', 'late', 'slip-b')").insert().await?;
+            s.answer_with(|c| (c.method == "PATCH" && c.path == "/channels/gn/messages/slip-b").then(|| Reply::status(404, json!({ "message": "Unknown Message", "code": 10008 }))));
+            let said = attendance.declare(DAY, "b", 5).await.map_err(|e| laravel::Error::msg(format!("{e:?}")))?;
+            assert!(said.contains("Got it 🏃"), "{said}");
+            assert_eq!(attendance.etas(DAY).await?.get("b"), Some(&(t0 + 300)));
+            assert!(!s.calls().iter().any(|c| c.method == "POST" && c.path == "/channels/gn/messages")); // no second slip
+            Ok(())
+        })
+        .await;
+        h.scenario("a called-off night leaves the slips of people who made it alone", async |s| {
+            let t = now(s).await;
+            let (start, eta) = (t - 600, t + 600);
+            db::query!("INSERT INTO game_nights (day, stage, game, start_at, message_id) VALUES ({DAY}, 'set', 'R.E.P.O.', {start}, 'card')").insert().await?;
+            db::query!(
+                "INSERT INTO night_attendance (day, user_id, state, message_id, arrived_at, eta) VALUES
+                 ({DAY}, 'a', 'arrived', 'slip-a', {t}, NULL), ({DAY}, 'b', 'absent', 'slip-b', NULL, NULL), ({DAY}, 'c', 'eta', 'slip-c', NULL, {eta})"
+            )
+            .insert()
+            .await?;
+            s.service::<Attendances>().await.retire_slips(DAY).await?;
+            let edits: Vec<(String, String)> = s.calls().into_iter().filter(|c| c.method == "PATCH").map(|c| (c.path.clone(), c.body.map(|b| b.to_string()).unwrap_or_default())).collect();
+            let mut paths: Vec<&str> = edits.iter().map(|(p, _)| p.as_str()).collect();
+            paths.sort_unstable();
+            assert_eq!(paths, ["/channels/gn/messages/slip-b", "/channels/gn/messages/slip-c"]);
+            assert!(edits.iter().find(|(p, _)| p.ends_with("slip-c")).is_some_and(|(_, b)| b.contains("Never mind <@c>")), "{edits:?}");
+            Ok(())
+        })
+        .await;
+        h.scenario("a night another copy already called off isn't touched again", async |s| {
+            let stage_at = now(s).await - 86400;
+            db::query!("INSERT INTO game_nights (day, stage, stage_at, message_id, nudge_id) VALUES ('2026-11-05', 'ask', {stage_at}, 'old-card', 'old-nudge')").insert().await?;
+            // the other copy flips the stage first: ours finds nothing to flip
+            sql("CREATE OR REPLACE FUNCTION qa_lost() RETURNS trigger AS $$ BEGIN RETURN NULL; END $$ LANGUAGE plpgsql").await?;
+            sql("CREATE TRIGGER qa_lost BEFORE UPDATE ON game_nights FOR EACH ROW WHEN (NEW.stage = 'off') EXECUTE FUNCTION qa_lost()").await?;
+            let r = gn(s).await.close_stale().await;
+            sql("DROP TRIGGER qa_lost ON game_nights").await?;
+            r?;
+            assert!(!s.calls().iter().any(|c| c.method == "DELETE"));
+            let n = night("2026-11-05").await?;
+            assert_eq!((n.stage.as_str(), n.nudge_id.as_deref()), ("ask", Some("old-nudge")));
+            Ok(())
+        })
+        .await;
+        h.scenario("a card that won't post is reported, and its claim kept", async |s| {
+            s.answer_with(|c| (c.method == "POST" && c.path == "/channels/gn/messages").then(|| Reply::status(403, json!({ "message": "Missing Access", "code": 50001 }))));
+            let err = gn(s).await.start_night(None, true, None).await.expect_err("the post fails");
+            assert!(format!("{err:?}").contains("403"), "{err:?}");
+            let said = s.logs().join(" ");
+            assert!(said.contains("posting the game-night card failed"), "{said}");
+            let n = night(DAY).await?;
+            assert_eq!((n.stage.as_str(), n.message_id), ("ask", None));
+            Ok(())
+        })
+        .await;
+        h.scenario("no reminders before 09:00: a waiting card is re-nudged from 09:00 on", async |s| {
+            let g = gn(s).await;
+            let stage_at = gamenight_support::wall(s, 2026, 11, 6, 20, 0);
+            db::query!("INSERT INTO game_nights (day, stage, message_id, stage_at, started_by) VALUES ('2026-11-07', 'ask', 'card-sat', {stage_at}, 'a')").insert().await?;
+            db::query!("INSERT INTO game_night_votes (day, stage, user_id, choice, voted_at) VALUES ('2026-11-07', 'ask', 'a', 'yes', '2026-11-06T18:00:00.000Z')").insert().await?;
+            s.set_time("2026-11-07T06:30:00Z").await; // Saturday 08:30 in Vilnius
+            g.maintain().await?;
+            assert!(!s.calls().iter().any(|c| c.method == "POST"));
+            s.set_time("2026-11-07T07:00:00Z").await; // 09:00
+            g.maintain().await?;
+            let ping = s.calls().into_iter().find(|c| c.method == "POST").expect("the re-nudge");
+            assert_eq!(gamenight_support::content(&ping), "<@b> <@c> ⏳ still waiting on you: are you in tonight? ⬆️");
+            Ok(())
+        })
+        .await;
+        h.scenario("one night's trouble doesn't hold up the other's upkeep", async |s| {
+            let t = now(s).await;
+            db::query!("INSERT INTO game_nights (day, stage, game, message_id, stage_at) VALUES ({DAY}, 'time', 'R.E.P.O.', 'card-a', {t}), ('2026-11-07', 'time', 'R.E.P.O.', 'card-b', {t})").insert().await?;
+            s.answer_with(|c| (c.method == "PATCH" && c.path == "/channels/gn/messages/card-a").then(|| Reply::status(403, json!({ "message": "Missing Access", "code": 50001 }))));
+            let done = gn(s).await.maintain().await?; // 17:00: the quarter-hourly refresh of the times
+            let failed = done.get(&format!("failed {DAY}")).map(Value::to_string).unwrap_or_default();
+            assert!(failed.contains("403"), "{done:?}");
+            assert!(s.calls().iter().any(|c| c.method == "PATCH" && c.path == "/channels/gn/messages/card-b"));
+            Ok(())
+        })
+        .await;
+        h.scenario("a start the timer missed is caught up within half an hour", async |s| {
+            let start = now(s).await - 20 * 60;
+            db::query!("INSERT INTO game_nights (day, stage, game, start_at, message_id, reminded) VALUES ({DAY}, 'set', 'R.E.P.O.', {start}, 'card', false)").insert().await?;
+            snapshot(s, &[]).await;
+            assert_eq!(gn(s).await.maintain().await?.get("reminded"), Some(&json!(DAY)));
+            assert!(night(DAY).await?.reminded);
+            Ok(())
+        })
+        .await;
+        h.scenario("the start times on an open card are refreshed every quarter hour", async |s| {
+            let g = gn(s).await;
+            let t = now(s).await;
+            db::query!("INSERT INTO game_nights (day, stage, game, message_id, stage_at) VALUES ({DAY}, 'time', 'R.E.P.O.', 'card', {t})").insert().await?;
+            let edits = || s.calls().iter().filter(|c| c.method == "PATCH" && c.path == "/channels/gn/messages/card").count();
+            s.set_time("2026-11-06T15:10:00Z").await; // 17:10
+            g.maintain().await?;
+            assert_eq!(edits(), 0);
+            s.set_time("2026-11-06T15:15:00Z").await; // 17:15
+            g.maintain().await?;
+            assert_eq!(edits(), 1);
+            Ok(())
+        })
+        .await;
+        h.scenario("the start ping goes out on the start's second, not before", async |s| {
+            use app::scheduler::{StandDown, Starts, Upcoming};
+            use std::sync::atomic::{AtomicI64, Ordering};
+            s.race(
+                "runs on the real clock, so its times differ from run to run",
+                &[("game_nights", &["start_at", "stage_at"]), ("rooms", &["created_at", "last_seen"]), ("night_attendance", &["arrived_at"])],
+                false,
+                true,
+            );
+            // (Node ran this one on the live clock; here the frozen clock, whose sleeps are real: the
+            // ping's time is the frozen start plus the real time gone by)
+            let (t0, began) = (s.service::<Clock>().await.now_ms(), std::time::Instant::now());
+            let start = now(s).await + 1;
+            db::query!("INSERT INTO game_nights (day, stage, game, start_at, message_id, reminded) VALUES ({DAY}, 'set', 'R.E.P.O.', {start}, 'card', false)").insert().await?;
+            snapshot(s, &[]).await;
+            let ping_at = Arc::new(AtomicI64::new(0));
+            let seen = ping_at.clone();
+            s.answer_with(move |c| {
+                let starts_now = c.body.as_ref().and_then(|b| b.get("content")).and_then(Value::as_str).is_some_and(|t| t.contains("starts now"));
+                if c.method == "POST" && c.path == "/channels/gn/messages" && starts_now {
+                    seen.store(t0 + i64::try_from(began.elapsed().as_millis()).unwrap_or(0), Ordering::SeqCst);
+                }
+                None
+            });
+            let starts = s.service::<dyn Starts>().await;
+            let n = Upcoming { day: DAY.into(), start_at: start, game: "R.E.P.O.".into() };
+            assert!(starts.start_on_time(n, StandDown::never()).await.map_err(|e| laravel::Error::msg(format!("{e:?}")))?);
+            assert!(ping_at.load(Ordering::SeqCst) >= start * 1000, "{} < {}", ping_at.load(Ordering::SeqCst), start * 1000);
+            Ok(())
+        })
+        .await;
+        // the merge is WP6's (`Spontaneous::absorb`, silent until then): the start itself, and what it writes, here
+        h.stand_in("a start whose unplanned session can't be merged still happens", "WP6: spontaneous play (the merge)", async |s| {
+            let start = now(s).await - 60;
+            db::query!("INSERT INTO game_nights (day, stage, game, start_at, message_id, reminded) VALUES ({DAY}, 'set', 'R.E.P.O.', {start}, 'card', false)").insert().await?;
+            sql("CREATE OR REPLACE FUNCTION qa_fail() RETURNS trigger AS $$ BEGIN RAISE EXCEPTION 'sessions are down'; END $$ LANGUAGE plpgsql").await?;
+            sql("CREATE TRIGGER qa_fail BEFORE UPDATE ON sessions FOR EACH STATEMENT EXECUTE FUNCTION qa_fail()").await?;
+            snapshot(s, &[]).await;
+            let done = gn(s).await.maintain().await;
+            let said = s.logs().join(" ");
+            sql("DROP TRIGGER qa_fail ON sessions").await?;
+            assert_eq!(done?.get("reminded"), Some(&json!(DAY)));
+            assert!(night(DAY).await?.reminded);
+            assert!(!said.contains("the start ping failed"), "{said}");
+            Ok(())
+        })
+        .await;
+        h.scenario("late: someone who arrived and wandered back to the Lobby is left there", async |s| {
+            let t = now(s).await;
+            let (start, created, arrived) = (t - 300, t - 400, t - 200);
+            db::query!("INSERT INTO game_nights (day, stage, game, start_at, reminded, message_id) VALUES ({DAY}, 'set', 'R.E.P.O.', {start}, true, 'card')").insert().await?;
+            db::query!("INSERT INTO rooms (channel_id, game, day, created_at) VALUES ('r1', 'R.E.P.O.', {DAY}, {created})").insert().await?;
+            db::query!("INSERT INTO night_attendance (day, user_id, state, arrived_at) VALUES ({DAY}, 'a', 'arrived', {arrived})").insert().await?;
+            snapshot(s, &[("a", "lobby")]).await;
+            s.service::<LateSlips>().await.watch().await?;
+            assert!(!s.calls().iter().any(|c| c.method == "PATCH" && c.path == "/guilds/guild/members/a"));
+            Ok(())
+        })
+        .await;
+        h.scenario("late: a latecomer the bot can't move into the room isn't counted as here", async |s| {
+            let t = now(s).await;
+            let (start, created) = (t - 300, t - 400);
+            db::query!("INSERT INTO game_nights (day, stage, game, start_at, reminded, message_id) VALUES ({DAY}, 'set', 'R.E.P.O.', {start}, true, 'card')").insert().await?;
+            db::query!("INSERT INTO rooms (channel_id, game, day, created_at) VALUES ('r1', 'R.E.P.O.', {DAY}, {created})").insert().await?;
+            snapshot(s, &[("a", "lobby")]).await;
+            s.answer_with(|c| (c.method == "PATCH" && c.path == "/guilds/guild/members/a").then(|| Reply::status(403, json!({ "message": "Missing Permissions", "code": 50013 }))));
+            s.service::<LateSlips>().await.watch().await?;
+            let said = s.logs().join(" ");
+            assert!(said.contains("latecomer upkeep failed"), "{said}");
+            assert!(db::query!("SELECT day FROM night_attendance WHERE user_id = 'a'").select().await?.is_empty());
+            Ok(())
+        })
+        .await;
         h.scenario("a poll: tapping your answer again takes your vote back", async |s| {
             let polls = s.service::<Polls>().await;
             let id = polls.create("a", "Pizza?", "").await?;
@@ -735,7 +999,27 @@ fn paths() {
             Ok(())
         })
         .await;
-        h.not_ported("a start whose play count fails after the ping keeps its claim: the ping never goes twice", "WP5: game night");
+        h.scenario("a start whose play count fails after the ping keeps its claim: the ping never goes twice", async |s| {
+            let g = gn(s).await;
+            let start = now(s).await - 60;
+            db::query!("INSERT INTO game_nights (day, stage, game, start_at, message_id, reminded) VALUES ({DAY}, 'set', 'R.E.P.O.', {start}, 'card', false)").insert().await?;
+            sql("CREATE OR REPLACE FUNCTION qa_fail() RETURNS trigger AS $$ BEGIN RAISE EXCEPTION 'games are down'; END $$ LANGUAGE plpgsql").await?;
+            sql("CREATE TRIGGER qa_fail BEFORE UPDATE ON games FOR EACH STATEMENT EXECUTE FUNCTION qa_fail()").await?;
+            snapshot(s, &[]).await;
+            let first = g.maintain().await;
+            let second = g.maintain().await; // the next minute
+            let said = s.logs().join(" ");
+            sql("DROP TRIGGER qa_fail ON games").await?;
+            first?;
+            second?;
+            assert!(night(DAY).await?.reminded);
+            let pings = s.calls().iter().filter(|c| c.method == "POST" && c.path == "/channels/gn/messages" && gamenight_support::content(c).contains("starts now")).count();
+            assert_eq!(pings, 1);
+            assert!(said.contains("counting the night as played failed"), "{said}");
+            assert!(!said.contains("the start ping failed"), "{said}");
+            Ok(())
+        })
+        .await;
         h.scenario("the daily meme waits for POST_HOUR_UTC, to the hour", async |s| {
             let posts = s.service::<MemePosts>().await;
             ingest(s, &[pooled("t3_h", "H", "2026-11-05T08:00:00Z", 1.0)]).await?;
