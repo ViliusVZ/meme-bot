@@ -69,14 +69,24 @@ pub fn configure() -> ApplicationBuilder {
             });
             app.singleton(async |app| Ok(LocalTime::new(&*app.resolve::<AppConfig>().await?, (*app.resolve::<Clock>().await?).clone())));
             // ---- WP2
+            crate::leadership::services(app);
+            app.singleton(async |app| {
+                let alerts = app.resolve::<Alerts>().await?;
+                let presence = app.resolve::<crate::presence::Presence>().await?;
+                let jobs = crate::jobs::Jobs::new(alerts.clone(), app.resolve::<Metrics>().await?, (*app.resolve::<Clock>().await?).clone());
+                // the minute jobs: one line each, in any order (jobs::ORDER is the order they run in)
+                jobs.register("gateway", move || std::future::ready(Ok(alerts.watch_gateway(presence.is_ready()).map_or_else(|| serde_json::json!({}), |mins| serde_json::json!({ "gatewayDown": mins })))));
+                Ok(jobs)
+            });
             // ---- WP3
             // ---- WP4
             // ---- WP5, WP6
             // ---- WP7
             // ---- WP8
         })
-        .with_ticks(|_ticks, _| {
-            // ---- WP2: the minute tick, exact timers, the gateway
+        .with_ticks(|ticks, _| {
+            // ---- WP2: the leader's term (the gateway, the minute clock, live voice), and shutdown
+            ticks.every(laravel::time::ToSpan::seconds(5), crate::shutdown::run).name("leadership").immediately().when(|host| host.is_server());
         })
         .with_middleware(|middleware, _| {
             // behind Caddy, whose health checks send the container's name as Host: any host, as the
