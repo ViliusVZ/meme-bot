@@ -291,7 +291,7 @@ fn reddit_calls(s: &Scenario) -> Vec<Call> {
 /// A `news_stories` row as JSON (`null`: none).
 async fn story(id: &str) -> laravel::Result<Value> {
     let rows = db::query!("SELECT to_jsonb(r)::text AS row FROM news_stories r WHERE id = {id}").select().await?;
-    Ok(rows.first().map_or(Ok(Value::Null), |r| r.try_get::<String>("row").map(|t| serde_json::from_str(&t).unwrap_or(Value::Null)))?)
+    rows.first().map_or(Ok(Value::Null), |r| r.try_get::<String>("row").map(|t| serde_json::from_str(&t).unwrap_or(Value::Null)))
 }
 
 async fn stories() -> laravel::Result<Vec<Value>> {
