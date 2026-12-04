@@ -1,0 +1,155 @@
+{
+ "1. join → ready → 3 s → play → end → 3 s → leave, in that order with those gaps (a night's start: the jingle, then its line)": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "2. a connection that never becomes ready is given up at 10 s, with one alert; the caller never waited": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "3. everyone leaves while it's speaking: it stops and leaves at once": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "4. two things for two channels: one visit each, in order, never in two channels at once; two for one channel: one visit": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "5. something queued more than 20 s before its turn is dropped; younger is still said": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "6. the 30-second cap fires even if playback hangs": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "7. the term ends (shutdown, or leadership lost) while connected: it leaves first, and makes sure Discord has it out": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "9. the toggle is off: no joins at all, no lines drawn; the HQ panel's 🔇 flips it": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "9. BOT_VOICE: on means on until someone taps it; unset or off means off (production ships off)": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "10. the bot alone in a room: the room still wraps up on its 15 minutes, and plan 01 sees no gathering or session": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "11. a clip that isn't cached and can't be made: no speech, no alert storm (one alert); a night's start plays its jingle alone": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "moment 1: a night's start with nobody in the room waits for two of us (after the ping)": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "moment 2: a latecomer in the night's room hears how late they are": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "moment 3: the Lobby question is asked aloud; on auto-move the bot stays silent": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "moment 4: alone before a locked-in night, for a random 4 to 9 minutes: a beep, then one line, for them": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "moment 4: someone who sat alone before a restart is counted from when they got there; the night's room counts too": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "moment 4: not with the night more than 3 h away, not with no night, not once it has started": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "moment 4: once per person per night": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "moment 4: not if someone else joins first": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "moment 4: off with the toggle": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "moment 4: nothing at all while no term is running (another copy leads)": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "a span is made once and cached (its prosody is part of it); ahead of time, the Gemini lines are made a few a minute (none while off)": {
+  "calls": [],
+  "db": {
+   "game_nights": "1:c3a8001e71ed",
+   "settings": "6:26578a935926",
+   "voice_clips": "6:63a7d6606109"
+  }
+ },
+ "a line already in the cache plays even with the speech engine down": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ },
+ "clips made ahead are Gemini's lines only; Gemini down (or its day used up) stops the round": {
+  "calls": [],
+  "db": {
+   "game_nights": "1:c3a8001e71ed",
+   "settings": "1:92f8a6794939"
+  }
+ },
+ "a night start with one of us (or nobody) in the room waits, no line drawn, and plays when the second arrives": {
+  "calls": [
+   "-- not ported --"
+  ],
+  "db": {}
+ }
+}

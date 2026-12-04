@@ -19,7 +19,7 @@ use serde_json::json;
 const WP8B: &str = "WP8b: the visit queue, voice connection and moments (botvoice.rs)";
 const T0: &str = "2026-11-13T15:00:00Z"; // Friday 17:00 in Vilnius
 const DAY: &str = "2026-11-13";
-const T0_SEC: i64 = 1_763_046_000;
+
 
 /// botvoice.test.ts's FakeTts: the audio says only what was said.
 #[derive(Default)]
@@ -52,7 +52,7 @@ async fn clips(s: &app::testing::Scenario, tts: Arc<FakeTts>) -> Clips {
 
 /// A night locked in for `starts_in` seconds after T0 (`night(startsIn)`).
 async fn night(starts_in: i64) -> laravel::Result<()> {
-    let start = T0_SEC + starts_in;
+    let start = app::clock::parse_ms(T0) / 1000 + starts_in;
     db::query!("INSERT INTO game_nights (day, stage, game, start_at, message_id) VALUES ({DAY}, 'set', 'R.E.P.O.', {start}, 'card')").insert().await?;
     Ok(())
 }
