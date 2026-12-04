@@ -274,9 +274,26 @@
  },
  "said aloud where we are when the card goes out, only with someone in voice and the 🔇 toggle on": {
   "calls": [
-   "-- not ported --"
+   "GET https://breaking-news.support.blizzard.com/service/wow-forever/live/eu/en-gb -",
+   "POST https://worldofwarcraft.blizzard.com/en-gb/graphql cd2766e3da61",
+   "GET https://eu.forums.blizzard.com/en/wow/c/wow-forever/359/l/latest.json -",
+   "POST https://discord.com/api/v10/channels/news/messages 35e65a1c8d6e",
+   "GET https://breaking-news.support.blizzard.com/service/wow-forever/live/eu/en-gb -",
+   "POST https://worldofwarcraft.blizzard.com/en-gb/graphql cd2766e3da61",
+   "GET https://eu.forums.blizzard.com/en/wow/c/wow-forever/359/l/latest.json -",
+   "POST https://discord.com/api/v10/channels/news/messages 98f1171dadf2",
+   "PATCH https://discord.com/api/v10/channels/news/messages/500 19f148fc7ddb",
+   "GET https://breaking-news.support.blizzard.com/service/wow-forever/live/eu/en-gb -",
+   "POST https://worldofwarcraft.blizzard.com/en-gb/graphql cd2766e3da61",
+   "GET https://eu.forums.blizzard.com/en/wow/c/wow-forever/359/l/latest.json -",
+   "POST https://discord.com/api/v10/channels/news/messages 55df8b0da72a",
+   "PATCH https://discord.com/api/v10/channels/news/messages/501 b725c45f4e06"
   ],
-  "db": {}
+  "db": {
+   "downtimes": "3:e258976ed4dc",
+   "games": "8:44c5a8b0c098",
+   "settings": "1:b83a275ed775"
+  }
  },
  "the spoken lines: plain, no emoji or markdown": {
   "calls": [],

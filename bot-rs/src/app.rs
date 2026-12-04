@@ -82,7 +82,7 @@ pub fn configure() -> ApplicationBuilder {
                 jobs.register("wow-news", move || { let n = news.clone(); async move { n.check().await.map_err(crate::alerts::Problem::error) } });
                 jobs.register("downtime", move || std::future::ready(Ok(downtime.check())));
                 crate::gamenight::register_jobs(&jobs, &app.resolve::<crate::gamenight::GameNight>().await?, &app.resolve::<crate::late::LateSlips>().await?);
-                { let voice = app.resolve::<crate::botvoice::BotVoice>().await?; jobs.register("voice", move || { let voice = voice.clone(); async move { voice.prewarm().await.map(|n| serde_json::json!(n)).map_err(crate::alerts::Problem::error) } }); }
+                jobs.register("voice", crate::botvoice::prewarm_job); // WP8: the bot's likely lines made ahead (resolved when it runs)
                 jobs.register("gateway", move || std::future::ready(Ok(alerts.watch_gateway(presence.is_ready()).map_or_else(|| serde_json::json!({}), |mins| serde_json::json!({ "gatewayDown": mins })))));
                 crate::voice::register_jobs(&jobs, &app).await?; // WP4: rooms, recaps, cleanup
                 Ok(jobs)

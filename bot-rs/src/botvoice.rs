@@ -32,7 +32,7 @@ use serde_json::{Value, json};
 use tokio::sync::{Notify, watch};
 
 use crate::alerts::{Alerts, Problem};
-use crate::clips::Clips;
+use crate::clips::{ClipError, Clips};
 use crate::clock::Clock;
 use crate::config::{AppConfig, players};
 use crate::discord::DiscordApi;
@@ -336,7 +336,7 @@ impl BotVoice {
         tracing::info!("voice: everyone left {channel}, leaving at once");
     }
 
-    fn synth_failed(&self, span: &lines::Span, e: &dyn std::fmt::Display) {
+    fn synth_failed(&self, span: &lines::Span, e: &ClipError) {
         tracing::warn!("voice: no clip for \"{}\" {e}", span.text);
         let now = self.inner.clock.now_ms();
         {
@@ -346,7 +346,12 @@ impl BotVoice {
             }
             s.last_synth_alert = Some(now);
         }
-        self.inner.alerts.failed("making the bot's speech", &Problem::error(e), &["lines already said still play; new ones are skipped".to_owned()]);
+        // as Node's alert shows a tagged error: "Error: <its message>"
+        let problem = match e {
+            ClipError::Tts(t) => Problem::error(format!("{}: {}", t.engine, t.detail)),
+            ClipError::Db(e) => Problem::from(e),
+        };
+        self.inner.alerts.failed("making the bot's speech", &problem, &["lines already said still play; new ones are skipped".to_owned()]);
     }
 
     /// One span's clip: from the cache, or made in `left` ms (with the language's own voice when
@@ -354,7 +359,7 @@ impl BotVoice {
     async fn span_clip(&self, cast: &CastSpan, left: i64) -> Option<Vec<u8>> {
         let clips = &self.inner.clips;
         let span = &cast.span;
-        let got: Result<Option<Vec<u8>>, String> = if left > 0 {
+        let got: Result<Option<Vec<u8>>, ClipError> = if left > 0 {
             // a cast voice that gives no audio (some won't read another language's text, now and
             // then): the span again in the language's own voice, same delivery
             let made = async {
@@ -372,11 +377,11 @@ impl BotVoice {
             let wait = Duration::from_millis(u64::try_from(left).unwrap_or(0));
             match self.inner.clock.timeout(wait, made).await {
                 Ok(Ok(clip)) => Ok(Some(clip)),
-                Ok(Err(e)) => Err(e.to_string()),
+                Ok(Err(e)) => Err(e),
                 Err(_) => Ok(None),
             }
         } else {
-            clips.cached(span).await.map_err(|e| format!("DbError: {e}"))
+            clips.cached(span).await.map_err(ClipError::Db)
         };
         match got {
             Ok(Some(clip)) => Some(clip),
@@ -892,6 +897,72 @@ impl crate::downtime::Aloud for BotVoice {
     }
 }
 
+/// The moments game night (WP5) and the late watch and spontaneous play (WP6) set off: each
+/// resolves `dyn Moments` (registered below, one line) and calls it where Node called
+/// `botVoice.nightStarted` / `latecomer` / `lobbyAsked`. Never fails, never waits for a visit.
+#[async_trait]
+pub trait Moments: Send + Sync {
+    /// 1. The night's room is open (`gamenight.ts`, after the room, the moves and the ping).
+    async fn night_started(&self, day: &str, room: &str, game: &str);
+    /// 2. A latecomer is in the night's room, `mins` late (`late.ts`).
+    async fn latecomer(&self, channel: &str, user: &str, mins: i64);
+    /// 3. The Lobby question just went up (`spontaneous.ts`).
+    async fn lobby_asked(&self);
+}
+
+/// [`Moments`], looking the voice up when a moment comes.
+struct LazyMoments;
+
+#[async_trait]
+impl Moments for LazyMoments {
+    async fn night_started(&self, day: &str, room: &str, game: &str) {
+        match laravel::resolve::<BotVoice>().await {
+            Ok(v) => v.night_started(day, room, game).await,
+            Err(e) => tracing::warn!("voice: night start not queued {e}"),
+        }
+    }
+    async fn latecomer(&self, channel: &str, user: &str, mins: i64) {
+        match laravel::resolve::<BotVoice>().await {
+            Ok(v) => v.latecomer(channel, user, mins).await,
+            Err(e) => tracing::warn!("voice: latecomer not queued {e}"),
+        }
+    }
+    async fn lobby_asked(&self) {
+        match laravel::resolve::<BotVoice>().await {
+            Ok(v) => v.lobby_asked().await,
+            Err(e) => tracing::warn!("voice: lobby question not queued {e}"),
+        }
+    }
+}
+
+/// Downtime's [`Aloud`](crate::downtime::Aloud), looking the voice up when it speaks (downtime is
+/// built with the job runner at startup; the voice isn't needed until then).
+struct LazyAloud;
+
+#[async_trait]
+impl crate::downtime::Aloud for LazyAloud {
+    async fn say(&self, channel: &str, line: &str, what: &str) -> bool {
+        match laravel::resolve::<BotVoice>().await {
+            Ok(voice) => crate::downtime::Aloud::say(&*voice, channel, line, what).await,
+            Err(e) => {
+                tracing::warn!("downtime: not said {e}");
+                false
+            }
+        }
+    }
+}
+
+/// The "voice" minute job: the bot's likely lines made ahead (the voice is looked up when the job
+/// runs, so building the job runner doesn't build the voice).
+///
+/// # Errors
+///
+/// The voice can't be built, or a database error.
+pub async fn prewarm_job() -> Result<Value, Problem> {
+    let voice = laravel::resolve::<BotVoice>().await.map_err(Problem::error)?;
+    voice.prewarm().await.map(|n| json!(n)).map_err(Problem::error)
+}
+
 /// The voice's services (app.rs, WP8): the link takes WP2's place for the gateway, the bot's
 /// voice for the leader's term, and Live's early-bird hook.
 pub fn services(app: &mut laravel::container::Registrar) {
@@ -915,5 +986,6 @@ pub fn services(app: &mut laravel::container::Registrar) {
         }))
     });
     app.singleton_as(async |app| Ok(app.resolve::<BotVoice>().await? as Arc<dyn Speech>));
-    app.singleton_as(async |app| Ok(app.resolve::<BotVoice>().await? as Arc<dyn crate::downtime::Aloud>));
+    app.singleton_as(async |_| Ok(Arc::new(LazyAloud) as Arc<dyn crate::downtime::Aloud>));
+    app.singleton_as(async |_| Ok(Arc::new(LazyMoments) as Arc<dyn Moments>));
 }

@@ -510,10 +510,28 @@ fn downtime() {
         .await;
 
         // ---------------------------------------------------------------- aloud
-        h.not_ported(
-            "said aloud where we are when the card goes out, only with someone in voice and the 🔇 toggle on",
-            "WP8: the bot's voice (botvoice.ts: its queue, the 🔇 toggle, the voice connection); downtime.rs says spoken_for's line through its Aloud hook",
-        );
+        h.scenario("said aloud where we are when the card goes out, only with someone in voice and the 🔇 toggle on", async |s| {
+            reset();
+            aloud::fakes(s);
+            world().notice = Answer::Ok(EN_GB.into());
+            // nobody in voice: no line
+            let quiet = aloud::speaking(s, &[], poll(s, s_ - 40 * 60)).await?;
+            assert_eq!(quiet.get("spoken"), None);
+            // the next downtime, two of us in the Lobby: the line, there
+            world().notice = Answer::Ok(EN_GB.replace("13 November", "14 November"));
+            let next = sec("2026-11-14T19:00:00Z");
+            let said = aloud::speaking(s, &[("a", "lobby"), ("b", "lobby"), ("c", "room")], poll(s, next - 30 * 60)).await?;
+            assert_eq!(said["spoken"], json!([format!("notice:{next}")]));
+            assert!(s.logs().iter().any(|l| l.contains(&format!("voice: queued downtime notice:{next} for lobby"))));
+            // toggled off: none
+            s.service::<app::botvoice::BotVoice>().await.toggle("a").await?;
+            world().notice = Answer::Ok(EN_GB.replace("13 November", "15 November"));
+            let off = aloud::speaking(s, &[("a", "lobby")], poll(s, sec("2026-11-15T18:30:00Z"))).await?;
+            assert_eq!(off["posted"].as_array().map(Vec::len), Some(1));
+            assert_eq!(off.get("spoken"), None);
+            Ok(())
+        })
+        .await;
         h.scenario("the spoken lines: plain, no emoji or markdown", async |_| {
             let base = Incident { source: "launcher".into(), state: "open".into(), notice: Some(EN_GB.into()), start_at: Some(s_), end_at: Some(e_), last_seen: s_, ..Incident::default() };
             assert_eq!(spoken_for(&base, s_ - 30 * 60), "Heads up: WoW servers go down for maintenance in about 30 minutes.");
@@ -551,4 +569,67 @@ fn downtime() {
         })
         .await;
     });
+}
+
+/// The bot's voice for the "said aloud" scenario (WP8): Node's FakeVoice (ready at once, every
+/// clip played at once) and FakeTts (the audio is the text), and its term around a poll.
+mod aloud {
+    use std::sync::Arc;
+
+    use app::botvoice::BotVoice;
+    use app::leadership::Speech;
+    use app::presence::Presence;
+    use app::testing::Scenario;
+    use app::tts::{Engine, Speech as Spoken, SynthOptions, Tts, TtsUnavailable};
+    use app::voiceconn::{VoiceConnection, VoiceConnector, VoiceFailed};
+    use async_trait::async_trait;
+
+    struct Voice;
+    struct Conn;
+
+    #[async_trait]
+    impl VoiceConnector for Voice {
+        async fn join(&self, _: &str) -> Result<Box<dyn VoiceConnection>, VoiceFailed> {
+            Ok(Box::new(Conn))
+        }
+    }
+
+    #[async_trait]
+    impl VoiceConnection for Conn {
+        async fn ready(&self) -> Result<(), VoiceFailed> {
+            Ok(())
+        }
+        async fn play(&self, _: &[u8]) -> Result<(), VoiceFailed> {
+            Ok(())
+        }
+        async fn leave(&self) {}
+    }
+
+    struct Speaks;
+
+    #[async_trait]
+    impl Tts for Speaks {
+        async fn synth(&self, text: &str, _: &str, _: &SynthOptions) -> Result<Spoken, TtsUnavailable> {
+            Ok(Spoken { audio: text.as_bytes().to_vec(), engine: Engine::Edge })
+        }
+        async fn pcm(&self, _: &str, _: &str) -> Result<Vec<i16>, TtsUnavailable> {
+            Ok(vec![0; 2400])
+        }
+    }
+
+    pub fn fakes(s: &Scenario) {
+        s.app.swap_as::<dyn VoiceConnector>(Arc::new(Voice) as Arc<dyn VoiceConnector>);
+        s.app.swap_as::<dyn Tts>(Arc::new(Speaks) as Arc<dyn Tts>);
+    }
+
+    /// `speaking(Effect.andThen(inVoice(states), body))`: a leader's term around `body`.
+    pub async fn speaking<T>(s: &Scenario, states: &[(&str, &str)], body: impl Future<Output = T>) -> T {
+        let voice: Arc<BotVoice> = s.service::<BotVoice>().await.into();
+        let part = Speech::run(&*voice).await;
+        let states: Vec<(String, Option<String>)> = states.iter().map(|(u, c)| ((*u).to_owned(), Some((*c).to_owned()))).collect();
+        s.service::<Presence>().await.snapshot(&states);
+        let out = body.await;
+        part.close().await;
+        out
+    }
 }

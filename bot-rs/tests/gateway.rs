@@ -18,6 +18,7 @@ use app::gateway::{
     Emit, GUILD_VOICE_STATES, GUILDS, GUILD_PRESENCES, Gateway, GatewayClient, GatewayEvent, GatewayUnavailable, NoVoiceLink, OnSnapshot, Socket,
 };
 use app::presence::Presence;
+use app::voicelink::{Library, VoiceLink};
 use app::testing::logs::Logs;
 use async_trait::async_trait;
 use runtime_support::{Notes, adjust, app_at, failed, flush};
@@ -278,12 +279,95 @@ async fn a_connection_that_cant_even_be_made_is_logged_and_tried_again() {
     .await;
 }
 
+// ---------------------------------------------------------------- the bot's own voice (WP8: voicelink.rs)
+
+/// The library's side, as the Node test's `adapterCreator({ … })` callbacks: what it heard.
+struct Heard(Notes<String>);
+
+#[async_trait]
+impl Library for Heard {
+    async fn on_voice_state(&self, d: &Value) {
+        self.0.push(format!("state {}", d["channel_id"].as_str().unwrap_or("null")));
+    }
+    async fn on_voice_server(&self, d: &Value) {
+        self.0.push(format!("server {}", d["endpoint"].as_str().unwrap_or("null")));
+    }
+    fn destroy(&self) {
+        self.0.push("destroyed".into());
+    }
+}
+
+/// `setup`, with the real voice link in place of none.
+async fn setup_linked(app: &laravel::Application) -> (Setup, Arc<VoiceLink>) {
+    let s = setup(app, &[Attempt::Ok], false).await;
+    let clock = (*app.resolve::<Clock>().await).clone();
+    let mut config = (*app.resolve::<AppConfig>().await).clone();
+    config.guild_id = "g".into();
+    let link = Arc::new(VoiceLink::new(&config, clock.clone()));
+    let alerts: Arc<Alerts> = app.resolve::<Alerts>().await.into();
+    let gateway = Gateway::new(&config, Arc::new(s.fake.clone()), s.presence.clone(), s.channels.clone(), alerts, link.clone(), clock);
+    (Setup { gateway, ..s }, link)
+}
+
+fn leave_g() -> Value {
+    json!({ "op": 4, "d": { "guild_id": "g", "channel_id": null, "self_mute": false, "self_deaf": false } })
+}
+
 /// "8. startup while Discord still shows the bot in a channel: it leaves; not while a visit of its own is under way"
-#[test]
-#[ignore = "not ported: WP8 (voicelink.ts, the bot's own voice): the gateway hands it payloads through gateway::VoiceLinkHooks"]
-fn startup_while_discord_still_shows_the_bot_in_a_channel_it_leaves() {}
+#[tokio::test]
+async fn startup_while_discord_still_shows_the_bot_in_a_channel_it_leaves() {
+    let (app, _test) = app_at(T0);
+    app.scope(async || {
+        let (s, link) = setup_linked(&app).await;
+        let held = s.gateway.hold(none());
+        flush().await;
+        s.fake.emit(GatewayEvent::dispatch("READY", json!({ "user": { "id": "bot" } })));
+        // a crash left the bot in a room: the fresh snapshot shows it there
+        s.fake.emit(guild(json!([{ "user_id": "a", "channel_id": "lobby" }, { "user_id": "bot", "channel_id": "room" }])));
+        flush().await;
+        assert_eq!(s.fake.sent.get(), [leave_g()]);
+        assert_eq!(link.self_channel().as_deref(), Some("room"));
+        s.fake.emit(GatewayEvent::dispatch("VOICE_STATE_UPDATE", json!({ "guild_id": "g", "user_id": "bot", "channel_id": null })));
+        flush().await;
+        assert_eq!(link.self_channel(), None);
+        // with a connection of the library's own open (a visit), a snapshot leaves it alone, and its
+        // payloads go out on this connection, its voice events come back to it
+        let heard = Notes::default();
+        let adapter = link.adapter(Arc::new(Heard(heard.clone())));
+        assert!(adapter.send_payload(json!({ "op": 4, "d": { "guild_id": "g", "channel_id": "room", "self_mute": false, "self_deaf": true } })).await);
+        s.fake.emit(guild(json!([{ "user_id": "bot", "channel_id": "room" }])));
+        s.fake.emit(GatewayEvent::dispatch("VOICE_STATE_UPDATE", json!({ "guild_id": "g", "user_id": "bot", "channel_id": "room", "session_id": "s" })));
+        s.fake.emit(GatewayEvent::dispatch("VOICE_SERVER_UPDATE", json!({ "guild_id": "g", "token": "t", "endpoint": "voice.example" })));
+        s.fake.emit(GatewayEvent::dispatch("VOICE_STATE_UPDATE", json!({ "guild_id": "g", "user_id": "a", "channel_id": "room" }))); // not the bot's
+        flush().await;
+        assert_eq!(s.fake.sent.len(), 2);
+        assert_eq!(heard.get(), ["state room", "server voice.example"]);
+        adapter.destroy();
+        held.close().await;
+    })
+    .await;
+}
 
 /// "without a gateway the library's payloads are refused at once, and a gateway that goes tears its connection down"
-#[test]
-#[ignore = "not ported: WP8 (voicelink.ts, the bot's own voice): the gateway hands it payloads through gateway::VoiceLinkHooks"]
-fn without_a_gateway_the_librarys_payloads_are_refused_at_once() {}
+#[tokio::test]
+async fn without_a_gateway_the_librarys_payloads_are_refused_at_once() {
+    let (app, _test) = app_at(T0);
+    app.scope(async || {
+        let (s, link) = setup_linked(&app).await;
+        let heard = Notes::default();
+        let adapter = link.adapter(Arc::new(Heard(heard.clone())));
+        let payload = json!({ "op": 4, "d": { "guild_id": "g", "channel_id": "room", "self_mute": false, "self_deaf": true } });
+        assert!(!adapter.send_payload(payload.clone()).await); // not connected yet
+        let held = s.gateway.hold(none());
+        flush().await;
+        assert!(adapter.send_payload(payload.clone()).await);
+        flush().await;
+        held.close().await;
+        assert_eq!(heard.get(), ["destroyed"]);
+        assert!(!adapter.send_payload(payload).await);
+        assert_eq!(s.fake.sent.len(), 1);
+        link.leave().await; // nothing to leave, nothing sent
+        assert_eq!(s.fake.sent.len(), 1);
+    })
+    .await;
+}
