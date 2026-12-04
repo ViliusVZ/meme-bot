@@ -158,4 +158,6 @@ the change-set commit, so the next push doesn't deploy Rust again.
   cut-offs in later minutes can't pile up. Left as is.
 - **Log format.** The container logs through the framework's formatter (`2026-…Z  INFO target:
   message key=value`), not Node's logfmt (`level=INFO message="…"`). The phrases the owner greps for
-  are whole on one line, but a grep that relies on `message="` or `level=` must change.
+  are whole on one line, but a grep that relies on `message="` or `level=` must change. Also, in the
+  drills every line carried `tick{tick="leadership"}` (shutdown and gateway lines too): the leadership
+  span is entered wider than its tick. Cosmetic; a grep on the span name matches more than it should.
