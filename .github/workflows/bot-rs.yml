@@ -5,15 +5,20 @@ name: Bot (Rust)
 # through the server's deploy gate. Worker branches aren't built here (workers test locally and push
 # to the trunk at milestones). Production stays on the Node bot (bot.yml) until the switch-over.
 #
-# Several pushes an hour: a newer run cancels an older run's test and image jobs (their concurrency
-# groups); the deploy is never cut off halfway (a blue/green switch mustn't be interrupted), so a
-# newer deploy waits for a running one, and a run whose commit is no longer the trunk's head when its
-# deploy starts stops without deploying. A failed or cancelled test or image never deploys.
+# Several pushes an hour: a newer run cancels the older one, wherever it is (GitHub orders runs by
+# when they were created, so the newest push wins). Cancelling can't cut a blue/green switch short:
+# the server's deploy gate runs it detached from the SSH session and lets one deploy per app run at a
+# time. A run whose commit is no longer the trunk's head when its deploy starts stops without
+# deploying. A failed or cancelled test or image never deploys.
 on:
   push:
     branches: [laravel-rust]
     paths: ["bot-rs/**", ".github/workflows/bot-rs.yml", ".github/actions/deploy/**"]
   workflow_dispatch:
+
+concurrency:
+  group: bot-rs-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -27,9 +32,6 @@ jobs:
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 40
-    concurrency:
-      group: bot-rs-test-${{ github.ref }}
-      cancel-in-progress: true
     defaults: { run: { working-directory: bot-rs } }
     services:
       # the postgres role is a superuser: refresh_database() creates a database per test
@@ -58,9 +60,6 @@ jobs:
   image:
     runs-on: ubuntu-latest
     timeout-minutes: 40
-    concurrency:
-      group: bot-rs-image-${{ github.ref }}
-      cancel-in-progress: true
     outputs:
       image: ${{ steps.meta.outputs.image }}
     steps:
@@ -107,8 +106,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: dev
-    # never two deploys of the test bot at once, from any workflow; GitHub keeps one waiting deploy
-    # per group and cancels an older waiting one when a newer arrives
+    # never two deploys of the test bot at once, from any workflow (bot.yml's by-hand one too)
     concurrency: { group: deploy-meme-bot-dev, cancel-in-progress: false }
     steps:
       # a newer push may have landed while this run built: only the trunk's head deploys

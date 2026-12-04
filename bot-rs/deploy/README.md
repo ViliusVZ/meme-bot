@@ -5,8 +5,7 @@
 | Push to | Runs |
 |---|---|
 | `laravel-rust` (touching `bot-rs/**`, the workflow or the deploy action) | clippy `-D warnings` + `cargo test` → image `ghcr.io/viliusvz/meme-bot-rs:<sha12>` → `gate migrate` → blue/green deploy of `meme-bot-dev` → `/bot-dev/health` must report the commit |
-| `rs/ci` | test + image (no deploy) |
-| other `rs/**` | test only |
+| anything else | nothing (workers test locally; run the workflow by hand on a branch for test + image) |
 
 Production stays on the Node bot (`bot.yml`). The production job in `bot-rs.yml` is commented out
 until the switch-over.
