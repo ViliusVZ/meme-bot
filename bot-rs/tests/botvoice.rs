@@ -15,11 +15,11 @@ use app::alerts::Alerts;
 use app::botvoice::{BotVoice, Jingle, Part};
 use app::clips::Clips;
 use app::clock::{Clock, parse_ms};
-use app::gamenight::GameNight;
 use app::gateway::VoiceLinkHooks;
-use app::late::LateSlips;
 use app::leadership::Speech;
 use app::lines::{self, EARLY, EARLY_PERSONAL, LATE, LOBBY, START, Span, Values};
+use app::gamenight::GameNight;
+use app::late::LateSlips;
 use app::live::Live;
 use app::presence::Presence;
 use app::testing::{ClockMode, Harness, Options, Scenario, Stub, lobby_only, no_voice_state};
@@ -224,14 +224,9 @@ async fn joined(s: &Scenario, fx: &Fx, n: usize) {
         }
         real(15).await;
     }
-    panic!(
-        "timed out waiting for join #{n}; the log:
-{}",
-        s.logs().join(
-            "
-"
-        )
-    );
+    panic!("timed out waiting for join #{n}; the log:
+{}", s.logs().join("
+"));
 }
 
 async fn voice(s: &Scenario) -> Arc<BotVoice> {
@@ -311,7 +306,11 @@ async fn night(starts_in: i64) -> laravel::Result<()> {
 async fn segment(user: &str, channel: &str, since: i64, ended: Option<i64>) -> laravel::Result<()> {
     let last = ended.unwrap_or(t0_sec());
     let open = ended.is_none();
-    db::query!("INSERT INTO voice_segments (user_id, channel_id, started_at, last_seen, ended_at, open) VALUES ({user}, {channel}, {since}, {last}, {ended}, {open})").insert().await?;
+    db::query!(
+        "INSERT INTO voice_segments (user_id, channel_id, started_at, last_seen, ended_at, open) VALUES ({user}, {channel}, {since}, {last}, {ended}, {open})"
+    )
+    .insert()
+    .await?;
     Ok(())
 }
 
@@ -327,20 +326,8 @@ async fn bird(v: &BotVoice, states: &[(&str, Option<&str>)], t: i64) -> laravel:
 fn botvoice() {
     let options = Options {
         tables: vec![
-            "voice_clips",
-            "lone_birds",
-            "roast_bags",
-            "settings",
-            "game_nights",
-            "rooms",
-            "voice_segments",
-            "lobby_prompts",
-            "sessions",
-            "night_attendance",
-            "fleeting",
-            "ready_rooms",
-            "game_aliases",
-            "games",
+            "voice_clips", "lone_birds", "roast_bags", "settings", "game_nights", "rooms", "voice_segments", "lobby_prompts", "sessions", "night_attendance",
+            "fleeting", "ready_rooms", "game_aliases", "games",
         ],
         discord: Some(Stub { first_id: 70000, routes: vec![no_voice_state(), lobby_only()], ..Stub::default() }),
         clock: ClockMode::Test,
@@ -421,7 +408,10 @@ fn botvoice() {
                 s.advance(Duration::from_secs(30)).await;
             })
             .await;
-            assert_eq!(fx.fake.timeline(), [(0, "join", "room".into()), (500, "ready", "room".into()), (3500, "play", "A long line.".into()), (4500, "leave", "room".into())]);
+            assert_eq!(
+                fx.fake.timeline(),
+                [(0, "join", "room".into()), (500, "ready", "room".into()), (3500, "play", "A long line.".into()), (4500, "leave", "room".into())]
+            );
             Ok(())
         })
         .await;
@@ -490,7 +480,10 @@ fn botvoice() {
                 until(|| fx.fake.count("leave") == 1, "the cap").await; // while the term still runs
             })
             .await;
-            assert_eq!(fx.fake.timeline(), [(0, "join", "room".into()), (500, "ready", "room".into()), (3500, "play", "Stuck.".into()), (30_000, "leave", "room".into())]);
+            assert_eq!(
+                fx.fake.timeline(),
+                [(0, "join", "room".into()), (500, "ready", "room".into()), (3500, "play", "Stuck.".into()), (30_000, "leave", "room".into())]
+            );
             assert!(logged(s, "the 30 s cap ended the visit"));
             Ok(())
         })
@@ -571,7 +564,9 @@ fn botvoice() {
                 ("VOICE_CATEGORY_ID", "v"),
             ];
             let read = |extra: Option<&str>| {
-                app::config::AppConfig::load(|k| if k == "BOT_VOICE" { extra.map(str::to_owned) } else { base.iter().find(|(x, _)| *x == k).map(|(_, v)| (*v).to_owned()) }).expect("config").bot_voice
+                app::config::AppConfig::load(|k| if k == "BOT_VOICE" { extra.map(str::to_owned) } else { base.iter().find(|(x, _)| *x == k).map(|(_, v)| (*v).to_owned()) })
+                    .expect("config")
+                    .bot_voice
             };
             assert!(read(Some("on")));
             assert!(!read(Some("off")));
@@ -885,32 +880,35 @@ fn botvoice() {
         .await;
 
         // ---------------------------------------------------------------- the clip cache, and making clips ahead
-        h.scenario("a span is made once and cached (its prosody is part of it); ahead of time, the Gemini lines are made a few a minute (none while off)", async |s| {
-            let fx = start(s).await;
-            let clips = s.service::<Clips>().await;
-            let span = Span { voice: "lt-LT-LeonasNeural".into(), text: "Labas.".into(), ..Span::default() };
-            assert_eq!(clips.cached(&span).await?, None);
-            assert_eq!(clips.get(&span, None).await.unwrap(), b"Labas.");
-            assert_eq!(clips.get(&span, None).await.unwrap(), b"Labas.");
-            assert_eq!(*fx.tts.synths.lock().unwrap(), ["Labas."]);
-            assert_eq!(clips.cached(&Span { rate: Some(50), ..span.clone() }).await?, None); // the same words, faster: another clip
-            let row = db::query!("SELECT voice, text, engine FROM voice_clips").select_one().await?.unwrap();
-            let col = |c: &str| row.try_get::<String>(c).unwrap();
-            assert_eq!([col("voice"), col("text"), col("engine")], ["lt-LT-LeonasNeural", "Labas.", "edge"]);
+        h.scenario(
+            "a span is made once and cached (its prosody is part of it); ahead of time, the Gemini lines are made a few a minute (none while off)",
+            async |s| {
+                let fx = start(s).await;
+                let clips = s.service::<Clips>().await;
+                let span = Span { voice: "lt-LT-LeonasNeural".into(), text: "Labas.".into(), ..Span::default() };
+                assert_eq!(clips.cached(&span).await?, None);
+                assert_eq!(clips.get(&span, None).await.unwrap(), b"Labas.");
+                assert_eq!(clips.get(&span, None).await.unwrap(), b"Labas.");
+                assert_eq!(*fx.tts.synths.lock().unwrap(), ["Labas."]);
+                assert_eq!(clips.cached(&Span { rate: Some(50), ..span.clone() }).await?, None); // the same words, faster: another clip
+                let row = db::query!("SELECT voice, text, engine FROM voice_clips").select_one().await?.unwrap();
+                let col = |c: &str| row.try_get::<String>(c).unwrap();
+                assert_eq!([col("voice"), col("text"), col("engine")], ["lt-LT-LeonasNeural", "Labas.", "edge"]);
 
-            night(3600).await?;
-            let v = voice(s).await;
-            let gemini_lines = START.iter().filter(|l| l.starts_with("[gemini:")).count();
-            assert_eq!(v.prewarm().await?, 4);
-            assert_eq!(v.prewarm().await?, gemini_lines - 4);
-            assert_eq!(v.prewarm().await?, 0); // all made
-            let made = db::query!("SELECT engine, text FROM voice_clips WHERE voice LIKE 'gemini:%'").select().await?;
-            assert_eq!(made.len(), gemini_lines);
-            assert!(made.iter().all(|r| r.try_get::<String>("engine").unwrap() == "gemini" && r.try_get::<String>("text").unwrap().contains("R.E.P.O.")));
-            v.toggle("a").await?;
-            assert_eq!(v.prewarm().await?, 0);
-            Ok(())
-        })
+                night(3600).await?;
+                let v = voice(s).await;
+                let gemini_lines = START.iter().filter(|l| l.starts_with("[gemini:")).count();
+                assert_eq!(v.prewarm().await?, 4);
+                assert_eq!(v.prewarm().await?, gemini_lines - 4);
+                assert_eq!(v.prewarm().await?, 0); // all made
+                let made = db::query!("SELECT engine, text FROM voice_clips WHERE voice LIKE 'gemini:%'").select().await?;
+                assert_eq!(made.len(), gemini_lines);
+                assert!(made.iter().all(|r| r.try_get::<String>("engine").unwrap() == "gemini" && r.try_get::<String>("text").unwrap().contains("R.E.P.O.")));
+                v.toggle("a").await?;
+                assert_eq!(v.prewarm().await?, 0);
+                Ok(())
+            },
+        )
         .await;
 
         h.scenario("a line already in the cache plays even with the speech engine down", async |s| {
