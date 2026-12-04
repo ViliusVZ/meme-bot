@@ -284,7 +284,7 @@ async fn count_rows(table: &str) -> laravel::Result<i64> {
         "lobby_prompts" => db::query!("SELECT count(*)::bigint AS n FROM lobby_prompts").select_one().await?,
         other => panic!("no count for {other}"),
     };
-    Ok(row.expect("a count").try_get("n")?)
+    row.expect("a count").try_get("n")
 }
 
 /// A night locked in for `starts_in` seconds after T0 (`night(startsIn)`).
