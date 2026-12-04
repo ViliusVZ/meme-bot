@@ -1,12 +1,6 @@
 {
  "_about": "Declared differences from the Node recordings (PLAN 'Done means'): { \"<file>.test.json\": { \"<scenario>\": \"reason\" } }. Every entry needs its reason.",
  "_example.test.json": {},
- "news.test.json": {
-  "the minute's jobs include the news check (what the Ticker runs)": "WP7: wow-news answers {checking: true} and fetches the blue tracker once, as in Node; the minute's other jobs (meme, joke, game night, recaps and the rest: WP3, WP4, WP5) aren't ported yet, so their calls, their settings rows and their game_nights row are missing",
-  "never one good check yet: the owner hears after a day of trying, not on the first failure": "WP7: the same settings rows; the game_nights row is missing because Node's previous scenario (the minute's jobs) also ran game night's jobs, which are WP4's and not ported yet, and its row stays (this file's harness doesn't clear game_nights)",
-  "the check's time can't be saved: the check doesn't start, and the next minute tries again": "WP7: the same settings rows; the game_nights row is missing because Node's previous scenario (the minute's jobs) also ran game night's jobs, which are WP4's and not ported yet, and its row stays (this file's harness doesn't clear game_nights)",
-  "one check at a time: while one is running, the next minute doesn't start another": "WP7: the same settings rows; the game_nights row is missing because Node's previous scenario (the minute's jobs) also ran game night's jobs, which are WP4's and not ported yet, and its row stays (this file's harness doesn't clear game_nights)"
- },
  "activity.test.json": {
   "a racing duplicate check doesn't open a second segment": "WP4: two concurrent tracks race for one voice_segments id; which insert survives (id N or N+1) is timing in Node too (its comment says so). Node's run kept the lower id; when ours keeps the higher one, the setval after the race carries it into the next two scenarios' ids. Same rows otherwise.",
   "a recap that fails to post is tried again the next minute": "WP4: two concurrent tracks race for one voice_segments id; which insert survives (id N or N+1) is timing in Node too (its comment says so). Node's run kept the lower id; when ours keeps the higher one, the setval after the race carries it into the next two scenarios' ids. Same rows otherwise.",
