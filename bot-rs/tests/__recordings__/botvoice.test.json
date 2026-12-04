@@ -110,15 +110,32 @@
  },
  "moment 1: a night's start with nobody in the room waits for two of us (after the ping)": {
   "calls": [
-   "-- not ported --"
+   "POST https://discord.com/api/v10/guilds/guild/channels 8775bc2c40f3",
+   "GET https://discord.com/api/v10/guilds/guild/channels -",
+   "PATCH https://discord.com/api/v10/guilds/guild/channels ff140b4de8c6",
+   "POST https://discord.com/api/v10/channels/gn/messages f0134fbbd8b1",
+   "PATCH https://discord.com/api/v10/channels/gn/messages/card 09b0d438d905"
   ],
-  "db": {}
+  "db": {
+   "game_nights": "1:8546c8f807b1",
+   "games": "1:d3fdae7f9400",
+   "rooms": "1:efc1ecc81465"
+  }
  },
  "moment 2: a latecomer in the night's room hears how late they are": {
   "calls": [
-   "-- not ported --"
+   "POST https://discord.com/api/v10/channels/gn/messages 22c97390fd1a",
+   "POST https://discord.com/api/v10/channels/gn/messages fdd0a1dded01",
+   "GET https://discord.com/api/v10/channels/r1 -",
+   "POST https://discord.com/api/v10/channels/gn/messages b73364c16e0f"
   ],
-  "db": {}
+  "db": {
+   "game_nights": "1:d71b01fcd6c2",
+   "night_attendance": "3:98529f24e3d4",
+   "roast_bags": "2:740c73ecc429",
+   "rooms": "1:d1c4eb9f8537",
+   "voice_clips": "1:01bab6919884"
+  }
  },
  "moment 3: the Lobby question is asked aloud; on auto-move the bot stays silent": {
   "calls": [
@@ -234,10 +251,12 @@
   }
  },
  "a night begun on the spot (⚡ Now) with no grace saved: arriving 2 min in is no latecomer (27 Nov)": {
-  "calls": [
-   "-- not ported --"
-  ],
-  "db": {}
+  "calls": [],
+  "db": {
+   "game_nights": "1:9cee7ffc15df",
+   "night_attendance": "1:c606425ebffc",
+   "rooms": "1:3dc615550c10"
+  }
  },
  "🔊 every spoken line is written in #game-night as it starts (no mentions); a visit nobody hears writes nothing (29 Nov)": {
   "calls": [

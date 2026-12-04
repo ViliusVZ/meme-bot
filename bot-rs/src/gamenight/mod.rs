@@ -411,7 +411,7 @@ pub fn services(app: &mut laravel::container::Registrar) {
             roasts: Arc::new(wired::WiredRoasts(app.resolve::<crate::roasts::Roasts>().await?)),
             snoozes: Arc::new(wired::WiredSnoozes(app.resolve::<crate::snooze::Snoozes>().await?)),
             spontaneous: Arc::new(ports::Silent),
-            bot_voice: Arc::new(ports::Silent),
+            bot_voice: crate::botvoice::night_port(), // WP8
             hooks: Arc::new(seams::NoHooks),
         };
         Ok(GameNight::new(config, clock, discord, alerts, presence, ports))

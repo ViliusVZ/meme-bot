@@ -923,6 +923,26 @@ impl Moments for LazyMoments {
     }
 }
 
+/// Game night's voice port (`gamenight::ports::BotVoice`, WP5): moments 1 and 2, through
+/// [`LazyMoments`] (game night is built with the job runner at startup).
+#[async_trait]
+impl crate::gamenight::ports::BotVoice for LazyMoments {
+    async fn night_started(&self, day: &str, room: &str, game: &str) -> crate::gamenight::Result<()> {
+        Moments::night_started(self, day, room, game).await;
+        Ok(())
+    }
+    async fn latecomer(&self, room: &str, user: &str, mins: i64) -> crate::gamenight::Result<()> {
+        Moments::latecomer(self, room, user, mins).await;
+        Ok(())
+    }
+}
+
+/// What game night's [`Ports`](crate::gamenight::ports::Ports) speak through (its one-line WP8 seam).
+#[must_use]
+pub fn night_port() -> Arc<dyn crate::gamenight::ports::BotVoice> {
+    Arc::new(LazyMoments)
+}
+
 /// Downtime's [`Aloud`](crate::downtime::Aloud), looking the voice up when it speaks (downtime is
 /// built with the job runner at startup; the voice isn't needed until then).
 struct LazyAloud;

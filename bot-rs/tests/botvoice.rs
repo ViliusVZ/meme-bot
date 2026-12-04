@@ -17,7 +17,9 @@ use app::clips::Clips;
 use app::clock::{Clock, parse_ms};
 use app::gateway::VoiceLinkHooks;
 use app::leadership::Speech;
-use app::lines::{self, EARLY, EARLY_PERSONAL, LATE, LATE_PERSONAL, LOBBY, START, Span, Values};
+use app::lines::{self, EARLY, EARLY_PERSONAL, LATE, LOBBY, START, Span, Values};
+use app::gamenight::GameNight;
+use app::late::LateSlips;
 use app::live::Live;
 use app::presence::Presence;
 use app::testing::{ClockMode, Harness, Options, Scenario, Stub, lobby_only, no_voice_state};
@@ -30,8 +32,7 @@ use serde_json::{Value, json};
 
 const T0: &str = "2026-11-13T15:00:00Z"; // Friday 17:00 in Vilnius
 const DAY: &str = "2026-11-13";
-const WP5: &str = "WP5: game night (GameNight.maintain opens the room and calls BotVoice::night_started through botvoice::Moments)";
-const WP6: &str = "WP6: the late watch and spontaneous play (they call BotVoice::latecomer / lobby_asked through botvoice::Moments)";
+const WP6: &str = "WP6: spontaneous play (its Lobby question calls BotVoice::lobby_asked through botvoice::Moments)";
 
 fn t0() -> i64 {
     parse_ms(T0)
@@ -637,37 +638,49 @@ fn botvoice() {
         .await;
 
         // ---------------------------------------------------------------- the moments, from where they happen
-        // the moments as WP5 and WP6 will call them (botvoice::Moments), run directly here
-        h.stand_in("moment 1: a night's start with nobody in the room waits for two of us (after the ping)", WP5, async |s| {
+        // moments 1 and 2 through game night (WP5's port); moment 3 run directly until WP6's Lobby question
+        h.scenario("moment 1: a night's start with nobody in the room waits for two of us (after the ping)", async |s| {
             let fx = start(s).await;
+            let t = t0_sec();
+            let start_at = t - 5;
+            db::query!("INSERT INTO games (name, emoji, added_at) VALUES ('R.E.P.O.', '📦', 'x')").insert().await?;
+            db::query!("INSERT INTO game_nights (day, stage, game, start_at, message_id) VALUES ({DAY}, 'set', 'R.E.P.O.', {start_at}, 'card')").insert().await?;
             in_voice(s, &[("a", "elsewhere")]).await;
             speaking(s, async || {
-                voice(s).await.night_started(DAY, "r1", "R.E.P.O.").await;
-                real(50).await;
+                s.service::<GameNight>().await.maintain().await.expect("maintain"); // the start the timer missed
+                until(|| logged(s, "waits for two of us"), "the wait").await;
             })
             .await;
-            assert_eq!(count_rows("roast_bags").await?, 0); // waiting: no line drawn, nothing played to an empty room
+            let room: String = db::query!("SELECT channel_id FROM rooms").select_one().await?.expect("the night's room").try_get("channel_id")?;
+            let ping = s.calls().iter().any(|c| c.method == "POST" && c.path == "/channels/gn/messages" && c.body.as_ref().is_some_and(|b| b.to_string().contains("starts now")));
+            assert!(ping);
+            assert!(logged(s, &format!("voice: night start {DAY} waits for two of us in {room}")));
+            assert!(!logged(s, &format!("voice: queued night start {DAY}"))); // nothing played to an empty room
             assert_eq!(fx.fake.count("join"), 0);
             Ok(())
         })
         .await;
-        h.stand_in("moment 2: a latecomer in the night's room hears how late they are", WP6, async |s| {
+        h.scenario("moment 2: a latecomer in the night's room hears how late they are", async |s| {
             let fx = start(s).await;
+            let t = t0_sec();
+            let (start_at, created) = (t - 12 * 60 - 30, t - 12 * 60);
+            db::query!("INSERT INTO game_nights (day, stage, game, start_at, reminded, message_id) VALUES ({DAY}, 'set', 'R.E.P.O.', {start_at}, true, 'card')").insert().await?;
+            db::query!("INSERT INTO rooms (channel_id, game, day, created_at) VALUES ('r1', 'R.E.P.O.', {DAY}, {created})").insert().await?;
             in_voice(s, &[("a", "r1")]).await;
             speaking(s, async || {
-                let v = voice(s).await;
-                v.latecomer("r1", "a", 12).await;
+                let late = s.service::<LateSlips>().await;
+                let done = late.watch().await.expect("the watch");
+                assert_eq!(done.get("arrived"), Some(&json!(["a"])), "{done:?}");
                 joined(s, &fx, 1).await;
                 s.advance(Duration::from_secs(30)).await;
-                v.latecomer("r1", "a", 0).await; // under a minute: nothing
+                assert!(late.watch().await.expect("the watch").is_empty()); // once
                 real(100).await;
             })
             .await;
             assert_eq!(fx.fake.count("join"), 1);
             let said = fx.fake.details("play");
-            let f = lines::family(LATE, LATE_PERSONAL, "a");
             let late = Values { who: Some("a"), mins: Some(12), ..Values::default() };
-            assert!(f.all.iter().any(|l| spoken(&lines::fill(l, &late)) == said));
+            assert!(LATE.iter().any(|l| spoken(&lines::fill(l, &late)) == said));
             Ok(())
         })
         .await;
@@ -937,7 +950,20 @@ fn botvoice() {
         })
         .await;
 
-        h.not_ported("a night begun on the spot (⚡ Now) with no grace saved: arriving 2 min in is no latecomer (27 Nov)", WP6);
+        h.scenario("a night begun on the spot (⚡ Now) with no grace saved: arriving 2 min in is no latecomer (27 Nov)", async |s| {
+            let fx = start(s).await;
+            let t = t0_sec() - 140;
+            // locked and started the same second (as production's 19:00:39 night), no gn:grace row (started on an older copy)
+            db::query!("INSERT INTO game_nights (day, stage, game, start_at, stage_at, reminded, message_id) VALUES ({DAY}, 'set', 'R.E.P.O.', {t}, {t}, true, 'card')").insert().await?;
+            db::query!("INSERT INTO rooms (channel_id, game, day, created_at) VALUES ('r1', 'R.E.P.O.', {DAY}, {t})").insert().await?;
+            in_voice(s, &[("a", "r1")]).await;
+            let done = s.service::<LateSlips>().await.watch().await.expect("the watch");
+            assert_eq!(done.get("arrived"), Some(&json!(["a"])), "{done:?}");
+            real(100).await;
+            assert_eq!(fx.fake.count("join"), 0); // nobody spoken to
+            Ok(())
+        })
+        .await;
 
         h.scenario("🔊 every spoken line is written in #game-night as it starts (no mentions); a visit nobody hears writes nothing (29 Nov)", async |s| {
             let fx = start(s).await;
