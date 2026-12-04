@@ -55,7 +55,22 @@ jobs:
         with:
           workspaces: bot-rs
       - run: cargo clippy --locked --all-targets -- -D warnings
-      - run: cargo test --locked
+      # the harness writes what it really ran to target/parity (the cache may bring old files back)
+      - run: rm -rf target/parity && cargo test --locked
+      # the parity scoreboard (bot-rs/PARITY.md): into the run's summary and an artifact
+      - name: Parity scoreboard
+        if: always()
+        run: |
+          python3 scripts/parity.py --commit "${GITHUB_SHA::7}" > parity.md || true
+          cat parity.md >> "$GITHUB_STEP_SUMMARY"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: parity
+          path: |
+            bot-rs/parity.md
+            bot-rs/target/parity/
+          retention-days: 30
 
   image:
     runs-on: ubuntu-latest

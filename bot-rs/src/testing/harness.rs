@@ -335,6 +335,12 @@ impl Harness {
         self.outcomes.push((key, Outcome::NotPorted { why: why.to_owned() }));
     }
 
+    fn skip_stood_in(&mut self, name: &str, why: &str) {
+        let key = self.key(name);
+        self.recordings.push((key.clone(), Recording { calls: vec!["-- not ported --".into()], db: BTreeMap::new() }));
+        self.outcomes.push((key, Outcome::StandIn { why: why.to_owned() }));
+    }
+
     /// A Node scenario that isn't replayed yet, but whose database writes the later scenarios
     /// depend on: `effect` writes them directly (SQL through the scenario's app), and the scenario
     /// is listed as not ported.
@@ -343,7 +349,7 @@ impl Harness {
         self.before_each().await;
         let s = Scenario { name: name.to_owned(), app: app.clone(), fake: self.fake.clone(), clock, logs: self.logs.clone(), config, race: std::sync::Mutex::new(None) };
         app.scope(async || effect(&s).await).await.unwrap_or_else(|e| panic!("stand-in for {name}: {e:?}"));
-        self.skip(name, &format!("{why}; its database writes are stood in"));
+        self.skip_stood_in(name, &format!("{why}; its database writes are stood in"));
     }
 
     async fn record(&self, s: &Scenario) -> Recording {
@@ -386,6 +392,7 @@ impl Harness {
                 outcomes.push((name.clone(), Outcome::NotPorted { why: "not listed in the Rust file".into() }));
             }
         }
+        compare::write_outcomes(&self.file, &outcomes);
         compare::report(&self.file, &outcomes)
     }
 }

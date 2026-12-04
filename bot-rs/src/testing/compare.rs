@@ -87,6 +87,8 @@ pub enum Outcome {
     Unknown,
     /// Not ported yet: by whom or why.
     NotPorted { why: String },
+    /// Not replayed; its database writes are written directly so later scenarios can run.
+    StandIn { why: String },
     /// Ported; its test failed before the recording.
     Failed { error: String },
 }
@@ -96,7 +98,7 @@ pub enum Outcome {
 pub fn report(file: &str, outcomes: &[(String, Outcome)]) -> (String, bool) {
     let mut ok = true;
     let mut text = String::new();
-    let (mut same, mut declared, mut not_ported) = (0, 0, 0);
+    let (mut same, mut declared, mut not_ported, mut stand_ins) = (0, 0, 0, 0);
     for (name, outcome) in outcomes {
         match outcome {
             Outcome::Same => same += 1,
@@ -107,6 +109,10 @@ pub fn report(file: &str, outcomes: &[(String, Outcome)]) -> (String, bool) {
             Outcome::NotPorted { why } => {
                 not_ported += 1;
                 text.push_str(&format!("  not ported: {name} ({why})\n"));
+            }
+            Outcome::StandIn { why } => {
+                stand_ins += 1;
+                text.push_str(&format!("  stand-in: {name} ({why})\n"));
             }
             Outcome::Different { node, rust } => {
                 ok = false;
@@ -122,7 +128,7 @@ pub fn report(file: &str, outcomes: &[(String, Outcome)]) -> (String, bool) {
             }
         }
     }
-    let head = format!("{file}: {same} same, {declared} declared, {not_ported} not ported, of {} Node scenarios\n", outcomes.len());
+    let head = format!("{file}: {same} same, {declared} declared, {not_ported} not ported, {stand_ins} stand-ins, of {} Node scenarios\n", outcomes.len());
     (head + &text, ok)
 }
 
@@ -142,6 +148,29 @@ fn diff(node: &Recording, rust: &Recording) -> String {
         out.push_str(&format!("    db node: {:?}\n    db rust: {:?}\n", node.db, rust.db));
     }
     out
+}
+
+/// What the harness really ran for `file`, for the parity scoreboard (`scripts/parity.py`):
+/// `target/parity/<file>`, one entry per Node or Rust scenario with its outcome and reason.
+pub fn write_outcomes(file: &str, outcomes: &[(String, Outcome)]) {
+    let rows: Vec<serde_json::Value> = outcomes
+        .iter()
+        .map(|(name, o)| {
+            let (kind, why) = match o {
+                Outcome::Same => ("same", String::new()),
+                Outcome::Declared { reason } => ("declared", reason.clone()),
+                Outcome::Different { .. } => ("different", String::new()),
+                Outcome::Unknown => ("unknown", String::new()),
+                Outcome::NotPorted { why } => ("not ported", why.clone()),
+                Outcome::StandIn { why } => ("stand-in", why.clone()),
+                Outcome::Failed { error } => ("failed", error.clone()),
+            };
+            serde_json::json!({ "scenario": name, "outcome": kind, "why": why })
+        })
+        .collect();
+    let dir = root().join("target/parity");
+    let _ = std::fs::create_dir_all(&dir);
+    let _ = std::fs::write(dir.join(file), serde_json::to_string_pretty(&rows).unwrap_or_default());
 }
 
 /// The path of a file under the crate (for messages).
