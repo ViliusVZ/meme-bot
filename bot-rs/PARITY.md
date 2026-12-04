@@ -102,9 +102,9 @@ voice states through `/admin/discord`: nothing below runs until WP3 brings that 
 | `soak_watch.py` | WP2 | `/health`, docker stats, the journal | **ran** 4 Dec (see results) |
 | `qa_drills.py` | WP2; WP3 (guard); WP5 for `all-connections` (`tick`), `handover`, `stop-*`, `restart-loop` (`plan`, `reset`, `tick`) | `/health`, `/admin/gamenight`, SQL, deploy-app | **lock-lost passed** 4 Dec (guard by hand); the rest wait for WP3 + WP5 |
 | `qa_soak_force.py` | WP2, WP3 (`/admin/recap`, guard), WP5 (`plan reset tick`) | `/health`, `/admin/recap`, `/admin/gamenight` | waits for WP5 |
-| `qa_stats.py` | WP4 (`stats`) | `/admin/gamenight stats` with stand-ins | waits for WP4 |
-| `qa_rooms.py` | WP3 (guard), WP4 (`room rooms`) | `/admin/gamenight` | waits for WP4 |
-| `qa_timing.py` | WP3, WP4 (`room rooms`), WP5 (`plan reset vote`) | `/admin/gamenight` | waits for WP5 |
+| `qa_stats.py` | WP4 (`stats`) | `/admin/gamenight stats` with stand-ins | **passed** 4 Dec (17/17) |
+| `qa_rooms.py` | WP3 (guard), WP4 (`room rooms`) | `/admin/gamenight` | **passed** 4 Dec (10/10) |
+| `qa_timing.py` | WP3, WP4 (`room rooms`), WP5 (`plan reset vote`) | `/admin/gamenight` | WP4's part is in; waits for WP5's `plan reset vote` (no WP5 admin actions yet) |
 | `qa_all.py` | WP3 (polls: `poll-render poll-vote`), WP4 (`room rooms`), WP5 (`plan vote copy late reset tick`) | `/admin/gamenight` | waits for WP5 |
 | `qa_maybe_matrix.py` | WP3, WP5 (`plan vote copy reset tick`) | `/admin/gamenight`, reads cards back | waits for WP5 |
 | `qa_slowpoke.py` | WP3, WP5 (`plan vote`) | `/admin/discord`, `/admin/gamenight` | waits for WP5 |
@@ -127,6 +127,7 @@ Not covered by any script, checked by hand on the test bot: `/admin/voicedrill` 
 
 | Date (UTC) | Trunk | Script | Result | Notes |
 |---|---|---|---|---|
+| 2026-12-04 17:55 | 78ce806 | `qa_stats.py`, `qa_rooms.py` | 17 passed + 10 passed, 0 failed | WP4's admin actions (d880505). `require_idle()` passed; host-watch paused for the run. `qa_timing.py` not run: its rooms part is preceded by `plan`/`reset`/`vote` (WP5). |
 | 2026-12-04 17:25 | 401a14c | WP3 checks (`qa_all.py`'s poll section, `require_idle()`, `/admin/discord`, auth, `tap`, `tick`, `/admin/refresh-memes`) | 17 passed, 0 failed | `require_idle()` now runs through `/admin/discord`. Redraw: 27 memes, none failed; before the admin routes lost the framework's 30 s limit (4549c31) it answered 503. `tick` ran all 17 jobs, no errors. |
 | 2026-12-04 16:05 | 48251e2 | `qa_drills.py lock-lost` | 4 passed, 0 failed | stepped down → took over in 3 s. `require_idle()` replaced by a manual check (`/health` not busy, gateway voice snapshot 0 in voice) because `/admin/discord` isn't there yet. Production's connections (2, same pids) and its leader-lock pid were unchanged before and after. |
 | 2026-12-04 16:00 | 48251e2 | `qa_drills.py all-connections` | terminated the test bot's backends; stopped at `/admin/gamenight tick` (404) | production unchanged, as above. Rerun with WP5. |
