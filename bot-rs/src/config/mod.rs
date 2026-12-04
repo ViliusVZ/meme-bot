@@ -7,6 +7,7 @@
 //! are split on commas and trimmed.
 
 mod database;
+pub use database::session_settings;
 
 use std::future::Future;
 
@@ -234,8 +235,12 @@ pub fn js_number(text: &str) -> f64 {
     if valid { t.parse().unwrap_or(f64::NAN) } else { f64::NAN }
 }
 
-/// Every variable `config.ts` reads, as the framework hands it over.
-#[derive(Clone, Debug, Section)]
+/// Every variable `config.ts` reads (§3.3).
+pub const VARIABLES: [&str; 36] = ["DATABASE_URL", "PORT", "DISCORD_TOKEN", "DISCORD_PUBLIC_KEY", "DISCORD_APP_ID", "INGEST_SECRET", "ADMIN_SECRET", "GUILD_ID", "CHANNEL_ID", "SUBREDDIT", "POST_HOUR_UTC", "GAME_CHANNEL_ID", "PLAYERS", "GHOST_CALLS", "TIMEZONE", "GAME_POLL_HOUR", "GAME_POLL_HOUR_WEEKEND", "LOBBY_CHANNEL_ID", "VOICE_CATEGORY_ID", "ALERT_USER_ID", "PRESENCES", "GEMINI_API_KEY", "NEWS_CHANNEL_ID", "NEWS_SUBREDDITS", "NEWS_DAILY_POSTS", "NEWS_AUDIENCE", "NEWS_WRITER_KEY", "NEWS_BACKTEST_POST", "REDDIT_SOURCE", "REDDIT_API_URL", "REDDIT_API_TOKEN", "BOT_VOICE", "JOKE_CHANNEL_ID", "APP_NAME", "REVISION", "OTLP_URL"];
+
+/// Every variable `config.ts` reads, as the framework hands it over. Its Debug names the
+/// variables that are set, never their values (several are secrets).
+#[derive(Clone, Section)]
 pub struct EnvSection {
     #[env("DATABASE_URL")]
     pub database_url: Option<String>,
@@ -355,6 +360,13 @@ impl EnvSection {
             _ => return None,
         };
         v.clone()
+    }
+}
+
+impl std::fmt::Debug for EnvSection {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let set: Vec<&str> = VARIABLES.iter().copied().filter(|name| self.get(name).is_some()).collect();
+        f.debug_struct("EnvSection").field("set", &set).finish()
     }
 }
 

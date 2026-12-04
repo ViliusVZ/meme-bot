@@ -19,6 +19,19 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
     )
     .statement()
     .await?;
+    // a table the old migrator (Drizzle 0.45) left: (id, hash, created_at) only. Upgraded in place
+    // as Drizzle 1.0 does: the new columns, each row named by its hash, its timestamp kept.
+    tx.query("ALTER TABLE drizzle.__drizzle_migrations ADD COLUMN IF NOT EXISTS name text, ADD COLUMN IF NOT EXISTS applied_at timestamp with time zone DEFAULT now()")
+        .statement()
+        .await?;
+    for (name, sql) in crate::db::DRIZZLE {
+        let hash = hex::encode(Sha256::digest(sql.as_bytes()));
+        tx.query("UPDATE drizzle.__drizzle_migrations SET name = $1 WHERE hash = $2 AND name IS NULL")
+            .bind((*name).to_owned())
+            .bind(hash)
+            .update()
+            .await?;
+    }
     for (name, sql) in crate::db::DRIZZLE {
         let hash = hex::encode(Sha256::digest(sql.as_bytes()));
         let applied = tx

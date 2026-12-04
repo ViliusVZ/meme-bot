@@ -49,7 +49,8 @@ pub const DRIZZLE: &[(&str, &str)] = &[
 /// The lock connection failed, the lock timed out (30 s), or a migration failed.
 pub async fn migrate(database_url: &str, migrations: &Migrations) -> laravel::Result<usize> {
     let mut lock = sqlx::PgConnection::connect(database_url).await?;
-    lock.execute("SET statement_timeout = '30s'; SET idle_in_transaction_session_timeout = '60s'").await?;
+    let app_name = laravel::resolve::<crate::config::AppConfig>().await.map_or_else(|_| "meme-bot".to_owned(), |c| c.app_name.clone());
+    lock.execute(sqlx::AssertSqlSafe(crate::config::session_settings(&app_name))).await?;
     sqlx::query("SELECT pg_advisory_lock($1)").bind(MIGRATION_LOCK).execute(&mut lock).await?;
     let migrator = Migrator { connection: laravel::db::default_connection()?, migrations };
     let ran = migrator.migrate(|name| tracing::info!("migrating {name}")).await;

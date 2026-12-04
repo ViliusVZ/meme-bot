@@ -59,6 +59,18 @@ impl From<&laravel::Error> for Problem {
     }
 }
 
+impl From<DiscordError> for Problem {
+    fn from(e: DiscordError) -> Self {
+        Self::from(&e)
+    }
+}
+
+impl From<laravel::Error> for Problem {
+    fn from(e: laravel::Error) -> Self {
+        Self::from(&e)
+    }
+}
+
 /// The DM itself: what broke, where, the error, and how to read the logs.
 #[must_use]
 pub fn alert_message(what: &str, detail: &str, context: &[String], again: &str, app: &str, now_ms: i64) -> String {

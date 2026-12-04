@@ -57,3 +57,90 @@ fn the_copies_hash_as_the_journal_has_them() {
     let ours: Vec<String> = app::db::DRIZZLE.iter().map(|(_, sql)| hex::encode(Sha256::digest(sql.as_bytes()))).collect();
     assert_eq!(ours, journal);
 }
+
+// ---------------------------------------------------------------- bot/test/migrations.test.ts
+// Node points the migrator at a throwaway schema; here each scenario gets a throwaway database.
+
+mod scenarios {
+    use app::testing::db::{FileDb, migrate};
+    use app::testing::{Harness, Options};
+    use sqlx::{Connection, Executor, Row};
+
+    async fn connect(url: &str) -> sqlx::PgConnection {
+        sqlx::PgConnection::connect(url).await.expect("the scenario's database")
+    }
+
+    /// The bot's tables: the framework's own (its migrations journal and the cache) aside.
+    async fn tables(url: &str) -> usize {
+        let mut c = connect(url).await;
+        let rows = sqlx::query("SELECT table_name::text FROM information_schema.tables WHERE table_schema = 'public'").fetch_all(&mut c).await.unwrap();
+        let _ = c.close().await;
+        rows.iter().map(|r| r.get::<String, _>(0)).filter(|t| !FRAMEWORK.contains(&t.as_str())).count()
+    }
+
+    /// The tables the framework's migrator adds next to the bot's (a declared difference: the
+    /// Node bot's database has none of them).
+    const FRAMEWORK: [&str; 3] = ["migrations", "cache", "cache_locks"];
+
+    async fn journal(url: &str) -> Vec<(String, i64)> {
+        let mut c = connect(url).await;
+        let rows = sqlx::query("SELECT name, created_at FROM drizzle.__drizzle_migrations ORDER BY id").fetch_all(&mut c).await.unwrap();
+        let _ = c.close().await;
+        rows.iter().map(|r| (r.get::<Option<String>, _>(0).unwrap_or_default(), r.get::<i64, _>(1))).collect()
+    }
+
+    fn folders() -> Vec<String> {
+        app::db::DRIZZLE.iter().map(|(n, _)| (*n).to_owned()).collect()
+    }
+
+    #[test]
+    fn migrations() {
+        Harness::run("migrations.test.json", Options { db: false, ..Options::default() }, async |h| {
+            h.scenario("two copies starting at once migrate once; a restart applies nothing", async |_| {
+                let db = FileDb::create("migrations_twice").await;
+                tokio::join!(migrate(&db.url), migrate(&db.url));
+                let names: Vec<String> = journal(&db.url).await.into_iter().map(|(n, _)| n).collect();
+                assert_eq!(names, folders());
+                let before = tables(&db.url).await;
+                assert!(before > 15, "{before}");
+                migrate(&db.url).await;
+                assert_eq!(journal(&db.url).await.len(), app::db::DRIZZLE.len());
+                assert_eq!(tables(&db.url).await, before);
+                db.drop().await;
+                Ok(())
+            })
+            .await;
+
+            h.scenario("an old-style migrations table (Drizzle 0.45) is upgraded in place, nothing re-run", async |_| {
+                let db = FileDb::create("migrations_old").await;
+                // what the old migrator left behind: every migration applied, rows of (hash, created_at in ms)
+                let when: [i64; 22] = [
+                    1793794234852, 1793795898445, 1793803964311, 1793805039163, 1793807405421, 1793812533780, 1793886876408, 1793887692644,
+                    1794046586391, 1794241536477, 1794386631426, 1794387985356, 1794398083351, 1794480064000, 1794498328000, 1794552575000,
+                    1794552577000, 1794555976000, 1794571293000, 1794597711000, 1794750190000, 1795120569000,
+                ];
+                assert_eq!(when.len(), app::db::DRIZZLE.len());
+                let mut c = connect(&db.url).await;
+                c.execute("CREATE SCHEMA drizzle; CREATE TABLE drizzle.__drizzle_migrations (id SERIAL PRIMARY KEY, hash text NOT NULL, created_at bigint)").await.unwrap();
+                for ((_, sql), at) in app::db::DRIZZLE.iter().zip(when) {
+                    for statement in sql.split("--> statement-breakpoint").filter(|s| !s.trim().is_empty()) {
+                        c.execute(sqlx::AssertSqlSafe(statement.to_owned())).await.unwrap();
+                    }
+                    use sha2::{Digest, Sha256};
+                    let hash = hex::encode(Sha256::digest(sql.as_bytes()));
+                    sqlx::query("INSERT INTO drizzle.__drizzle_migrations (hash, created_at) VALUES ($1, $2)").bind(hash).bind(at).execute(&mut c).await.unwrap();
+                }
+                let _ = c.close().await;
+                let before = tables(&db.url).await;
+                migrate(&db.url).await; // would fail ("already exists") if it re-ran one
+                let rows = journal(&db.url).await;
+                assert_eq!(rows.iter().map(|(n, _)| n.clone()).collect::<Vec<_>>(), folders());
+                assert_eq!(rows.iter().map(|(_, at)| *at).collect::<Vec<_>>(), when.to_vec()); // the old timestamps stay
+                assert_eq!(tables(&db.url).await, before);
+                db.drop().await;
+                Ok(())
+            })
+            .await;
+        });
+    }
+}
