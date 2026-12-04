@@ -588,12 +588,16 @@ async fn mark_posted(request: RawRequest) -> Response {
     .await
 }
 
+/// Fastify had no time limit on a handler, and these run as long as their work does: a redraw of
+/// every posted meme, a QA run's slow actions, the fetcher's ingest with its daily post (the QA
+/// scripts wait up to 150 s). The framework's default would answer 503 after 30 s.
 pub fn routes(route: &mut Router) {
-    route.post("/ingest", ingest);
-    route.post("/admin/discord", discord_passthrough);
-    route.post("/admin/register", register);
-    route.post("/admin/refresh-memes", refresh_memes);
-    route.post("/admin/recap", recap);
-    route.post("/admin/mark-posted", mark_posted);
-    route.post("/admin/gamenight", gamenight);
+    use laravel::http::middleware::Timeout;
+    route.post("/ingest", ingest).middleware(Timeout::none());
+    route.post("/admin/discord", discord_passthrough).middleware(Timeout::none());
+    route.post("/admin/register", register).middleware(Timeout::none());
+    route.post("/admin/refresh-memes", refresh_memes).middleware(Timeout::none());
+    route.post("/admin/recap", recap).middleware(Timeout::none());
+    route.post("/admin/mark-posted", mark_posted).middleware(Timeout::none());
+    route.post("/admin/gamenight", gamenight).middleware(Timeout::none());
 }
