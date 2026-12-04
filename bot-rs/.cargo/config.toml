@@ -1,0 +1,3 @@
+[build]
+# The PC is also for games: half its 16 cores at most.
+jobs = 8
