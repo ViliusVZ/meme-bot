@@ -150,7 +150,12 @@ the change-set commit, so the next push doesn't deploy Rust again.
   game night in voice is the test.
 - **A real button click.** Every tap path is covered by the harness against Node's recordings,
   and the test bot answers the signed endpoint. But no person has clicked a button on the Rust
-  bot. The first click after the switch is the test (§6).
+  bot. The first click after the switch is the test (§6). Narrowed on 4 Dec (22:57 UTC): Discord
+  re-verified the test bot's interactions endpoint through `PATCH /applications/@me`. A URL that
+  can't answer was refused (`APPLICATION_INTERACTIONS_ENDPOINT_URL_INVALID`), and the Rust endpoint
+  under a new spelling was accepted (then the original was restored). The log shows the two real,
+  Discord-signed `type 1` pings answered at 22:57:51 and 22:57:54. So a real Discord signature
+  passes the Rust check and a bad one is refused; what's left is a person's tap on a component.
 - **The cut-off job's statement.** When a minute job is cut off at 60 s, Node cancels its query;
   Rust drops the job and the statement runs on until it ends. It is bounded by `statement_timeout
   = 30s`, which is set on every pool connection (`config/database.rs`) and is shorter than the
