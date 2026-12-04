@@ -26,7 +26,6 @@ V, K, L = "306836805825593344", "212567787896307713", "747902984003780651"
 P = [V, K, L]
 NAME = {V: "V", K: "K", L: "L"}
 HOLD = {1: 2 * 3600, 2: 3600}
-LABEL = {"yes": "I'm in", "maybe": "Maybe", "no": "Can't"}  # far-future days say "Can't", today "Not today"
 results = {"pass": 0, "fail": 0}
 failures = []
 
@@ -59,9 +58,13 @@ def at_deadline(v):
     return {p: ("ghost" if not v.get(p) else "no") for p in P if not v.get(p) or v[p] == "no"}
 
 
-def panel(mine, final, label):
-    opts = [o for o in ("yes", "maybe", "no") if not (final and o == "maybe")]
-    return [f"Change to {label[o]}" for o in opts if o != mine] if mine else [label[o] for o in opts]
+# fb6fc6b ("One tap answers the card"): your private copy offers the card's own answer row, yours
+# coloured, with no Maybe on the final call; it no longer lists "Change to …" switches
+ASK = ("Yes, any time", "Maybe", "No")
+
+
+def panel(final):
+    return [a for a in ASK if not (final and a == "Maybe")]
 
 
 def show(v):
@@ -124,7 +127,7 @@ def start(day, v1):
             vote(day, p, v1[p])
 
 
-def check(day, v, rnd, tag, held=None, label=LABEL):
+def check(day, v, rnd, tag, held=None):
     """Everything visible after answers `v` in round `rnd`: the stored night, the card on Discord, every private panel, the ping."""
     n = night(day)
     out = decide(v, rnd)
@@ -157,8 +160,8 @@ def check(day, v, rnd, tag, held=None, label=LABEL):
         ok(marks and "Vote by" in card and ("[Maybe]" in card) != final and (("Final call!" in card) == final), f"{tag}: the card shows answers, the deadline{' and no Maybe' if final else ''}")
     for p in P:
         copy = admin("/admin/gamenight", {"action": "copy", "day": day, "user": p})
-        got = [b for b in buttons(copy)]
-        ok(got == panel(v.get(p), rnd == 3 and out[0] == "waiting", label), f"{tag}: {NAME[p]}'s private panel {got}")
+        got = [b for b in buttons(copy) if b in ASK]
+        ok(got == panel(rnd == 3 and out[0] == "waiting"), f"{tag}: {NAME[p]}'s private panel {got}")
     return n
 
 
@@ -207,7 +210,6 @@ def each(pairs, fn):
 require_idle()
 t0 = time.time()
 TODAY = time.strftime("%Y-%m-%d", time.gmtime(time.time() + 2 * 3600))  # Vilnius (EET in winter)
-TODAY_LABEL = {**LABEL, "no": "Not today"}
 SUBSETS = [[p for i, p in enumerate(P) if m & (1 << i)] for m in range(1, 8)]
 ALL3 = ("yes", "maybe", "no")
 existing = night(TODAY)
@@ -246,7 +248,7 @@ def deadline_case(tag, v1, rounds, window):
             else:
                 v[p] = a
     missing = [p for p in P if not v.get(p)]
-    check(TODAY, v, rnd, f"{tag} r{rnd}", label=TODAY_LABEL)
+    check(TODAY, v, rnd, f"{tag} r{rnd}")
     shift_open(window - 29 * 60)  # 29 min left
     n = night(TODAY)
     nudge = message(n["nudge_id"]).get("content", "") if n["nudge_id"] else ""

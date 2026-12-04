@@ -17,6 +17,7 @@ from qa_guard import TEST_DAYS, Snapshot, quiet_window, require_idle, vilnius
 sys.stdout.reconfigure(encoding="utf-8")
 V, K, L = "306836805825593344", "212567787896307713", "747902984003780651"
 CH = GAME_CHANNEL
+ASK = ("Yes, any time", "Maybe", "No")  # the card's answer row (fb6fc6b)
 results = {"pass": 0, "fail": 0}
 
 
@@ -128,7 +129,8 @@ gn(D2, V, "yes")
 r = gn(D2, K, "no")
 copy = admin("/admin/gamenight", {"action": "copy", "day": D2, "user": K})
 copy_btns = [b for row in copy["components"][0]["components"] if row.get("type") == 1 for b in row["components"]]
-ok(copy["flags"] & 64 and [b["label"] for b in copy_btns] == ["Change to I'm in", "Change to Maybe"], "the voter's private panel says their answer and offers only the switches")
+# (fb6fc6b, "One tap answers the card": your copy offers the card's own answers, yours coloured)
+ok(copy["flags"] & 64 and [b["label"] for b in copy_btns if b.get("label") in ASK] == list(ASK), "the voter's private panel offers the card's answers")
 txt = card_text(D2)
 ok("❌" not in txt and "✅ <@" not in txt and f"🗳️ <@{K}>" in txt and f"⏳ <@{L}>" in txt, "the card shows who answered, not what")
 gn(D2, L, "yes")
