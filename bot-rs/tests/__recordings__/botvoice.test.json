@@ -139,9 +139,25 @@
  },
  "moment 3: the Lobby question is asked aloud; on auto-move the bot stays silent": {
   "calls": [
-   "-- not ported --"
+   "POST https://discord.com/api/v10/channels/gn/messages 1fac7ec9ae1a",
+   "GET https://discord.com/api/v10/channels/lobby -",
+   "POST https://discord.com/api/v10/channels/gn/messages 1882b7f119e4",
+   "POST https://discord.com/api/v10/guilds/guild/channels 74dcece1dff3",
+   "GET https://discord.com/api/v10/guilds/guild/channels -",
+   "PATCH https://discord.com/api/v10/guilds/guild/channels 75b550774948",
+   "PATCH https://discord.com/api/v10/guilds/guild/members/a 1f2634ed7384",
+   "PATCH https://discord.com/api/v10/guilds/guild/members/b 1f2634ed7384",
+   "POST https://discord.com/api/v10/channels/70003/messages 6bfc99582b2c"
   ],
-  "db": {}
+  "db": {
+   "fleeting": "1:40875a9cd361",
+   "games": "1:97abecacab69",
+   "lobby_prompts": "1:6844738cbafd",
+   "roast_bags": "3:803ebe886f5d",
+   "rooms": "1:e2315708ec00",
+   "voice_clips": "2:1a48dbd04c23",
+   "voice_segments": "2:49f635f6f932"
+  }
  },
  "moment 4: alone before a locked-in night, for a random 4 to 9 minutes: a beep, then one line, for them": {
   "calls": [
