@@ -75,6 +75,13 @@ def show(lines, pattern=("leader:", "gateway:", "SIGTERM", "shutting", "started 
             print("     " + l[-200:], flush=True)
 
 
+# The test bot's own backends, and nothing else's: pg_locks and pg_stat_activity span every database on
+# the server, and production holds the same advisory lock (4242002) in meme_bot. Both bots name their
+# connections after the container (APP_NAME = meme-bot-dev-blue / -green).
+assert DATABASE == "meme_bot_dev", "drills terminate the test bot's connections only"
+TEST_BOT = f"a.datname = '{DATABASE}' AND a.application_name LIKE '{APP}-%'"
+
+
 def psql(q):
     """SQL as the database's superuser (to terminate the bot's backends), inside the postgres container as sql.py does."""
     return subprocess.run(["ssh", "vps", f"docker exec -i postgres psql -U postgres -d {DATABASE} -At"], input=q, capture_output=True, text=True).stdout
@@ -85,7 +92,10 @@ def psql(q):
 def lock_lost():
     print("▶ the leader loses its database connection", flush=True)
     since = utc()
-    killed = psql("SELECT pg_terminate_backend(l.pid) FROM pg_locks l WHERE l.locktype = 'advisory' AND l.objid = 4242002 AND l.granted")
+    killed = psql(
+        "SELECT pg_terminate_backend(l.pid) FROM pg_locks l JOIN pg_stat_activity a ON a.pid = l.pid "
+        f"WHERE l.locktype = 'advisory' AND l.objid = 4242002 AND l.granted AND {TEST_BOT}"
+    )
     ok("t" in killed, "the lock's backend was terminated")
     t0 = time.time()
     ok(until(lambda: any("stepped down" in l for l in logs(since)), 30), "leader: stepped down")
@@ -98,7 +108,7 @@ def all_connections():
     print("▶ every database connection drops", flush=True)
     since = utc()
     before = health().get("uptime", 0)
-    psql(f"SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE application_name LIKE '{APP}%' OR application_name LIKE 'meme-bot%' AND datname = '{DATABASE}'")
+    psql(f"SELECT pg_terminate_backend(a.pid) FROM pg_stat_activity a WHERE {TEST_BOT}")
     ok(until(lambda: health().get("ok"), 30), "/health is ok again within seconds")
     ok(health().get("uptime", 0) >= before, "no process restart")
     t = admin("/admin/gamenight", {"action": "tick"})
