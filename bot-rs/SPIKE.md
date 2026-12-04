@@ -5,7 +5,7 @@ Status: **in progress**. Items are filled in as they finish.
 | # | Item | Verdict | Evidence | Notes |
 |---|------|---------|----------|-------|
 | 1 | Skeleton + `/health` | works | `cd bot-rs && ./lowprio.cmd cargo test --test health`; `cargo run --release` then `curl localhost:8000/health` | see numbers below |
-| 2 | Postgres ORM on existing schema | pending | | |
+| 2 | Postgres ORM on existing schema | works with caveats | `bot-rs migrate --force` then `bot-rs spike:db` (against a copy of the dev schema) | adoption migration, jsonb struct, bigint, text/citext keys, upsert, transactions all run; citext needs a `::citext` cast (case-sensitive otherwise); multi-statement SQL needs `.unprepared()` |
 | 3 | Long-lived work, minute job, queues, shutdown | pending | | |
 | 4 | Discord gateway + REST + button | pending | | |
 | 5 | Voice | pending | | |
