@@ -802,8 +802,7 @@ fn paths() {
             Ok(())
         })
         .await;
-        // the merge is WP6's (`Spontaneous::absorb`, silent until then): the start itself, and what it writes, here
-        h.stand_in("a start whose unplanned session can't be merged still happens", "WP6: spontaneous play (the merge)", async |s| {
+        h.scenario("a start whose unplanned session can't be merged still happens", async |s| {
             let start = now(s).await - 60;
             db::query!("INSERT INTO game_nights (day, stage, game, start_at, message_id, reminded) VALUES ({DAY}, 'set', 'R.E.P.O.', {start}, 'card', false)").insert().await?;
             sql("CREATE OR REPLACE FUNCTION qa_fail() RETURNS trigger AS $$ BEGIN RAISE EXCEPTION 'sessions are down'; END $$ LANGUAGE plpgsql").await?;
@@ -814,6 +813,7 @@ fn paths() {
             sql("DROP TRIGGER qa_fail ON sessions").await?;
             assert_eq!(done?.get("reminded"), Some(&json!(DAY)));
             assert!(night(DAY).await?.reminded);
+            assert!(said.contains("merging the unplanned session into the night failed"), "{said}");
             assert!(!said.contains("the start ping failed"), "{said}");
             Ok(())
         })

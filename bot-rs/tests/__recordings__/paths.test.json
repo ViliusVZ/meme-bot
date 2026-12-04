@@ -466,9 +466,18 @@
  },
  "a start whose unplanned session can't be merged still happens": {
   "calls": [
-   "-- not ported --"
+   "POST https://discord.com/api/v10/guilds/guild/channels 8775bc2c40f3",
+   "GET https://discord.com/api/v10/guilds/guild/channels -",
+   "PATCH https://discord.com/api/v10/guilds/guild/channels aeb0385dc301",
+   "POST https://discord.com/api/v10/channels/gn/messages 16c1c8fad2c9",
+   "PATCH https://discord.com/api/v10/channels/gn/messages/card 1ab8f6e604ab"
   ],
-  "db": {}
+  "db": {
+   "game_nights": "1:de3146d5e8ef",
+   "games": "8:1134d6e24e08",
+   "rooms": "1:97ffae361dcd",
+   "settings": "2:8aed822f752d"
+  }
  },
  "late: someone who arrived and wandered back to the Lobby is left there": {
   "calls": [],

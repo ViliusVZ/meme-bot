@@ -17,6 +17,9 @@ use gamenight_support::{act_on, gn};
 const DAY: &str = "2026-11-06";
 
 /// A Vilnius wall time that day, as unix seconds.
+/// Discord's "suppress notifications" message flag.
+const SILENT: u64 = 4096;
+
 fn at(local: &str) -> i64 {
     app::clock::parse_ms(&format!("{DAY}T{local}+02:00")) / 1000
 }
@@ -119,15 +122,15 @@ fn playnow() {
         })
         .await;
 
-        // the room's "brought you over" note is WP6's (`Spontaneous::note`, silent until then): the
-        // scenario is theirs; the fleeting row its note leaves (this file doesn't empty `fleeting`)
-        // is stood in
-        h.stand_in("everyone on ⚡ Now and all in voice: one silent line", "WP6: spontaneous play (the pulled-in note)", async |s| {
-            let clock = s.service::<app::clock::Clock>().await;
-            // its start on the spot: ten minutes' grace
-            app::settings::put(&clock, &format!("gn:grace:{DAY}"), &json!({ "until": clock.now_sec() + 600 })).await?;
-            let delete_at = clock.now_sec() + 2 * 60;
-            db::query!("INSERT INTO fleeting (message_id, channel_id, delete_at) VALUES ('5009', '5002', {delete_at})").insert().await?;
+        h.scenario("everyone on ⚡ Now and all in voice: one silent line", async |s| {
+            time_stage(DAY).await?;
+            voice(s, &[("a", "lobby"), ("b", "lobby"), ("c", "lobby")]).await;
+            for u in ["a", "b", "c"] {
+                act(s, u, "soon", Some("0")).await?;
+            }
+            let room = room_id().await?;
+            let got: Vec<(Value, u64, Value)> = gn_posts(s).iter().map(|c| { let b = body(c); (b["content"].clone(), b["flags"].as_u64().unwrap_or(0) & SILENT, b["allowed_mentions"].clone()) }).collect();
+            assert_eq!(got, vec![(json!(format!("📦 Everyone's here, so **R.E.P.O.** is on → <#{room}>")), SILENT, json!({ "parse": [] }))]);
             Ok(())
         })
         .await;
