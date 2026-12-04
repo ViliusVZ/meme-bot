@@ -443,7 +443,7 @@ fn calls() {
             s.set_time("2026-11-06T22:01:00Z").await; // 00:01 local, Saturday
             tick(s).await?;
             assert_eq!(series().await?.and_then(|v| str_of(&v, "done")).as_deref(), Some("midnight"));
-            let edit = s.calls().into_iter().filter(|c| c.method == "PATCH").last().expect("an edit");
+            let edit = s.calls().into_iter().rfind(|c| c.method == "PATCH").expect("an edit");
             assert_eq!(edit.body, Some(json!({ "content": "📞 1 missed call. Game night is over for today.", "components": [], "allowed_mentions": { "parse": [] } })));
             s.set_time("2026-11-06T23:00:00Z").await;
             tick(s).await?;

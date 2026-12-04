@@ -164,7 +164,7 @@ fn deleted(s: &Scenario, prefix: &str) -> usize {
 }
 
 fn last_gn_edit(s: &Scenario) -> String {
-    s.calls().into_iter().filter(|c| c.method == "PATCH" && c.path.starts_with("/channels/gn/messages/")).next_back().map(|c| body(&c)["content"].as_str().unwrap_or("").to_owned()).unwrap_or_default()
+    s.calls().into_iter().rfind(|c| c.method == "PATCH" && c.path.starts_with("/channels/gn/messages/")).map(|c| body(&c)["content"].as_str().unwrap_or("").to_owned()).unwrap_or_default()
 }
 
 async fn tap(s: &Scenario, custom_id: &str, user: &str, channel: &str) -> laravel::Result<Value> {
