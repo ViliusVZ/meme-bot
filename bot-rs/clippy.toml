@@ -1,0 +1,2 @@
+# DiscordError carries the Node error fields (method, path, status, code, message, tree, text).
+large-error-threshold = 256

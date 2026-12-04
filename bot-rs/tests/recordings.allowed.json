@@ -1,0 +1,4 @@
+{
+ "_about": "Declared differences from the Node recordings (PLAN 'Done means'): { \"<file>.test.json\": { \"<scenario>\": \"reason\" } }. Every entry needs its reason.",
+ "_example.test.json": {}
+}

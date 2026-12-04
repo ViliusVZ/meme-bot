@@ -1,12 +1,25 @@
+//! Port of `runtime.ts` (the service graph) and the registration half of `app.ts`. Each package
+//! adds its services, ticks and routes here, one line each, in its own section.
+//!
+//! Every service is built from the container, so a test can swap any of them before first use
+//! (`testing::Harness` swaps the clock, the random source and the outbound transport).
+
 use std::sync::Arc;
 
 use laravel::Application;
 use laravel::foundation::ApplicationBuilder;
-use laravel::prelude::*;
 
-use crate::discord::api::{DiscordApi, Twilight};
-use crate::discord::voice::Voice;
-use crate::discord::{DiscordConfig, gateway, interactions};
+use crate::alerts::Alerts;
+use crate::background::Background;
+use crate::channels::Channels;
+use crate::clock::Clock;
+use crate::config::{AppConfig, EnvSection};
+use crate::discord::DiscordApi;
+use crate::discord::rest::Rest;
+use crate::lifecycle::Lifecycle;
+use crate::metrics::Metrics;
+use crate::outbound::{Live, Outbound};
+use crate::rng::Rng;
 use crate::routes;
 
 laravel::db::migrations!(fn migrations = "database/migrations");
@@ -15,32 +28,60 @@ pub fn configure() -> ApplicationBuilder {
     Application::configure()
         .with_migrations(migrations())
         .with_services(|app| {
-            app.instance(Voice::default());
+            // ---- WP1
+            app.instance(Clock::live());
+            app.instance(Rng::live());
+            app.instance(Metrics::default());
+            app.instance(Channels::default());
+            app.instance(Lifecycle::default());
+            app.singleton(async |app| Ok(AppConfig::from_section(app.config().section::<EnvSection>())?));
+            app.singleton_as(async |_| Ok(Arc::new(Live::new()) as Arc<dyn Outbound>));
             app.singleton_as(async |app| {
-                let config = app.config().section::<DiscordConfig>();
-                let http = twilight_http::Client::new(config.token.clone().unwrap_or_default());
-                Ok(Arc::new(Twilight { http: Arc::new(http), app_id: config.app_id.unwrap_or(1) }) as Arc<dyn DiscordApi>)
+                let config = app.resolve::<AppConfig>().await?;
+                let rest = Rest::new(
+                    &config,
+                    app.resolve::<dyn Outbound>().await?,
+                    (*app.resolve::<Clock>().await?).clone(),
+                    app.resolve::<Channels>().await?,
+                    app.resolve::<Metrics>().await?,
+                );
+                Ok(Arc::new(rest) as Arc<dyn DiscordApi>)
             });
+            app.singleton(async |app| {
+                let config = app.resolve::<AppConfig>().await?;
+                Ok(Alerts::new(
+                    &config,
+                    app.resolve::<dyn DiscordApi>().await?,
+                    (*app.resolve::<Clock>().await?).clone(),
+                    app.resolve::<Metrics>().await?,
+                ))
+            });
+            app.singleton(async |app| {
+                Ok(Background::new(
+                    app.resolve::<Alerts>().await?,
+                    app.resolve::<Metrics>().await?,
+                    (*app.resolve::<Clock>().await?).clone(),
+                ))
+            });
+            // ---- WP2
+            // ---- WP3
+            // ---- WP4
+            // ---- WP5, WP6
+            // ---- WP7
+            // ---- WP8
         })
-        .with_ticks(|ticks, _| {
-            ticks
-                .every(5.seconds(), gateway::run)
-                .name("discord-gateway")
-                .immediately()
-                .when(|host| host.is_server());
-            ticks
-                .every(1.minutes(), crate::night::post_vote_card)
-                .name("vote-card")
-                .when(|host| host.is_server());
+        .with_ticks(|_ticks, _| {
+            // ---- WP2: the minute tick, exact timers, the gateway
         })
-        .with_routing(|routing, config| {
+        .with_routing(|routing, _| {
             routing.routes(routes::health::routes);
-            routing.routes(|route| {
-                route.post("/interactions", interactions::store);
-            });
-            if config.section::<DiscordConfig>().spike_routes {
-                routing.routes(routes::spike::routes);
-            }
+            // ---- WP3: /interactions, /ingest, /admin/*, /jokes*
+            // ---- WP7: /news/*
+        })
+        .booted(async |app| {
+            // a missing variable stops startup, naming them all (config.ts)
+            app.resolve::<AppConfig>().await?;
+            Ok(())
         })
 }
 
