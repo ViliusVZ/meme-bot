@@ -41,6 +41,8 @@ pub enum Reply {
     Network(String),
     /// No answer, ever (a timeout test).
     Hang,
+    /// A status, a body and response headers (`new Response(body, { status, headers })`).
+    Headers { status: u16, body: Vec<u8>, headers: Vec<(String, String)> },
 }
 
 impl Reply {
@@ -216,6 +218,7 @@ impl Outbound for Fake {
         match self.reply(&call) {
             Reply::Network(e) => Err(crate::outbound::NetworkError(e)),
             Reply::Hang => std::future::pending().await,
+            Reply::Headers { status, body, headers } => Ok(Response { status, headers, body }),
             Reply::Answer { status, body, delay } => {
                 if !delay.is_zero() {
                     // real time, as the Node stub's setTimeout

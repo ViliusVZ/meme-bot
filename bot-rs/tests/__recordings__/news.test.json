@@ -1005,6 +1005,9 @@
  "the minute's jobs include the news check (what the Ticker runs)": {
   "calls": [
    "GET https://breaking-news.support.blizzard.com/service/wow-forever/live/eu/en-gb -",
+   "GET https://discord.com/api/v10/channels/gn/messages?limit=<id> -",
+   "GET https://discord.com/api/v10/guilds/guild/channels -",
+   "GET https://discord.com/api/v10/users/@me -",
    "GET https://eu.forums.blizzard.com/en/wow/c/wow-forever/<id>/l/latest.json -",
    "GET https://eu.forums.blizzard.com/en/wow/groups/blizzard-tracker/posts.rss -",
    "GET https://www.reddit.com/r/ProgrammerHumor/top/.rss?t=week&limit=<id> -",
@@ -1021,7 +1024,7 @@
   ],
   "db": {
    "games": "8:44c5a8b0c098",
-   "settings": "4:5bca1b44822a"
+   "settings": "4:0eadb0e7e62a"
   }
  },
  "never one good check yet: the owner hears after a day of trying, not on the first failure": {

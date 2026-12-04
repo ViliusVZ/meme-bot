@@ -426,9 +426,7 @@ impl Memes {
     ///
     /// A database error.
     pub async fn claim_recap(&self, period: &str) -> laravel::Result<bool> {
-        let at = self.clock.now_iso();
-        let row = db::query!("INSERT INTO recaps (period, posted_at) VALUES ({period}, {at}) ON CONFLICT DO NOTHING RETURNING period").insert_returning().await?;
-        Ok(row.is_some())
+        claim_recap(&self.clock, period).await
     }
 
     /// Give a recap's claim back.
@@ -437,9 +435,30 @@ impl Memes {
     ///
     /// A database error.
     pub async fn unclaim_recap(&self, period: &str) -> laravel::Result<()> {
-        db::query!("DELETE FROM recaps WHERE period = {period}").delete().await?;
-        Ok(())
+        unclaim_recap(period).await
     }
+}
+
+/// `memes.claimRecap`: the once-per-period claim in `recaps` (the meme recaps here, and the stats
+/// recaps and cleanup's weekly runs in activity.rs and cleanup.rs); false if it was already taken.
+///
+/// # Errors
+///
+/// A database error.
+pub async fn claim_recap(clock: &Clock, period: &str) -> laravel::Result<bool> {
+    let at = clock.now_iso();
+    let row = db::query!("INSERT INTO recaps (period, posted_at) VALUES ({period}, {at}) ON CONFLICT DO NOTHING RETURNING period").insert_returning().await?;
+    Ok(row.is_some())
+}
+
+/// `memes.unclaimRecap`: give a claim back.
+///
+/// # Errors
+///
+/// A database error.
+pub async fn unclaim_recap(period: &str) -> laravel::Result<()> {
+    db::query!("DELETE FROM recaps WHERE period = {period}").delete().await?;
+    Ok(())
 }
 
 // ---------------------------------------------------------------- the meme jobs (jobs.ts)

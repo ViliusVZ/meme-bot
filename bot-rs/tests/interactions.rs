@@ -55,7 +55,14 @@ fn interactions() {
         })
         .await;
 
-        h.not_ported("the stats panel only goes back in time, and at most ten years", "WP4: the 📊 stats panel (activity.rs), registered as the \"st\" tap");
+        h.scenario("the stats panel only goes back in time, and at most ten years", async |s| {
+            let future = tap(s, "st:week:5", a(), 3, json!({})).await;
+            assert!(future["data"].to_string().contains("This week ·"));
+            let far = tap(s, "st:week:-9999", a(), 3, json!({})).await;
+            assert!(far["data"].to_string().contains("st:week:-521")); // ◀️ from -520
+            Ok(())
+        })
+        .await;
 
         h.scenario("a retired tiebreaker button says so", async |s| {
             let r = tap(s, "tb:2026-11-01:a", a(), 3, json!({})).await;
@@ -64,7 +71,12 @@ fn interactions() {
         })
         .await;
 
-        h.not_ported("a game room form left blank asks for a name", "WP4: game rooms (voice.rs), registered as the \"room\" tap");
+        h.scenario("a game room form left blank asks for a name", async |s| {
+            let r = tap(s, "room:other", a(), 5, json!({ "components": [{ "components": [{ "custom_id": "value", "value": "   " }] }] })).await;
+            assert_eq!(r["data"]["content"], "Give the room a name 🙃");
+            Ok(())
+        })
+        .await;
     });
 }
 

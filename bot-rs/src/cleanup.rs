@@ -12,7 +12,7 @@ use std::sync::Arc;
 use laravel::db;
 use serde_json::{Map, Value, json};
 
-use crate::activity::{claim_recap, unclaim_recap};
+use crate::memes::{claim_recap, unclaim_recap};
 use crate::clock::Clock;
 use crate::config::AppConfig;
 use crate::discord::DiscordApi;

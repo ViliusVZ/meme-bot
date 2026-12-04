@@ -9,7 +9,7 @@ use app::clock::{Clock, parse_ms};
 use app::config::AppConfig;
 use app::newsfeeds::RedditNews;
 use app::outbound::Outbound;
-use app::reddit::{Incoming, Reddit, parse_feed};
+use app::reddit::{Incoming, MemePool, Reddit, parse_feed};
 use app::settings;
 use app::testing::{Call, ClockMode, Harness, Options, Reply, Scenario, Stub};
 use regex::Regex;
@@ -26,6 +26,20 @@ async fn deploy(s: &Scenario) -> Reddit {
     let outbound: Arc<dyn Outbound> = s.service::<dyn Outbound>().await.into();
     let news = Arc::new(RedditNews::new(&config, outbound.clone(), clock.clone()));
     Reddit::new(config, clock, outbound, news, s.service::<Alerts>().await.into(), None)
+}
+
+/// A deploy whose refill stores what it finds in the meme pool (WP3's memes.rs), as the app wires it.
+async fn deploy_pooled(s: &Scenario) -> Reddit {
+    let config: AppConfig = (*s.service::<AppConfig>().await).clone();
+    let clock: Clock = (*s.service::<Clock>().await).clone();
+    let outbound: Arc<dyn Outbound> = s.service::<dyn Outbound>().await.into();
+    let news = Arc::new(RedditNews::new(&config, outbound.clone(), clock.clone()));
+    let pool: Arc<dyn MemePool> = s.service::<dyn MemePool>().await.into();
+    Reddit::new(config, clock, outbound, news, s.service::<Alerts>().await.into(), Some(pool))
+}
+
+fn reddit_calls(s: &Scenario) -> usize {
+    s.calls().iter().filter(|c| c.path.contains("reddit.com")).count()
 }
 
 /// `vi.waitFor` under the old fake Date: the clock creeps 50 ms before every check, checks every
@@ -115,10 +129,32 @@ fn reddit() {
         })
         .await;
 
-        h.not_ported(
-            "a restart doesn't fetch again: the last refill's time is in the database",
-            "WP3: a good refill ingests the memes (memes.ts ingest, the memes table); reddit.rs takes it through the MemePool hook",
-        );
+        // WP3
+        h.scenario("a restart doesn't fetch again: the last refill's time is in the database", async |s| {
+            let feed = feed();
+            s.answer_with(move |c| c.path.contains("reddit.com").then(|| Reply::text(200, &feed)));
+            let t = parse_ms("2026-11-09T12:00:00Z");
+            s.set_time("2026-11-09T12:00:00Z").await;
+            let mut reddit = deploy_pooled(s).await;
+            assert_eq!(reddit.maybe_refill().await?.to_json(), json!({ "refilling": true }));
+            wait_for(s, async || !reddit.refilling()).await;
+            let ok = async || refill_value().await.and_then(|v| v["ok"].as_i64()).unwrap_or(0);
+            wait_for(s, async || ok().await > 0).await;
+            assert!(ok().await - t < 1000, "{}", ok().await - t); // (fake time creeps while waiting)
+            assert_eq!(reddit_calls(s), 1);
+            assert_eq!(reddit.maybe_refill().await?.to_json(), json!({})); // not due again for 6 hours
+            reddit = deploy_pooled(s).await; // a deploy
+            assert_eq!(reddit.maybe_refill().await?.to_json(), json!({}));
+            assert_eq!(reddit_calls(s), 1);
+            // 6 hours on, it's due (restarted or not)
+            s.set_time("2026-11-09T18:00:01Z").await;
+            reddit = deploy_pooled(s).await;
+            assert_eq!(reddit.maybe_refill().await?.to_json(), json!({ "refilling": true }));
+            wait_for(s, async || !reddit.refilling()).await;
+            assert_eq!(reddit_calls(s), 2);
+            Ok(())
+        })
+        .await;
 
         h.scenario("a failed refill waits 10 minutes before trying again, also across a restart", async |s| {
             settings::delete("reddit_refill").await?;
@@ -169,9 +205,52 @@ fn reddit() {
         })
         .await;
 
-        h.not_ported(
-            "Reddit's busy answers are tried again: 1 s after a 503, then the 429's reset plus 2 s; a 404 is final",
-            "WP3: its third answer is the feed, and a good refill ingests the memes (memes.ts ingest); the retry timing itself is in reddit.rs",
-        );
+        // WP3
+        h.scenario("Reddit's busy answers are tried again: 1 s after a 503, then the 429's reset plus 2 s; a 404 is final", async |s| {
+            let feed = feed();
+            let at = Arc::new(std::sync::Mutex::new(Vec::<std::time::Instant>::new()));
+            let answers = Arc::new(std::sync::Mutex::new(std::collections::VecDeque::from([
+                Reply::text(503, "busy"),
+                Reply::Headers { status: 429, body: b"slow down".to_vec(), headers: vec![("x-ratelimit-reset".into(), "1".into())] },
+                Reply::text(200, &feed),
+            ])));
+            let (at2, answers2) = (at.clone(), answers.clone());
+            s.answer_with(move |c| {
+                if !c.path.contains("reddit.com") {
+                    return None;
+                }
+                at2.lock().unwrap().push(std::time::Instant::now());
+                answers2.lock().unwrap().pop_front()
+            });
+            s.set_time("2026-11-12T12:00:00Z").await;
+            settings::delete("reddit_refill").await?;
+            let reddit = deploy_pooled(s).await;
+            // waits on real timers (the frozen clock's sleeps are real: the stored refill time stays put)
+            let idle = async || {
+                for _ in 0..500 {
+                    if !reddit.refilling() {
+                        break;
+                    }
+                    tokio::time::sleep(Duration::from_millis(20)).await;
+                }
+                assert!(!reddit.refilling());
+            };
+            assert_eq!(reddit.maybe_refill().await?.to_json(), json!({ "refilling": true }));
+            idle().await;
+            let times = at.lock().unwrap().clone();
+            assert_eq!(times.len(), 3);
+            let gaps = [times[1] - times[0], times[2] - times[1]];
+            assert!(gaps[0] >= Duration::from_millis(990) && gaps[0] < Duration::from_millis(1500), "{gaps:?}");
+            assert!(gaps[1] >= Duration::from_millis(2990) && gaps[1] < Duration::from_millis(3500), "{gaps:?}");
+            // a refusal Reddit means is final: one try, and the next one is 10 minutes away
+            at.lock().unwrap().clear();
+            answers.lock().unwrap().push_back(Reply::text(404, "gone"));
+            s.set_time("2026-11-12T18:00:01Z").await;
+            assert_eq!(reddit.maybe_refill().await?.to_json(), json!({ "refilling": true }));
+            idle().await;
+            assert_eq!(at.lock().unwrap().len(), 1);
+            Ok(())
+        })
+        .await;
     });
 }

@@ -366,27 +366,6 @@ fn sort_desc(m: &[(String, i64)]) -> Vec<(String, i64)> {
 
 const KINDS: [(&str, &str); 4] = [("week", "Week"), ("month", "Month"), ("year", "Year"), ("all", "All time")];
 
-/// `memes.claimRecap` (WP3's; the same insert): the once-per-period claim in `recaps`.
-///
-/// # Errors
-///
-/// A database error.
-pub async fn claim_recap(clock: &Clock, period: &str) -> laravel::Result<bool> {
-    let at = clock.now_iso();
-    let r = db::query!("INSERT INTO recaps (period, posted_at) VALUES ({period}, {at}) ON CONFLICT DO NOTHING RETURNING period").insert_returning().await?;
-    Ok(r.is_some())
-}
-
-/// `memes.unclaimRecap`.
-///
-/// # Errors
-///
-/// A database error.
-pub async fn unclaim_recap(period: &str) -> laravel::Result<()> {
-    db::query!("DELETE FROM recaps WHERE period = {period}").delete().await?;
-    Ok(())
-}
-
 /// `spontaneous.counted` (WP6's; the same select): unplanned nights that counted, by day.
 async fn counted(from_day: &str, to_day: &str) -> laravel::Result<Vec<(String, String)>> {
     #[derive(db::FromRow)]
@@ -738,12 +717,12 @@ impl Activity {
             // claim → post is never cut short; a failed post gives the claim back
             let (me, w2, k) = (self.clone(), w.clone(), key.clone());
             let outcome = uninterruptible(async move {
-                if !claim_recap(&me.clock, &k).await? {
+                if !crate::memes::claim_recap(&me.clock, &k).await? {
                     return Ok(None);
                 }
                 let posted = me.post_recap(&w2, kind, from, to).await;
                 if posted.is_err() {
-                    unclaim_recap(&k).await?;
+                    crate::memes::unclaim_recap(&k).await?;
                 }
                 posted.map(Some)
             })

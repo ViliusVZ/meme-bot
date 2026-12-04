@@ -18,10 +18,10 @@
   }
  },
  "the stats panel only goes back in time, and at most ten years": {
-  "calls": [
-   "-- not ported --"
-  ],
-  "db": {}
+  "calls": [],
+  "db": {
+   "games": "8:44c5a8b0c098"
+  }
  },
  "a retired tiebreaker button says so": {
   "calls": [],
@@ -30,9 +30,9 @@
   }
  },
  "a game room form left blank asks for a name": {
-  "calls": [
-   "-- not ported --"
-  ],
-  "db": {}
+  "calls": [],
+  "db": {
+   "games": "8:44c5a8b0c098"
+  }
  }
 }

@@ -572,10 +572,12 @@ async fn mark_posted(request: RawRequest) -> Response {
     with_token(request, admin_secret, async |input| {
         let ids = input.ids.unwrap_or_default();
         let at = resolve::<Clock>().await?.now_iso();
+        // (a list goes to Postgres as JSON text, unpacked in SQL)
+        let ids_json = crate::json::json_text(&json!(ids));
         if !ids.is_empty() {
             db::query!(
                 "INSERT INTO memes (id, title, image, link, author, published, ingested_at, post_kind, posted_at)
-                 SELECT id, '(posted before DB)', '', '', '', '', {at}, 'request', {at} FROM unnest({ids}::text[]) WITH ORDINALITY AS t(id, n) ORDER BY n
+                 SELECT id, '(posted before DB)', '', '', '', '', {at}, 'request', {at} FROM jsonb_array_elements_text({ids_json}::jsonb) WITH ORDINALITY AS t(id, n) ORDER BY n
                  ON CONFLICT (id) DO UPDATE SET post_kind = COALESCE(memes.post_kind, 'request'), posted_at = COALESCE(memes.posted_at, excluded.posted_at)"
             )
             .insert()
