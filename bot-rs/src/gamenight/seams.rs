@@ -15,7 +15,7 @@
 use async_trait::async_trait;
 use serde_json::{Map, Value};
 
-use super::calls::Rounds;
+use super::calls::{AfterAnswer, Rounds};
 use super::time::Who;
 use super::{GameNight, Night, Result};
 
@@ -33,9 +33,9 @@ pub trait NightHooks: Send + Sync {
         Ok(None)
     }
 
-    /// 📞 Her answer to a call (`gn:<day>:call:<yes|no>`): what the call becomes (`answerCall`);
-    /// `None`: the tap answers as an older button.
-    async fn answer_call(&self, _gn: &GameNight, _day: &str, _user: &str, _yes: bool) -> Result<Option<String>> {
+    /// 📞 Her answer to a call (`gn:<day>:call:<yes|no>`): what the call becomes (`answerCall`), and
+    /// the work left for after the reply; `None`: the tap answers as an older button.
+    async fn answer_call(&self, _gn: &GameNight, _day: &str, _user: &str, _yes: bool) -> Result<Option<(String, Option<AfterAnswer>)>> {
         Ok(None)
     }
 
@@ -71,7 +71,7 @@ impl NightHooks for Wp6 {
         Ok(gn.early_birds(None, None).await?.started)
     }
 
-    async fn answer_call(&self, gn: &GameNight, day: &str, user: &str, yes: bool) -> Result<Option<String>> {
+    async fn answer_call(&self, gn: &GameNight, day: &str, user: &str, yes: bool) -> Result<Option<(String, Option<AfterAnswer>)>> {
         Ok(Some(gn.answer_call(day, user, yes).await?))
     }
 

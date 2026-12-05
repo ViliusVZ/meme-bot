@@ -157,6 +157,31 @@ enum Late {
     Moved,
 }
 
+/// What a late answer still has to do once it's decided: all of it talks to Discord.
+enum Finish {
+    Nothing,
+    /// the card shows her answer (her ❌, or her ✅ on a night that stays off)
+    Refresh,
+    /// the night is back on: strike the roast, carry her yes into the step it sank at, settle,
+    /// redraw the card, and say so in #game-night
+    BackOn { stage: String, others: Vec<String> },
+}
+
+/// What the call says once answered.
+fn late_said(r: &Late, voice: bool) -> String {
+    match r {
+        Late::On if voice => "🎧 You joined them in voice: that counts as I'm in. Game night is back on!".to_owned(),
+        Late::On => "✅ You're in! Game night is back on: see #game-night.".to_owned(),
+        Late::Off(why) => format!("✅ Noted, you're in. But the night stays off: {why}."),
+        Late::No => "😴 Noted: not tonight. The roast stands.".to_owned(),
+        Late::Moved => "📞 Game night has already moved on.".to_owned(),
+    }
+}
+
+/// The rest of a tapped answer, run after Discord has the reply (N2: the tap used to wait for all
+/// of it, ~2.5 s on the test bot, against Discord's 3 s).
+pub type AfterAnswer = super::Work;
+
 impl GameNight {
     /// ⏱️ The `calls` job, through this night's hooks (the job and the tests).
     pub async fn calls(&self) -> Result<Map<String, Value>> {
@@ -362,11 +387,23 @@ impl GameNight {
     /// The series ends: the rings go, the question loses its buttons and says why (a tap already
     /// did that) (`endCalls`).
     async fn end_calls(&self, key: &str, done: &str, said: Option<&str>) -> Result<bool> {
+        let Some(c) = self.mark_calls_done(key, done).await? else { return Ok(false) };
+        self.clear_calls(&c, said).await;
+        Ok(true)
+    }
+
+    /// The series is over (the database half of [`Self::end_calls`]): the series as it was, if this
+    /// call ended it.
+    async fn mark_calls_done(&self, key: &str, done: &str) -> Result<Option<Calls>> {
         let patch = json_text(&json!({ "done": done }));
         let r = db::query!("UPDATE settings SET value = value || {patch}::jsonb WHERE key = {key} AND value->>'done' IS NULL RETURNING value::text AS value").update_returning_all().await?;
-        let Some(row) = r.first() else { return Ok(false) };
+        let Some(row) = r.first() else { return Ok(None) };
         let text: String = row.try_get("value")?;
-        let c = Calls::from(&serde_json::from_str::<Value>(&text)?);
+        Ok(Some(Calls::from(&serde_json::from_str::<Value>(&text)?)))
+    }
+
+    /// The Discord half of [`Self::end_calls`]: the rings go, and (`said`) the question says how it ended.
+    async fn clear_calls(&self, c: &Calls, said: Option<&str>) {
         let ch = if c.in_channel() { self.config().game_channel_id.clone() } else { c.ch.clone().unwrap_or_default() };
         for id in &c.rings {
             if let Err(e) = self.discord().delete_message(&ch, id).await {
@@ -378,7 +415,6 @@ impl GameNight {
         {
             self.log_info(&format!("📞 last call edit {}", Fault::from(e).text()));
         }
-        Ok(true)
     }
 
     /// ⏱️ Minute job: rounds that are due, rounds that lost their runner, and series that end
@@ -428,8 +464,34 @@ impl GameNight {
     }
 
     /// Her answer to a call (a tap): what her question now says (`answerCall`).
-    pub(crate) async fn answer_call(&self, day: &str, user: &str, yes: bool) -> Result<String> {
-        self.answer_call_how(day, user, yes, false).await
+    ///
+    /// The reply is decided from the database alone; the card, the roast, #game-night and the rings
+    /// are the returned after-work, for the caller to run once Discord has the reply (N2, a
+    /// deliberate difference from Node, which did all of it first).
+    pub(crate) async fn answer_call(&self, day: &str, user: &str, yes: bool) -> Result<(String, Option<AfterAnswer>)> {
+        let key = calls_key(day, user);
+        let Some(c) = self.calls_of(&key).await? else { return Ok(("📞 This call has ended.".into(), None)) };
+        if c.done.is_some() {
+            return Ok(("📞 This call has ended.".into(), None));
+        }
+        let w = self.when();
+        if day != today(&w) {
+            self.end_calls(&key, "midnight", Some("📞 Game night is over for today.")).await?;
+            return Ok(("📞 Game night is over for today.".into(), None));
+        }
+        let (late, finish) = if yes { self.late_yes_decide(day, user).await? } else { self.late_no_decide(day, user).await? };
+        let said = late_said(&late, false);
+        // the round stops here, before anything else happens
+        let ended = self.mark_calls_done(&key, if yes { "yes" } else { "no" }).await?;
+        let (me, d, u) = (self.clone(), day.to_owned(), user.to_owned());
+        let after: AfterAnswer = Box::pin(async move {
+            me.finish_late(&d, &u, finish).await?;
+            if let Some(c) = ended {
+                me.clear_calls(&c, None).await;
+            }
+            Ok(())
+        });
+        Ok((said, Some(after)))
     }
 
     /// Her answer to a call (a tap, or joining the others in voice): "I'm in" puts the night back
@@ -455,24 +517,27 @@ impl GameNight {
             "no"
         };
         let r = if yes { self.late_yes(day, user).await? } else { self.late_no(day, user).await? };
-        let said = match r {
-            Late::On if voice => "🎧 You joined them in voice: that counts as I'm in. Game night is back on!".to_owned(),
-            Late::On => "✅ You're in! Game night is back on: see #game-night.".to_owned(),
-            Late::Off(why) => format!("✅ Noted, you're in. But the night stays off: {why}."),
-            Late::No => "😴 Noted: not tonight. The roast stands.".to_owned(),
-            Late::Moved => "📞 Game night has already moved on.".to_owned(),
-        };
+        let said = late_said(&r, voice);
         // a tap edits its own message (the interaction answer); joining voice edits the question here
         self.end_calls(&key, said0, if voice { Some(&said) } else { None }).await?;
         Ok(said)
     }
 
-    /// "I'm in", late: back on if nothing else sank the night (`lateYes`).
+    /// "I'm in", late: back on if nothing else sank the night (`lateYes`), all of it at once (joining
+    /// the others in voice).
     async fn late_yes(&self, day: &str, user: &str) -> Result<Late> {
+        let (late, finish) = self.late_yes_decide(day, user).await?;
+        self.finish_late(day, user, finish).await?;
+        Ok(late)
+    }
+
+    /// [`Self::late_yes`]'s decision, in the database only: her yes, and the night back at the step
+    /// she sank (or not, and why); the rest is the [`Finish`].
+    async fn late_yes_decide(&self, day: &str, user: &str) -> Result<(Late, Finish)> {
         let w = self.when();
         let n = self.night_of(day).await?;
         if n.stage != "off" {
-            return Ok(Late::Moved);
+            return Ok((Late::Moved, Finish::Nothing));
         }
         let roast = n.roast.clone().unwrap_or(Value::Null);
         let stage = roast.get("stage").and_then(Value::as_str).filter(|s| OPEN.contains(s)).unwrap_or("ask").to_owned();
@@ -486,7 +551,6 @@ impl GameNight {
             self.vote(day, "ask", user, "yes").await?;
         }
         if !blockers.is_empty() {
-            self.refresh(day, None).await?;
             let why = blockers
                 .iter()
                 .map(|p| {
@@ -502,7 +566,7 @@ impl GameNight {
                 })
                 .collect::<Vec<_>>()
                 .join(", ");
-            return Ok(Late::Off(why));
+            return Ok((Late::Off(why), Finish::Refresh));
         }
         // back at the step she sank (compare-and-set: only from off)
         let t = w.now;
@@ -514,8 +578,34 @@ impl GameNight {
                 .await?
         };
         if back.is_empty() {
-            return Ok(Late::Moved);
+            return Ok((Late::Moved, Finish::Nothing));
         }
+        Ok((Late::On, Finish::BackOn { stage, others }))
+    }
+
+    /// "Not tonight", late: noted (her ❌ on the card), the night and the roast stay (`lateNo`).
+    async fn late_no(&self, day: &str, user: &str) -> Result<Late> {
+        let (late, finish) = self.late_no_decide(day, user).await?;
+        self.finish_late(day, user, finish).await?;
+        Ok(late)
+    }
+
+    async fn late_no_decide(&self, day: &str, user: &str) -> Result<(Late, Finish)> {
+        let n = self.night_of(day).await?;
+        if n.stage != "off" {
+            return Ok((Late::Moved, Finish::Nothing));
+        }
+        self.vote(day, "ask", user, "no").await?;
+        Ok((Late::No, Finish::Refresh))
+    }
+
+    /// A late answer's Discord side, in Node's order.
+    async fn finish_late(&self, day: &str, user: &str, finish: Finish) -> Result<()> {
+        let (stage, others) = match finish {
+            Finish::Nothing => return Ok(()),
+            Finish::Refresh => return self.refresh(day, None).await,
+            Finish::BackOn { stage, others } => (stage, others),
+        };
         self.strike_roast(day).await?;
         if stage == "game" {
             // she goes with the others' pick
@@ -534,18 +624,7 @@ impl GameNight {
         if let Err(e) = self.discord().create_message(&self.config().game_channel_id, json!({ "content": content, "allowed_mentions": allowed_mentions(&others) })).await {
             self.log_info(&format!("📞 back-on line {}", Fault::from(e).text()));
         }
-        Ok(Late::On)
-    }
-
-    /// "Not tonight", late: noted (her ❌ on the card), the night and the roast stay (`lateNo`).
-    async fn late_no(&self, day: &str, user: &str) -> Result<Late> {
-        let n = self.night_of(day).await?;
-        if n.stage != "off" {
-            return Ok(Late::Moved);
-        }
-        self.vote(day, "ask", user, "no").await?;
-        self.refresh(day, None).await?;
-        Ok(Late::No)
+        Ok(())
     }
 
     /// 🧪 The test bot only: one full round to `user` ("[test, ignore]" on its first ring), then the

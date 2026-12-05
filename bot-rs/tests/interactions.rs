@@ -17,6 +17,25 @@ async fn tap(s: &Scenario, custom_id: &str, user: Value, kind: u8, extra: Value)
     ix.handle(&json!({ "type": kind, "token": "tok", "member": { "user": user }, "message": { "id": "m1", "flags": 0 }, "data": data })).await.unwrap()
 }
 
+/// Every custom_id in a reply (buttons and selects, however deep).
+fn custom_ids(v: &Value) -> Vec<String> {
+    match v {
+        Value::Object(o) => o.iter().flat_map(|(k, x)| if k == "custom_id" { x.as_str().map(str::to_owned).into_iter().collect() } else { custom_ids(x) }).collect(),
+        Value::Array(a) => a.iter().flat_map(custom_ids).collect(),
+        _ => Vec::new(),
+    }
+}
+
+/// The custom_id of the button labelled `label`.
+fn button_id(v: &Value, label: &str) -> Option<String> {
+    match v {
+        Value::Object(o) if o.get("label").and_then(Value::as_str) == Some(label) => o.get("custom_id").and_then(Value::as_str).map(str::to_owned),
+        Value::Object(o) => o.values().find_map(|x| button_id(x, label)),
+        Value::Array(a) => a.iter().find_map(|x| button_id(x, label)),
+        _ => None,
+    }
+}
+
 fn a() -> Value {
     json!({ "id": "a", "username": "a" })
 }
@@ -59,7 +78,32 @@ fn interactions() {
             let future = tap(s, "st:week:5", a(), 3, json!({})).await;
             assert!(future["data"].to_string().contains("This week ·"));
             let far = tap(s, "st:week:-9999", a(), 3, json!({})).await;
-            assert!(far["data"].to_string().contains("st:week:-521")); // ◀️ from -520
+            assert!(far["data"].to_string().contains("st:week:-521:prev")); // ◀️ from -520
+            // N1 (fixed 5 Dec, Node had it): no reply may carry one custom_id twice (Discord refuses
+            // the whole message), on any tab at any offset; panels from before still use st:<kind>:<n>
+            for kind in ["week", "month", "year", "all"] {
+                for offset in -3..=0 {
+                    for form in ["", ":prev", ":next"] {
+                        let r = tap(s, &format!("st:{kind}:{offset}{form}"), a(), 3, json!({})).await;
+                        assert_eq!(r["type"], 7, "st:{kind}:{offset}{form} updates the panel");
+                        let ids = custom_ids(&r["data"]);
+                        let mut unique = ids.clone();
+                        unique.sort();
+                        unique.dedup();
+                        assert_eq!(ids.len(), unique.len(), "st:{kind}:{offset}{form}: duplicate custom_id in {ids:?}");
+                    }
+                }
+            }
+            // ◀️ three steps back, then ▶️ three steps forward, each time pressing the id the last reply gave
+            let mut r = tap(s, "st:month:0", a(), 3, json!({})).await;
+            for (label, want) in [("Earlier", -1), ("Earlier", -2), ("Earlier", -3), ("Later", -2), ("Later", -1), ("Later", 0)] {
+                let id = button_id(&r["data"], label).expect("the arrow is there");
+                assert!(id.ends_with(if label == "Earlier" { ":prev" } else { ":next" }), "{id}");
+                r = tap(s, &id, a(), 3, json!({})).await;
+                let back = button_id(&r["data"], "Earlier").expect("◀️");
+                assert_eq!(back, format!("st:month:{}:prev", want - 1), "after {label}");
+            }
+            assert!(r["data"].to_string().contains("This month ·"));
             Ok(())
         })
         .await;

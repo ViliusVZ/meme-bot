@@ -105,6 +105,7 @@ pub fn config_from_env(env: &[(String, String)]) -> AppConfig {
         news_writer_key: get("NEWS_WRITER_KEY").map(Secret::new),
         news_backtest_post: get("NEWS_BACKTEST_POST").is_some_and(|v| v == "1"),
         news_reddit_gap_ms: 0,
+        news_reddit_retry_ms: 0,
         reddit_source: RedditSource::Feeds,
         reddit_api_url: None,
         reddit_api_token: None,

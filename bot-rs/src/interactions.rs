@@ -856,14 +856,15 @@ impl Interactions {
         async fn room_picker() -> laravel::Result<Value> {
             laravel::resolve::<Voice>().await?.room_picker().await
         }
-        // 📊 stats panel: st:<week|month|year|all>:<offset>[:share]
+        // 📊 stats panel: st:<week|month|year|all>:<offset>[:share|:prev|:next]; panels posted before
+        // 5 Dec have ◀️/▶️ as st:<kind>:<offset> (no fourth part), and those still work
         self.on_tap("st", async |_, tap| {
             let kind = tap.part(1).filter(|k| ["week", "month", "year", "all"].contains(k)).unwrap_or("week");
             let n = js_number(tap.part(2).unwrap_or("undefined"));
             let offset = if n.is_nan() { 0.0 } else { n.clamp(-520.0, 0.0) } as i64;
-            Ok(match tap.part(3).filter(|s| !s.is_empty()) {
-                Some(_) => message(stats(kind, offset, Some(&tap.user.id)).await?),
-                None => update(stats(kind, offset, None).await?),
+            Ok(match tap.part(3) {
+                Some("share") => message(stats(kind, offset, Some(&tap.user.id)).await?),
+                _ => update(stats(kind, offset, None).await?),
             })
         });
         self.on_tap("hub:stats", async |_, _| Ok(message(stats("week", 0, None).await?)));

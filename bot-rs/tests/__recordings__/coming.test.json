@@ -155,8 +155,8 @@
   "calls": [
    "POST https://discord.com/api/v10/channels/gn/messages f43326abcb86",
    "PATCH https://discord.com/api/v10/channels/gn/messages/coming 35e4efcb52cd",
-   "PATCH https://discord.com/api/v10/channels/gn/messages/coming 35e4efcb52cd",
-   "PATCH https://discord.com/api/v10/channels/gn/messages/card 433a25f18c53"
+   "PATCH https://discord.com/api/v10/channels/gn/messages/card 433a25f18c53",
+   "PATCH https://discord.com/api/v10/channels/gn/messages/coming 35e4efcb52cd"
   ],
   "db": {
    "game_night_votes": "1:2a798f45ebde",

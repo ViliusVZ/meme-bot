@@ -221,6 +221,22 @@ async fn tap_call(s: &Scenario, yes: bool, user: &str) -> laravel::Result<Value>
     x.handle(&i).await.map_err(|e| laravel::Error::msg(e.detail().to_owned()))
 }
 
+/// [`tap_call`], and the Discord calls made before its answer came back.
+async fn tap_call_first(s: &Scenario, yes: bool, user: &str) -> laravel::Result<(Value, Vec<Call>)> {
+    let v = series().await?.unwrap_or(Value::Null);
+    let ch = str_of(&v, "ch").unwrap_or_else(|| "dm".into());
+    let q = str_of(&v, "q").or_else(|| str_of(&v, "oldQ")).unwrap_or_else(|| "m".into());
+    let answer = if yes { "yes" } else { "no" };
+    let i = json!({ "type": 3, "token": "tok", "channel_id": ch, "user": { "id": user, "username": user }, "message": { "id": q, "flags": 0 }, "data": { "custom_id": format!("gn:{DAY}:call:{answer}") } });
+    let x: Arc<Interactions> = s.service::<Interactions>().await.into();
+    let before = s.calls().len();
+    // the test runtime has one thread, and `handle` awaits nothing after the tap's handler: work
+    // put in the background can't start before this returns, so these are the calls made first
+    let r = x.handle(&i).await.map_err(|e| laravel::Error::msg(e.detail().to_owned()))?;
+    let first = s.calls().into_iter().skip(before).collect();
+    Ok((r, first))
+}
+
 fn data(r: &Value, k: &str) -> Value {
     r.pointer(&format!("/data/{k}")).cloned().unwrap_or(Value::Null)
 }
@@ -360,9 +376,13 @@ fn calls() {
         h.scenario("✅ I'm in with the other two at yes: the night is back on, #game-night says so (pinging the two), the calls stop", async |s| {
             ghost_night(s, "yes").await?;
             finish_round(s).await?;
-            let r = tap_call(s, true, "c").await?;
+            let (r, first) = tap_call_first(s, true, "c").await?;
             assert_eq!((r["type"].clone(), data(&r, "content"), data(&r, "components")), (json!(7), json!("✅ You're in! Game night is back on: see #game-night."), json!([])));
+            // N2 (5 Dec): the answer goes out before the card, the roast, #game-night and the rings
+            // (Node did those first: ~2.5 s on the test bot, against Discord's 3 s)
+            assert!(first.is_empty(), "Discord calls before the answer: {:?}", first.iter().map(|c| format!("{} {}", c.method, c.path)).collect::<Vec<_>>());
             assert_ne!(night(DAY).await?.stage, "off");
+            s.settle().await.map_err(laravel::Error::from)?;
             let back = posted(s).into_iter().find(|c| c.path == "/channels/gn/messages" && content_of(c).starts_with("📞 <@c> finally answered")).expect("the line in #game-night");
             assert_eq!(content_of(&back), "📞 <@c> finally answered: in! Game night is back on. <@a> <@b> ⬆️");
             assert_eq!(back.body.as_ref().map(|b| b["allowed_mentions"].clone()), Some(json!({ "users": ["a", "b"] })));

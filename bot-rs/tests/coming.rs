@@ -57,7 +57,11 @@ async fn tap(s: &Scenario, custom_id: &str, user: &str) -> laravel::Result<Value
     let x: Arc<Interactions> = s.service::<Interactions>().await.into();
     let i =
         json!({ "type": 3, "token": "tok", "channel_id": "gn", "member": { "user": { "id": user, "username": user } }, "message": { "id": "coming", "flags": 0 }, "data": { "custom_id": custom_id } });
-    x.handle(&i).await.map_err(|e| laravel::Error::msg(e.detail().to_owned()))
+    let r = x.handle(&i).await.map_err(|e| laravel::Error::msg(e.detail().to_owned()))?;
+    // the line and the call-off now go after the answer (N2, 5 Dec): what the scenarios check is
+    // the state once they've landed, as Node's (which did them first) had it on return
+    s.settle().await.map_err(laravel::Error::from)?;
+    Ok(r)
 }
 
 /// Tonight's card at `stage`, and the one "coming?" to c (a and b are in voice).

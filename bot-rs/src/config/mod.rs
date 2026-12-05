@@ -31,6 +31,9 @@ impl std::error::Error for ConfigMissing {}
 pub const NEWS_AUDIENCE: &str = "three friends who play WoW: Forever together on EU realms a few evenings a week";
 /// 65 s: Reddit's feeds allow one request a minute from the server, with a margin.
 pub const REDDIT_GAP_MS: i64 = 65_000;
+/// Reddit's edge now and then answers a 403 block page in short clusters; a few seconds later
+/// the same request goes through.
+pub const REDDIT_RETRY_403_MS: i64 = 5_000;
 
 /// The required variables, in the order the error names them.
 pub const REQUIRED: [&str; 12] = [
@@ -115,6 +118,9 @@ pub struct AppConfig {
     pub news_backtest_post: bool,
     /// Not from the environment; the tests set it to 0.
     pub news_reddit_gap_ms: i64,
+    /// The pause before the one retry of a Reddit 403 (fix round 5 Dec). Not from the
+    /// environment; the tests set it to 0.
+    pub news_reddit_retry_ms: i64,
     pub reddit_source: RedditSource,
     pub reddit_api_url: Option<String>,
     pub reddit_api_token: Option<Secret>,
@@ -186,6 +192,7 @@ impl AppConfig {
             news_writer_key: get("NEWS_WRITER_KEY").map(Secret),
             news_backtest_post: or("NEWS_BACKTEST_POST", "") == "1",
             news_reddit_gap_ms: REDDIT_GAP_MS,
+            news_reddit_retry_ms: REDDIT_RETRY_403_MS,
             reddit_source,
             reddit_api_url: get("REDDIT_API_URL"),
             reddit_api_token: get("REDDIT_API_TOKEN").map(Secret),

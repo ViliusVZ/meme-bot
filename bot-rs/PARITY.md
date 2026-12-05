@@ -81,6 +81,39 @@ Allow-list entries whose reason is only "not ported yet" (remove once the packag
 
 <!-- scoreboard:end -->
 
+## Deliberate differences: the fix round (5 Dec)
+
+Bugs the real-click testing found (`rust-migration/e2e/RESULTS.md`), fixed on purpose, so here the
+Rust bot no longer does what the frozen Node bot does. Each is declared in
+`tests/recordings.allowed.json` where it changes a recording, and each has a test.
+
+- **N1, the stats panel's ◀️ Earlier always failed.** The arrows were `st:<kind>:<offset>`, the
+  same form as the tabs (`st:<kind>:0`), so at offset −1 "Later" had the Week tab's custom_id and
+  Discord refused the whole reply. The arrows are now `st:<kind>:<offset>:prev` / `:next`: never a
+  tab's id, never each other's. Panels posted before keep working: the handler still reads the
+  three-part form. Test: `tests/interactions.rs` checks every stats reply on every tab at offsets
+  −3..0 for duplicate ids, and steps Earlier ×3 and Later ×3. No recording changed (Node's
+  scenario never reached offset −1).
+- **N2, the ghost call's "✅ I'm in" answered in about 2.5 s.** The answer waited for the roast
+  strike, the card redraw and the #game-night post. Now the press decides and records in the
+  database, answers Discord at once with the same words, and does the rest in the background
+  (Node's order kept: roast, then the night's step, the redraw, the post, the call's own messages);
+  a failure there is a warning and the owner's DM. Same end state. The "Coming?" buttons
+  (🏃 on the way / ⏰ there by / 😴 not tonight) had the same answer-after-edits shape: their
+  #game-night line and redraw now run after the answer too. Tests: `tests/calls.rs` checks no
+  Discord call goes out before the "I'm in" answer; `coming.test.json` "answered once means
+  answered" is declared (the first tap's redraw now lands before the second tap's edit; same calls,
+  same bodies).
+- **Reddit's occasional 403.** Reddit's edge (`snooserv`) answers a block page in short clusters,
+  from the VPS, to the Rust bot only (Node never logged one). A 403 is now tried once more 5 s
+  later (`REDDIT_RETRY_403_MS`; 0 in the tests); a second 403 counts as before. It covers the news
+  and the meme refill (both go through `RedditNews::paced`). The TLS library (rustls; Node used
+  OpenSSL) is the leading suspect but wasn't proven: an OpenSSL loop from the VPS (curl, 5 Dec
+  21:40–21:52, three embed listings every 4 s) got 129 × 200 and no 403 before Reddit rate-limited
+  it (429), but the Rust side can only be measured on the test bot through a trunk push that also
+  deploys production, so native TLS wasn't shipped. Declared: news.test.json "Reddit answers 429
+  or 403…" and "never one good check yet…" (the extra GETs are the retries).
+
 ## How to run
 
 - **Test bot only.** The scripts default to it (`target.py`); never set `BOT=prod`. `qa_guard.require_idle()`

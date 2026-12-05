@@ -111,7 +111,14 @@ async fn night_tap(ix: Arc<Interactions>, tap: Arc<Tap>) -> Answer {
         }
         let hooks = gn.ports().hooks.clone();
         return Ok(match hooks.answer_call(&gn, &day, &user, arg.as_deref() == Some("yes")).await? {
-            Some(said) => update(json!({ "content": said, "components": [], "allowed_mentions": { "parse": [] } })),
+            Some((said, after)) => {
+                // the reply first; the card, the roast, #game-night and the rings after it (N2).
+                // A failure there is logged as a warning (and DMs the owner), not lost.
+                if let Some(after) = after {
+                    ix.later(Some("📞 the call's answer: card, roast, #game-night"), async move { after.await.map_err(Problem::from) });
+                }
+                update(json!({ "content": said, "components": [], "allowed_mentions": { "parse": [] } }))
+            }
             None => ephemeral(OLDER),
         });
     }

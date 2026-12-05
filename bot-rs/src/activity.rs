@@ -659,9 +659,12 @@ impl Activity {
             Some(u) => components.push(json!({ "type": 10, "content": format!("-# 📣 Shared by {}", mention(u)) })),
             None => {
                 components.push(json!({ "type": 1, "components": KINDS.iter().map(|(k, name)| btn(if *k == kind { 1 } else { 2 }, name, format!("st:{k}:0"), false, None)).collect::<Vec<_>>() }));
+                // ◀️/▶️ carry a fourth part, so they can never share a custom_id with a tab (`st:<kind>:0`)
+                // or with each other: Discord refuses a message with two equal ids. Node's were
+                // `st:<kind>:<offset>`, and at offset −1 "Later" was the Week tab's id (N1, fixed 5 Dec).
                 components.push(json!({ "type": 1, "components": [
-                    btn(2, "Earlier", format!("st:{kind}:{}", offset - 1), kind == "all", Some("◀️")),
-                    btn(2, "Later", format!("st:{kind}:{}", offset + 1), kind == "all" || offset >= 0, Some("▶️")),
+                    btn(2, "Earlier", format!("st:{kind}:{}:prev", offset - 1), kind == "all", Some("◀️")),
+                    btn(2, "Later", format!("st:{kind}:{}:next", offset + 1), kind == "all" || offset >= 0, Some("▶️")),
                     // nothing to show off in an empty period
                     btn(3, "Share in chat", format!("st:{kind}:{offset}:share"), s.quiet(), Some("📣")),
                 ] }));

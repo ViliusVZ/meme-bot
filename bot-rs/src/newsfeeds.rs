@@ -873,6 +873,7 @@ pub struct RedditNews {
     outbound: Arc<dyn Outbound>,
     clock: Clock,
     gap_ms: i64,
+    retry_ms: i64,
     api_url: String,
     api_token: Option<String>,
     /// When the last paced request ended (one at a time, process-wide).
@@ -888,6 +889,7 @@ impl RedditNews {
             outbound,
             clock,
             gap_ms: config.news_reddit_gap_ms,
+            retry_ms: config.news_reddit_retry_ms,
             api_url: config.reddit_api_url.clone().unwrap_or_default(),
             api_token: config.reddit_api_token.as_ref().map(|t| t.expose().to_owned()),
             pace: tokio::sync::Mutex::new(None),
@@ -909,8 +911,16 @@ impl RedditNews {
                 self.clock.sleep(Duration::from_millis(wait as u64)).await;
             }
         }
-        let request = Request::new("GET", url).header("User-Agent", UA);
-        let result = self.clock.timeout(TIMEOUT, self.outbound.send(request)).await;
+        let request = || Request::new("GET", url).header("User-Agent", UA);
+        let mut result = self.clock.timeout(TIMEOUT, self.outbound.send(request())).await;
+        if matches!(&result, Ok(Ok(res)) if res.status == 403) {
+            // Reddit's edge (snooserv) now and then answers a 403 block page in short clusters;
+            // the same request a few seconds later goes through. One more try, then it counts.
+            // Node never retried (it never saw them): a declared difference, fix round 5 Dec.
+            tracing::info!("reddit said 403 to {url}; trying once more in {} ms", self.retry_ms);
+            self.clock.sleep(Duration::from_millis(self.retry_ms.max(0) as u64)).await;
+            result = self.clock.timeout(TIMEOUT, self.outbound.send(request())).await;
+        }
         *last = Some(self.clock.now_ms());
         match result {
             Err(_) => Err(FeedFailure::Timeout),

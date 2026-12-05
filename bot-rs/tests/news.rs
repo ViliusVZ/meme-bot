@@ -49,6 +49,8 @@ fn post(id: &str, title: &str, ago: f64) -> Post {
 enum Feed {
     Text(String),
     Status(u16),
+    /// A 403 block page once, then this text (Reddit's clustered 403s; fix round 5 Dec).
+    BlockedOnce(String),
 }
 
 struct World {
@@ -186,10 +188,11 @@ fn outside() -> Route {
     static THREAD: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"/r/(\w+)/comments/(\w+)/").unwrap());
     static OFFICIAL: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^https://[^/]*(blizzard|wowhead)\.com/").unwrap());
     Arc::new(|c: &Call| {
-        let w = world();
+        let mut w = world();
         if c.path == FEED {
             return Some(match &w.blue {
                 Feed::Status(n) => Reply::text(*n, "nope"),
+                Feed::BlockedOnce(_) => Reply::text(403, "nope"),
                 Feed::Text(t) if t.is_empty() => {
                     drop(w);
                     Reply::text(200, &rss(&[]))
@@ -198,8 +201,14 @@ fn outside() -> Route {
             });
         }
         if c.path.starts_with("https://www.reddit.com/") {
+            if let Some(Feed::BlockedOnce(t)) = w.feeds.get(&c.path) {
+                let t = t.clone();
+                w.feeds.insert(c.path.clone(), Feed::Text(t));
+                return Some(Reply::text(403, "<body class=theme-beta>blocked</body>"));
+            }
             return Some(match w.feeds.get(&c.path) {
                 Some(Feed::Status(n)) => Reply::text(*n, "<html>blocked</html>"),
+                Some(Feed::BlockedOnce(_)) => unreachable!(),
                 Some(Feed::Text(t)) => Reply::text(200, t),
                 None => {
                     // a thread nobody set: 50 comments, so it's ripe
@@ -590,9 +599,19 @@ fn news() {
             reset();
             first_run(s).await?;
             listing("wowforever", Listing::Day, &[post("kept", "Forever's first world first", 5.0)]);
+            // fix round 5 Dec: a lone 403 is tried once more 5 s later and goes through
+            let kept = listing_url("wowforever", Listing::Day);
+            let Some(Feed::Text(t)) = world().feeds.get(&kept).cloned() else { unreachable!() };
+            set_feed(kept.clone(), Feed::BlockedOnce(t));
             set_feed(listing_url("classicwow", Listing::Day), Feed::Status(429));
             set_feed(listing_url("wow", Listing::Hot), Feed::Status(403));
+            let asked = |u: &str| s.calls().iter().filter(|c| c.path == u).count();
+            let urls = [kept.clone(), listing_url("wow", Listing::Hot), listing_url("classicwow", Listing::Day)];
+            let before: Vec<usize> = urls.iter().map(|u| asked(u)).collect();
             let r = run(s, now()).await?;
+            let now_asked: Vec<usize> = urls.iter().zip(&before).map(|(u, b)| asked(u) - b).collect();
+            // the 403 is tried once more; a second 403 counts (no third try); a 429 isn't retried here
+            assert_eq!(now_asked, vec![2, 2, 1]);
             assert_eq!(strs(&r["failed"]), vec!["r/classicwow top of the day: reddit/r/classicwow/top/.rss?t=day&limit=25 -> 429", "r/wow hot: reddit/r/wow/hot/.rss?limit=25 -> 403"]);
             assert!(s.logs().join("\n").contains("news: r/classicwow top of the day failed"));
             assert_eq!(story("reddit:t3_kept").await?["state"], json!("ready"));

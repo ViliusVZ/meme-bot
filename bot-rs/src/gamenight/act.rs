@@ -304,23 +304,27 @@ impl GameNight {
                     said.push(user.to_owned());
                     self.put_setting(&not_tonight_key(day), &json!(said)).await?;
                 }
-                let line = self
-                    .discord()
-                    .create_message(
-                        &self.config().game_channel_id,
-                        json!({ "content": format!("😴 {} is out tonight.", mention(user)), "flags": SILENT, "allowed_mentions": { "parse": [] } }),
-                    )
-                    .await?;
-                let mut lines = self.get_setting(&out_lines_key(day)).await?.filter(serde_json::Value::is_object).unwrap_or_else(|| json!({}));
-                lines[user] = json!(line.id);
-                self.put_setting(&out_lines_key(day), &lines).await?;
-                // the question is closed: the night is off, without a roast
-                if is_open(&n.stage) {
-                    self.call_night_off(n, &Vec::new(), Some(&format!("😴 {} is out tonight.", mention(user)))).await?;
-                }
-                // the card says it too ("😴 not tonight"); after the answer, so the tap stays quick
-                let (me, d) = (self.clone(), day.to_owned());
-                later.defer(Box::pin(async move { me.refresh(&d, None).await }));
+                // the line, the call-off and the card go after the answer, so the tap stays quick (N2:
+                // Node posted and called the night off first); a failure is logged by the background
+                let (me, d, u, night) = (self.clone(), day.to_owned(), user.to_owned(), n.clone());
+                later.defer(Box::pin(async move {
+                    let line = me
+                        .discord()
+                        .create_message(
+                            &me.config().game_channel_id,
+                            json!({ "content": format!("😴 {} is out tonight.", mention(&u)), "flags": SILENT, "allowed_mentions": { "parse": [] } }),
+                        )
+                        .await?;
+                    let mut lines = me.get_setting(&out_lines_key(&d)).await?.filter(serde_json::Value::is_object).unwrap_or_else(|| json!({}));
+                    lines[&u] = json!(line.id);
+                    me.put_setting(&out_lines_key(&d), &lines).await?;
+                    // the question is closed: the night is off, without a roast
+                    if is_open(&night.stage) {
+                        me.call_night_off(&night, &Vec::new(), Some(&format!("😴 {} is out tonight.", mention(&u)))).await?;
+                    }
+                    // the card says it too ("😴 not tonight")
+                    me.refresh(&d, None).await
+                }));
                 Ok(Some(Outcome { notice: Some("😴 Got it. Have a good night.".into()), update: false, clear: true, settle: false }))
             }
             "reopen" => {
@@ -479,20 +483,16 @@ impl GameNight {
             self.vote(day, "ask", user, "yes").await?;
         }
         let at = time_label(&w, t, day);
-        self.discord()
-            .create_message(
-                &self.config().game_channel_id,
-                json!({
-                    "content": if t <= w.now { format!("🏃 {} is on the way.", mention(user)) } else { format!("⏰ {}: there by {at}.", mention(user)) },
-                    "flags": SILENT,
-                    "allowed_mentions": { "parse": [] },
-                }),
-            )
-            .await?;
-        if open {
-            let (me, d) = (self.clone(), day.to_owned());
-            later.defer(Box::pin(async move { me.refresh(&d, None).await }));
-        }
+        // the line (and the card) after the answer, so the tap stays quick (N2: Node posted first)
+        let line = if t <= w.now { format!("🏃 {} is on the way.", mention(user)) } else { format!("⏰ {}: there by {at}.", mention(user)) };
+        let (me, d) = (self.clone(), day.to_owned());
+        later.defer(Box::pin(async move {
+            me.discord().create_message(&me.config().game_channel_id, json!({ "content": line, "flags": SILENT, "allowed_mentions": { "parse": [] } })).await?;
+            if open {
+                me.refresh(&d, None).await?;
+            }
+            Ok(())
+        }));
         // a private answer on any stage (never the card); the night settles as from the card
         Ok(Some(Outcome {
             notice: Some(if t <= w.now { "🏃 Told them you're on the way.".into() } else { format!("⏰ Told them: there by {at}.") }),
