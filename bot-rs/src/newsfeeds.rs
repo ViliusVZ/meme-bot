@@ -867,6 +867,12 @@ pub fn from_api(p: &ApiPost, rank: i64) -> Listed {
 
 // ---------------------------------------------------------------- the service
 
+/// Whether `source` serves this listing (see [`RedditNews::has`]).
+#[must_use]
+pub fn source_has(source: RedditSource, kind: Listing) -> bool {
+    source != RedditSource::Embed || kind.embed().is_some()
+}
+
 /// Reddit, as the news and the meme pool read it.
 pub struct RedditNews {
     source: RedditSource,
@@ -942,7 +948,11 @@ impl RedditNews {
                 );
                 Err(FeedFailure::Status { url: url.to_owned(), status: res.status })
             }
-            Ok(Ok(res)) => Ok(res.text()),
+            Ok(Ok(res)) => {
+                // the other half of the 403 count (debug: the test bot's LOG_LEVEL turns it on)
+                tracing::debug!("reddit 200 {url}");
+                Ok(res.text())
+            }
         }
     }
 
@@ -972,6 +982,13 @@ impl RedditNews {
     ///
     /// # Errors
     ///
+    /// Whether this source has the listing at all (the embed widget has no month: Reddit's embed
+    /// takes `t=day|week` only), so a caller can skip asking instead of failing every time.
+    #[must_use]
+    pub fn has(&self, kind: Listing) -> bool {
+        source_has(self.source, kind)
+    }
+
     /// The source refused or didn't answer.
     pub async fn listing(&self, sub: &str, kind: Listing) -> Result<Vec<Listed>, FeedFailure> {
         match self.source {
@@ -1030,6 +1047,19 @@ impl RedditNews {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_embed_widget_has_no_month_so_nobody_asks_it() {
+        use super::{Listing, source_has};
+        use crate::config::RedditSource;
+        assert!(!source_has(RedditSource::Embed, Listing::Month));
+        for kind in [Listing::Day, Listing::Hot, Listing::Week] {
+            assert!(source_has(RedditSource::Embed, kind));
+        }
+        for source in [RedditSource::Feeds, RedditSource::Devvit] {
+            assert!(source_has(source, Listing::Month));
+        }
+    }
+
     use super::*;
 
     #[test]

@@ -61,8 +61,14 @@ async fn render(s: &Scenario, viewer: Option<&str>) -> laravel::Result<Value> {
 }
 
 async fn maintain(s: &Scenario) -> laravel::Result<()> {
-    gn(s).await.maintain().await?;
+    no_failure(&gn(s).await.maintain().await?);
     Ok(())
+}
+
+/// The tick alerts and goes on when a night's upkeep fails; here that's a failure by name, not a
+/// missing post three asserts later (fix round 2: the one flake of this test was such a miss).
+fn no_failure(done: &serde_json::Map<String, Value>) {
+    assert!(!done.keys().any(|k| k.starts_with("failed")), "upkeep failed: {done:?}");
 }
 
 async fn start_night(s: &Scenario, by: Option<&str>, any_hour: bool) -> laravel::Result<()> {
@@ -314,8 +320,8 @@ async fn resume(s: &Scenario, v: &Votes, round: usize) -> laravel::Result<Votes>
     set_now(s, opens(round)).await;
     let g = gn(s).await;
     let (x, y) = tokio::join!(g.maintain(), g.maintain()); // two ticks at once still resume once
-    x?;
-    y?;
+    no_failure(&x?);
+    no_failure(&y?);
     let n = night().await?;
     assert_eq!((n.stage.as_str(), i64::from(n.maybes), n.paused_until, n.stage_at), ("ask", round as i64 - 1, None, Some(opens(round))));
     let needle = if round == 3 { "Final call" } else { "Decision time" };

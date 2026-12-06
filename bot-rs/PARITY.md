@@ -107,12 +107,35 @@ Rust bot no longer does what the frozen Node bot does. Each is declared in
 - **Reddit's occasional 403.** Reddit's edge (`snooserv`) answers a block page in short clusters,
   from the VPS, to the Rust bot only (Node never logged one). A 403 is now tried once more 5 s
   later (`REDDIT_RETRY_403_MS`; 0 in the tests); a second 403 counts as before. It covers the news
-  and the meme refill (both go through `RedditNews::paced`). The TLS library (rustls; Node used
-  OpenSSL) is the leading suspect but wasn't proven: an OpenSSL loop from the VPS (curl, 5 Dec
-  21:40–21:52, three embed listings every 4 s) got 129 × 200 and no 403 before Reddit rate-limited
-  it (429), but the Rust side can only be measured on the test bot through a trunk push that also
-  deploys production, so native TLS wasn't shipped. Declared: news.test.json "Reddit answers 429
-  or 403…" and "never one good check yet…" (the extra GETs are the retries).
+  and the meme refill (both go through `RedditNews::paced`). Declared: news.test.json "Reddit
+  answers 429 or 403…" and "never one good check yet…" (the extra GETs are the retries).
+- **Tried and reverted: Reddit through OpenSSL (6 Dec, a192add → f515ea4).** A Reddit-only client
+  on OpenSSL (`native-tls`), HTTP/1.1 only and undici's headers in its order got Reddit's 403 block
+  page on every request in its first runs (production 7 of 7, retries included), where rustls gets
+  an occasional one. curl from the same VPS with the same OpenSSL, headers and User-Agent got 200
+  every time, so the cause is that client, not the IP; it was reverted the same hour. Reddit is on
+  rustls with the 5-second retry, as above.
+
+## Deliberate differences: fix round 2 (6 Dec)
+
+- **An old ghost-call card no longer keeps live buttons.** A test call's card
+  (`/admin/ghostcall`) now has buttons of its own (`gn:test-<day>:call:*`), so pressing it never
+  answers that day's real call; a press says "📞 That was a test call." When the day's real question
+  is sent, or at the first tick after its day, the test card's buttons are taken off
+  (`done = 'test-over'`). Real cards already lose theirs when the call ends; cards already in DMs
+  keep answering "This call has ended". Test: `tests/calls.rs` midnight scenario; declared in
+  calls.test.json (the extra PATCH and settings row).
+- **No more hourly "month failed -> 501" under the embed source.** The embed widget has no month
+  listing, so the news no longer asks it for one (Node asked, got its own made-up 501 and logged it
+  every hour). The month level last learned stays; nothing else changes. Test: the unit test in
+  `newsfeeds.rs`.
+- **Reddit's requests speak HTTP/2.** Node's fetch used HTTP/1.1; the Rust bot on HTTP/1.1 gets an
+  occasional 403 block page from Reddit's edge, mostly on the first request of a run. A probe off
+  the bot (the bot's reqwest, URLs and User-Agent, from the VPS, 6 Dec 01:03–01:25 UTC) got 60 × 200
+  over HTTP/2 against 58 × 200 and 2 × 403 over HTTP/1.1; every OpenSSL variant got 403 every time.
+  Reddit's own client (`reddit_transport`) offers `h2`; everything else stays on HTTP/1.1. Same
+  rustls, same headers. The 5-second retry stays. No recording changed.
+- **A Reddit 200 is logged at debug** (`reddit 200 <url>`), the other half of the 403 count.
 
 ## How to run
 

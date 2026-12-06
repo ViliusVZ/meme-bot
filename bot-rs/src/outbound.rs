@@ -116,17 +116,45 @@ pub trait Outbound: Send + Sync {
 /// The shared transport, as the container hands it out.
 pub type SharedOutbound = Arc<dyn Outbound>;
 
-/// Production: the framework's HTTP client (connection pooling, TLS), with no retries.
+/// Production: the framework's HTTP client (connection pooling, TLS), with no retries. Reddit
+/// gets a client of its own that speaks HTTP/2 (see [`reddit_transport`]).
 #[derive(Clone, Debug)]
 pub struct Live {
     client: Client,
+    reddit: Client,
+}
+
+/// Everything but Reddit: HTTP/1.1, as before. Picked by name, because the `http2` feature (for
+/// Reddit) makes reqwest offer HTTP/2 to every server otherwise.
+pub fn general_transport(b: laravel::http::client::reqwest::ClientBuilder) -> laravel::http::client::reqwest::ClientBuilder {
+    b.http1_only()
+}
+
+/// Reddit (fix round 2, 6 Dec): its edge answers an occasional 403 block page to rustls over
+/// HTTP/1.1, mostly the first request of a run, and one on every request to OpenSSL. Measured off
+/// the bot from the VPS (the bot's reqwest, URLs and User-Agent, 6 Dec 01:03–01:25 UTC): rustls
+/// over HTTP/2 got 60 × 200 and no 403 (30 pooled, 30 on a new connection each), HTTP/1.1 1 × 403
+/// in 30 both ways. So Reddit's requests offer HTTP/2 (ALPN `h2`, then `http/1.1`). Still rustls.
+pub fn reddit_transport(b: laravel::http::client::reqwest::ClientBuilder) -> laravel::http::client::reqwest::ClientBuilder {
+    b
+}
+
+/// Reddit's hosts (the listings, the embeds, the threads, the old feeds).
+#[must_use]
+pub fn is_reddit(url: &str) -> bool {
+    let host = url.split("://").nth(1).unwrap_or("").split(['/', '?', ':']).next().unwrap_or("");
+    host == "reddit.com" || host.ends_with(".reddit.com")
 }
 
 impl Live {
     #[must_use]
     pub fn new() -> Self {
         // the callers time each attempt on the bot's clock; this is only a backstop
-        Self { client: Client::new().timeout(std::time::Duration::from_secs(60)) }
+        let backstop = std::time::Duration::from_secs(60);
+        Self {
+            client: Client::new().timeout(backstop).configure_transport(general_transport),
+            reddit: Client::new().timeout(backstop).configure_transport(reddit_transport),
+        }
     }
 }
 
@@ -140,7 +168,8 @@ impl Default for Live {
 impl Outbound for Live {
     async fn send(&self, request: Request) -> Result<Response, NetworkError> {
         let method = Method::from_bytes(request.method.as_bytes()).map_err(|e| NetworkError(e.to_string()))?;
-        let mut pending = self.client.request(method, request.url);
+        let client = if is_reddit(&request.url) { &self.reddit } else { &self.client };
+        let mut pending = client.request(method, request.url);
         for (name, value) in &request.headers {
             pending = pending.header(name, value);
         }
@@ -261,6 +290,20 @@ impl WebSocket for LiveSocket {
                 },
                 Ok(_) => continue,
             };
+        }
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::is_reddit;
+
+    #[test]
+    fn only_reddit_goes_through_the_reddit_client() {
+        for url in ["https://www.reddit.com/r/wow/hot/.embed?limit=25", "https://reddit.com/r/wow", "https://old.reddit.com/x", "https://www.reddit.com:443/r"] {
+            assert!(is_reddit(url), "{url}");
+        }
+        for url in ["https://discord.com/api/v10/x", "https://notreddit.com/r", "https://www.reddit.com.evil.example/r", "https://example.com/?u=https://www.reddit.com/"] {
+            assert!(!is_reddit(url), "{url}");
         }
     }
 }

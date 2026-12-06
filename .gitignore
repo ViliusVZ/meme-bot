@@ -1,2 +1,6 @@
 # the retired Cloudflare Worker's local leftovers (node_modules, .dev.vars)
 worker/
+
+# Python bytecode (the QA scripts in bot/scripts)
+__pycache__/
+*.pyc

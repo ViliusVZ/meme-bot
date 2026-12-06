@@ -13,6 +13,9 @@ laravel-rust = { version = "=0.2.0", default-features = false, features = ["data
 async-trait = "0.1"
 # the migrator, which `laravel` doesn't re-export (src/db.rs)
 laravel_db = { package = "laravel-rust-database", version = "=0.2.0" }
+# Reddit's own client (src/outbound.rs `reddit_transport`) speaks HTTP/2; everything else stays on
+# HTTP/1.1 (`general_transport`). Only the feature: it's the framework's reqwest, on rustls.
+reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider", "http2"] }
 ed25519-dalek = "2"
 futures-core = "0.3"
 hex = "0.4"

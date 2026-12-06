@@ -460,10 +460,25 @@ fn calls() {
         h.scenario("midnight: the series ends, the rings go, the question loses its buttons, nothing carries into the next day", async |s| {
             ghost_night(s, "yes").await?;
             finish_round(s).await?;
+            // fix round 2: a test round's card (/admin/ghostcall) answers the test round, never the
+            // real series, and at midnight its buttons come off
+            let test_key = format!("gn:calls:test-{DAY}:c");
+            let test_row = r#"{"n":1,"ch":"dmT","q":"qT","rings":[],"done":"test"}"#;
+            db::query!("INSERT INTO settings (key, value) VALUES ({test_key}, {test_row}::jsonb)").insert().await?;
+            let press = json!({ "type": 3, "token": "tok", "channel_id": "dmT", "user": { "id": "c", "username": "c" }, "message": { "id": "qT", "flags": 0 }, "data": { "custom_id": format!("gn:test-{DAY}:call:yes") } });
+            let x: Arc<Interactions> = s.service::<Interactions>().await.into();
+            let r = x.handle(&press).await.map_err(|e| laravel::Error::msg(e.detail().to_owned()))?;
+            assert_eq!(data(&r, "content"), json!("📞 That was a test call."));
+            assert_eq!(series().await?.and_then(|v| str_of(&v, "done")), None, "the real series goes on");
             s.set_time("2026-11-06T22:01:00Z").await; // 00:01 local, Saturday
             tick(s).await?;
+            let retired = s.calls().into_iter().filter(|c| c.method == "PATCH" && c.path == "/channels/dmT/messages/qT").collect::<Vec<_>>();
+            assert_eq!(retired.len(), 1);
+            assert_eq!(retired[0].body, Some(json!({ "components": [] })));
+            tick(s).await?;
+            assert_eq!(s.calls().iter().filter(|c| c.method == "PATCH" && c.path == "/channels/dmT/messages/qT").count(), 1, "once");
             assert_eq!(series().await?.and_then(|v| str_of(&v, "done")).as_deref(), Some("midnight"));
-            let edit = s.calls().into_iter().rfind(|c| c.method == "PATCH").expect("an edit");
+            let edit = s.calls().into_iter().rfind(|c| c.method == "PATCH" && c.path != "/channels/dmT/messages/qT").expect("an edit");
             assert_eq!(edit.body, Some(json!({ "content": "📞 1 missed call. Game night is over for today.", "components": [], "allowed_mentions": { "parse": [] } })));
             s.set_time("2026-11-06T23:00:00Z").await;
             tick(s).await?;

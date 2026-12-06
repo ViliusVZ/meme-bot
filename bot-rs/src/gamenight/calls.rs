@@ -66,6 +66,11 @@ pub const VOICEMAIL_LINES: [&str; 10] = [
     "{name}. Please. One tap. That's all. For the love of god.",
 ];
 
+/// The test round's day prefix (`/admin/ghostcall`): `gn:calls:test-<day>:<user>`.
+const TEST: &str = "test-";
+/// What a test round's card says once pressed.
+const TEST_OVER: &str = "📞 That was a test call.";
+
 /// `CALLS`: one call series per person and night.
 #[must_use]
 pub fn calls_key(day: &str, user: &str) -> String {
@@ -256,6 +261,10 @@ impl GameNight {
         let body = json!({ "content": self.call_text(user, n, false).await, "components": call_buttons(day), "allowed_mentions": { "parse": [] } });
         let m = self.discord().create_message(&ch, body).await?;
         Self::set_question(key, &m.id).await?;
+        // a newer card replaces the day's test card too: its buttons come off (fix round 2)
+        if !day.starts_with(TEST) {
+            self.retire_test_card(&calls_key(&format!("{TEST}{day}"), user)).await;
+        }
         if let Some(old) = &c.old_q
             && let Err(e) = self.discord().delete_message(&ch, old).await
         {
@@ -384,6 +393,21 @@ impl GameNight {
         Ok(())
     }
 
+    /// A test round's card loses its buttons, once (fix round 2: before, they stayed live for good
+    /// and answered the real night's series).
+    async fn retire_test_card(&self, key: &str) {
+        let Ok(Some(c)) = self.calls_of(key).await else { return };
+        let (Some(q), Some(ch)) = (c.q.clone(), c.ch.clone()) else { return };
+        let patch = json_text(&json!({ "done": "test-over" }));
+        let claimed = db::query!("UPDATE settings SET value = value || {patch}::jsonb WHERE key = {key} AND COALESCE(value->>'done', '') <> 'test-over' RETURNING key").update_returning_all().await;
+        if !claimed.is_ok_and(|r| !r.is_empty()) {
+            return;
+        }
+        if let Err(e) = self.discord().edit_message(&ch, &q, json!({ "components": [] })).await {
+            self.log_info(&format!("📞 test card edit {}", Fault::from(e).text()));
+        }
+    }
+
     /// The series ends: the rings go, the question loses its buttons and says why (a tap already
     /// did that) (`endCalls`).
     async fn end_calls(&self, key: &str, done: &str, said: Option<&str>) -> Result<bool> {
@@ -425,6 +449,13 @@ impl GameNight {
         let mut done = Map::new();
         for row in crate::settings::like("gn:calls:%").await? {
             let c = Calls::from(&row.value);
+            // a past day's test card: its buttons come off (fix round 2)
+            if c.done.as_deref() == Some("test")
+                && row.key.split(':').nth(2).and_then(|d| d.strip_prefix(TEST)).is_some_and(|d| d < day.as_str())
+            {
+                self.retire_test_card(&row.key).await;
+                continue;
+            }
             if c.done.is_some() {
                 continue;
             }
@@ -470,6 +501,11 @@ impl GameNight {
     /// deliberate difference from Node, which did all of it first).
     pub(crate) async fn answer_call(&self, day: &str, user: &str, yes: bool) -> Result<(String, Option<AfterAnswer>)> {
         let key = calls_key(day, user);
+        // a test round's card (fix round 2): it never touches the real night
+        if day.starts_with(TEST) {
+            let _ = self.mark_calls_done(&key, "test").await?;
+            return Ok((TEST_OVER.into(), None));
+        }
         let Some(c) = self.calls_of(&key).await? else { return Ok(("📞 This call has ended.".into(), None)) };
         if c.done.is_some() {
             return Ok(("📞 This call has ended.".into(), None));
@@ -640,7 +676,8 @@ impl GameNight {
         self.put_setting(&key, &json!({ "n": 1, "next": w.now + 24 * 3600, "step": 0, "stepAt": w.now, "rings": [] })).await?;
         let (me, key2, user) = (self.clone(), key.clone(), user.to_owned());
         laravel::task::spawn(crate::config::Overrides::current().scope(async move {
-            if let Err(e) = me.run_round(&key2, &day, &user, "[test, ignore] ").await {
+            // its buttons answer the test round, never the real night's series (fix round 2)
+            if let Err(e) = me.run_round(&key2, &format!("{TEST}{day}"), &user, "[test, ignore] ").await {
                 tracing::warn!("📞 round for {user} stopped {}", e.text());
             }
             let patch = r#"{"done":"test"}"#;

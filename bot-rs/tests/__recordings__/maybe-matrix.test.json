@@ -5174,28 +5174,13 @@
  "round 3, the final call: every answer, and maybes refused > unsure ab → maybe/no": {
   "calls": [
    "POST https://discord.com/api/v10/channels/gn/messages 1b69e8a27f9c",
-   "POST https://discord.com/api/v10/channels/gn/messages e56d8454418e",
    "PATCH https://discord.com/api/v10/channels/gn/messages/1000 87f355cc3647",
-   "DELETE https://discord.com/api/v10/channels/gn/messages/1001 -",
-   "POST https://discord.com/api/v10/channels/gn/messages f0032bac2c70",
-   "DELETE https://discord.com/api/v10/channels/gn/messages/1004 -",
-   "POST https://discord.com/api/v10/channels/gn/messages f2fb60fe885d",
-   "PATCH https://discord.com/api/v10/channels/gn/messages/1000 99ea091b8bac",
-   "DELETE https://discord.com/api/v10/channels/gn/messages/1006 -",
-   "POST https://discord.com/api/v10/channels/gn/messages a968553be95e",
-   "DELETE https://discord.com/api/v10/channels/gn/messages/1009 -",
-   "POST https://discord.com/api/v10/channels/gn/messages 0fed389564f9",
-   "DELETE https://discord.com/api/v10/channels/gn/messages/1011 -",
-   "PATCH https://discord.com/api/v10/channels/gn/messages/1000 5512f309f591",
-   "POST https://discord.com/api/v10/channels/gn/messages 51371370f3f4"
+   "POST https://discord.com/api/v10/channels/gn/messages f0032bac2c70"
   ],
   "db": {
-   "chases": "1:9dcc800ef5ea",
-   "game_night_votes": "2:0c474963d79d",
-   "game_nights": "1:e6509df666e5",
+   "game_nights": "1:f78b9aff30d1",
    "games": "8:44c5a8b0c098",
-   "roast_bags": "1:dc24445609b9",
-   "settings": "2:ac6213add13b"
+   "settings": "1:b0580746bba3"
   }
  },
  "round 3, the final call: every answer, and maybes refused > unsure ab → maybe/—": {

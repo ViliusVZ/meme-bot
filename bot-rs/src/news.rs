@@ -846,6 +846,13 @@ impl News {
             {
                 continue;
             }
+            // the embed widget has no month listing (fix round 2, 6 Dec): the last learned level
+            // stays, with no request and no "r/… month failed … -> 501" line every hour. Node asked
+            // anyway and logged its synthetic 501 each time. (Nothing under embed measures the same
+            // thing: the week's top 100 is a lower bar than the month's.)
+            if !self.reddit.has(Listing::Month) {
+                continue;
+            }
             let month = Self::attempt(&format!("r/{sub} month"), self.reddit.listing(sub, Listing::Month).await.map_err(|e| e.to_string()));
             match month {
                 Fetched::Failed(f) => {

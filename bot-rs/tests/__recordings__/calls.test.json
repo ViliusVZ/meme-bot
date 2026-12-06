@@ -51,7 +51,7 @@
    "game_nights": "1:3908c67ff396",
    "games": "1:fc678b8b7e36",
    "roast_bags": "1:e057957d1c82",
-   "settings": "2:1ed2024c1da5"
+   "settings": "2:3ef76a9859c3"
   }
  },
  "a tap while it rings stops the rest of the round at once; the rings go, the tapped call becomes the result": {
@@ -244,11 +244,11 @@
    "DELETE https://discord.com/api/v10/channels/91002/messages/91007 -"
   ],
   "db": {
-   "game_night_votes": "3:867a206d545c",
+   "game_night_votes": "3:e445f19c6827",
    "game_nights": "1:3908c67ff396",
    "games": "1:2686c4ff593b",
    "roast_bags": "2:c50d39b3e032",
-   "settings": "2:4b9d546166b3"
+   "settings": "2:fe27ec71cf6a"
   }
  },
  "someone else can't answer her call": {
@@ -334,7 +334,7 @@
    "game_nights": "1:3908c67ff396",
    "games": "1:8d732538951e",
    "roast_bags": "2:7910560600d2",
-   "settings": "2:cd9889eb2031"
+   "settings": "2:3deacc0b43bf"
   }
  },
  "midnight: the series ends, the rings go, the question loses its buttons, nothing carries into the next day": {
@@ -354,14 +354,15 @@
    "DELETE https://discord.com/api/v10/channels/91002/messages/91005 -",
    "DELETE https://discord.com/api/v10/channels/91002/messages/91006 -",
    "DELETE https://discord.com/api/v10/channels/91002/messages/91007 -",
-   "PATCH https://discord.com/api/v10/channels/91002/messages/91009 4aac5b30042c"
+   "PATCH https://discord.com/api/v10/channels/91002/messages/91009 4aac5b30042c",
+   "PATCH https://discord.com/api/v10/channels/dmT/messages/qT 35e4efcb52cd"
   ],
   "db": {
    "game_night_votes": "2:27349f3ce78d",
    "game_nights": "1:3908c67ff396",
    "games": "1:a62e6e908815",
    "roast_bags": "2:88176c3d23c5",
-   "settings": "2:769834ff81c3"
+   "settings": "3:3c9dcb12efbd"
   }
  },
  "her DMs are closed: one call per round in #game-night, mentioning only her, no rings, no voicemail": {
