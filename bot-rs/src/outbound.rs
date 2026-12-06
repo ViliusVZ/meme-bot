@@ -116,49 +116,17 @@ pub trait Outbound: Send + Sync {
 /// The shared transport, as the container hands it out.
 pub type SharedOutbound = Arc<dyn Outbound>;
 
-/// Production: the framework's HTTP client (connection pooling, TLS), with no retries. Reddit
-/// gets a client of its own that looks like the Node bot's fetch on the wire (see [`reddit_transport`]).
+/// Production: the framework's HTTP client (connection pooling, TLS), with no retries.
 #[derive(Clone, Debug)]
 pub struct Live {
     client: Client,
-    reddit: Client,
-}
-
-/// Everything but Reddit: rustls, as before. Picked by name, because compiling in `native-tls` (for
-/// Reddit) makes it reqwest's default backend; and no response decompression, as before (the
-/// gzip/brotli/deflate features are there for Reddit only).
-pub fn general_transport(b: laravel::http::client::reqwest::ClientBuilder) -> laravel::http::client::reqwest::ClientBuilder {
-    b.tls_backend_rustls().no_gzip().no_brotli().no_deflate()
-}
-
-/// Reddit (fix round, 6 Dec): its edge answers the Rust bot, and never the Node bot, a 403 block
-/// page in short clusters. The Node bot's fetch (undici, `node:24-alpine`) spoke TLS through
-/// OpenSSL and offered ALPN `http/1.1` only; reqwest spoke rustls and offered `h2`. So OpenSSL
-/// (`native-tls`) and HTTP/1.1 here, and undici's request headers in [`NODE_FETCH_HEADERS`].
-pub fn reddit_transport(b: laravel::http::client::reqwest::ClientBuilder) -> laravel::http::client::reqwest::ClientBuilder {
-    b.tls_backend_native().http1_only()
-}
-
-/// What undici's fetch added to the Node bot's Reddit requests, in its order (captured from
-/// `node:24-alpine` on 6 Dec: `host`, `connection`, the caller's `User-Agent`, then these).
-pub const NODE_FETCH_HEADERS: [(&str, &str); 4] = [("accept", "*/*"), ("accept-language", "*"), ("sec-fetch-mode", "cors"), ("accept-encoding", "br, gzip, deflate")];
-
-/// Reddit's hosts (the listings, the embeds, the threads, the old feeds).
-#[must_use]
-pub fn is_reddit(url: &str) -> bool {
-    let host = url.split("://").nth(1).unwrap_or("").split(['/', '?', ':']).next().unwrap_or("");
-    host == "reddit.com" || host.ends_with(".reddit.com")
 }
 
 impl Live {
     #[must_use]
     pub fn new() -> Self {
         // the callers time each attempt on the bot's clock; this is only a backstop
-        let backstop = std::time::Duration::from_secs(60);
-        Self {
-            client: Client::new().timeout(backstop).configure_transport(general_transport),
-            reddit: Client::new().timeout(backstop).configure_transport(reddit_transport),
-        }
+        Self { client: Client::new().timeout(std::time::Duration::from_secs(60)) }
     }
 }
 
@@ -172,22 +140,9 @@ impl Default for Live {
 impl Outbound for Live {
     async fn send(&self, request: Request) -> Result<Response, NetworkError> {
         let method = Method::from_bytes(request.method.as_bytes()).map_err(|e| NetworkError(e.to_string()))?;
-        let reddit = is_reddit(&request.url);
-        // undici's order: host, connection, then the caller's (hyper would put host last)
-        let host = request.url.split("://").nth(1).unwrap_or("").split(['/', '?']).next().unwrap_or("").to_owned();
-        let mut pending = if reddit { self.reddit.request(method, request.url) } else { self.client.request(method, request.url) };
-        if reddit {
-            pending = pending.header("host", host).header("connection", "keep-alive");
-        }
+        let mut pending = self.client.request(method, request.url);
         for (name, value) in &request.headers {
             pending = pending.header(name, value);
-        }
-        if reddit {
-            for (name, value) in NODE_FETCH_HEADERS {
-                if !request.headers.iter().any(|(n, _)| n.eq_ignore_ascii_case(name)) {
-                    pending = pending.header(name, value);
-                }
-            }
         }
         match request.body {
             None => {}
@@ -306,21 +261,6 @@ impl WebSocket for LiveSocket {
                 },
                 Ok(_) => continue,
             };
-        }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::is_reddit;
-
-    #[test]
-    fn only_reddit_goes_through_the_reddit_client() {
-        for url in ["https://www.reddit.com/r/wow/hot/.embed?limit=25", "https://reddit.com/r/wow", "https://old.reddit.com/x", "https://www.reddit.com:443/r"] {
-            assert!(is_reddit(url), "{url}");
-        }
-        for url in ["https://discord.com/api/v10/x", "https://notreddit.com/r", "https://www.reddit.com.evil.example/r", "https://example.com/?u=https://www.reddit.com/"] {
-            assert!(!is_reddit(url), "{url}");
         }
     }
 }

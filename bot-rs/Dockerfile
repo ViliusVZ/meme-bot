@@ -2,9 +2,8 @@
 # bot-rs: the Laravel for Rust bot. Built in CI (never on the VPS), same blue/green compose as bot/.
 
 FROM rust:1.100-slim-trixie AS build
-# cmake + a C compiler build libopus (songbird's Opus, opus2 -> libopus_sys "static"); libssl-dev:
-# Reddit's client speaks TLS through OpenSSL (native-tls), as the Node bot's fetch did
-RUN apt-get update && apt-get install -y --no-install-recommends cmake build-essential pkg-config libssl-dev \
+# cmake + a C compiler build libopus (songbird's Opus, opus2 -> libopus_sys "static")
+RUN apt-get update && apt-get install -y --no-install-recommends cmake build-essential pkg-config \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 # 1. dependencies only, cached as a layer until Cargo.toml/Cargo.lock change
@@ -25,9 +24,8 @@ RUN cargo build --release --locked && strip target/release/bot-rs \
     && if [ "$size" -lt 5000000 ]; then echo "bot-rs is only $size bytes: the placeholder, not the app"; exit 1; fi
 
 FROM debian:trixie-slim
-# ca-certificates: twilight/reqwest use rustls with the system's roots, and OpenSSL (libssl3t64,
-# Reddit's client) reads them too
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates libssl3t64 \
+# ca-certificates: twilight/reqwest use rustls with the system's roots
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates \
     && rm -rf /var/lib/apt/lists/* \
     && useradd --system --uid 10001 bot
 WORKDIR /app
