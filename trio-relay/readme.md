@@ -38,7 +38,25 @@ Each `Post` is `{id, title, link, url, body, created, score, comments, removed, 
 subreddit failing doesn't sink the rest.
 
 The app only reads, with `reddit.getTopPosts`, `getHotPosts`, `getPostById` and `getComments`. It never
-posts, comments or votes, and it stores nothing.
+posts, comments or votes; it stores only what the mailbox needs (see the Privacy Policy).
+
+## The Discord mailbox
+
+While Reddit hasn't granted external endpoints, the bot asks through Discord instead
+(`src/server/mailbox.ts`). The app may fetch `discord.com` only. One webhook in a private channel of
+the test server holds, per bot, a request message and an answer message:
+
+- The bot edits its request message to `{"id", "answer", "listings", "threads"}` (the same question
+  as `/external/read`; `answer` is its answer message's id).
+- A cron job (`mailbox`, every 15 s) polls each request message for 13 s, every 2 s. A request id it
+  hasn't answered (its last one per message is in Redis) is read from Reddit as above, and the answer
+  message gets `{"id", "done": true, "have", "of"}` as its content and the result as `answer.json`.
+  A question too big for one tick (20 s of reading) is answered in parts: `done: false` with `have`
+  of `of`, the rest in the next ticks.
+- Settings (global): `mailbox_url` (secret: the webhook URL) and `mailbox_requests` (the request
+  message ids, comma separated).
+
+[Terms](terms.md) · [Privacy Policy](privacy.md)
 
 ## Commands
 

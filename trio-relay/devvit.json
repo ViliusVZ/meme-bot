@@ -5,18 +5,44 @@
     "externalEndpoints": {
       "read": {
         "endpoint": "/external/read",
-        "scopes": [
-          "global"
-        ]
+        "scopes": ["global"]
       }
     }
   },
   "permissions": {
+    "http": {
+      "enable": true,
+      "domains": ["discord.com"]
+    },
     "reddit": {
       "enable": true
-    }
+    },
+    "redis": true
   },
   "scripts": {
     "dev": "npm run watch"
+  },
+  "scheduler": {
+    "tasks": {
+      "mailbox": {
+        "endpoint": "/internal/cron/mailbox",
+        "cron": "*/15 * * * * *"
+      }
+    }
+  },
+  "settings": {
+    "global": {
+      "mailbox_url": {
+        "type": "string",
+        "label": "Discord mailbox webhook URL",
+        "helpText": "The private mailbox channel's webhook (https://discord.com/api/webhooks/<id>/<token>).",
+        "isSecret": true
+      },
+      "mailbox_requests": {
+        "type": "string",
+        "label": "Request message ids",
+        "helpText": "The bots' request message ids in the mailbox, comma separated."
+      }
+    }
   }
 }
