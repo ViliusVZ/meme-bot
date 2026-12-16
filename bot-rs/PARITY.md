@@ -150,6 +150,26 @@ also after a restart; a 404 → DM; the Devvit API's 403 → DM) and `tests/news
 check yet…" (after the day only Reddit's 403s → logged, no DM; then the blue tracker's 503 too → one
 DM about the blue tracker). Both recordings declared in `tests/recordings.allowed.json`.
 
+## Additions: the Reddit mailbox (16 Dec)
+
+New, with no Node counterpart: `REDDIT_SOURCE=mailbox` (`src/mailbox.rs`). Reddit never granted
+our Devvit app (`trio-relay`) external endpoints, so the bot can't call `/external/read`; the app
+polls Discord instead (`discord.com` is on Devvit's global fetch allowlist). One webhook in a private
+channel of Bot Test Lab holds, per bot, a request and an answer message
+(`REDDIT_MAILBOX_MESSAGES=<request>,<answer>` in the env file, the webhook URL in `secrets.env` as
+`REDDIT_MAILBOX_URL`). The bot edits its request message to `{id, answer, listings, threads}` (the
+Devvit API's question; one over 1900 characters goes as several requests), the app's cron job (every
+15 s, polling for 13 s) reads Reddit and edits the answer message (`{id, done, have, of}` and
+`answer.json`; a question too big for one tick is answered in parts), and the bot polls the answer
+every 2 s for up to 4 minutes, then downloads the file. Parsing is the Devvit source's, unchanged;
+one question at a time per bot. No answer in time is a failure like any other (it DMs; it is not
+Reddit's 403). The webhook URL never goes into an error or log line (`redact`); the HTTP client's
+own debug lines (`laravel::http::client`) would show it, so that target stays off. Measured from the
+server on 16 Dec: a week's 100 posts 2.5 s (41 KB), the news run's nine listings 9 s (384 KB), 12
+threads 7 s (85 KB), 40 threads 35 s in two parts (359 KB). Tests: `src/mailbox.rs` (one part,
+parts, a split question, timeout, a stale answer, Discord's 429, no mailbox configured). No
+recording changed.
+
 ## How to run
 
 - **Test bot only.** The scripts default to it (`target.py`); never set `BOT=prod`. `qa_guard.require_idle()`

@@ -34,6 +34,9 @@ pub const REDDIT_GAP_MS: i64 = 65_000;
 /// Reddit's edge now and then answers a 403 block page in short clusters; a few seconds later
 /// the same request goes through.
 pub const REDDIT_RETRY_403_MS: i64 = 5_000;
+/// The mailbox (16 Dec): its answer looked at every 2 s, waited for 4 minutes.
+pub const MAILBOX_POLL_MS: i64 = 2_000;
+pub const MAILBOX_WAIT_MS: i64 = 240_000;
 
 /// The required variables, in the order the error names them.
 pub const REQUIRED: [&str; 12] = [
@@ -57,6 +60,8 @@ pub enum RedditSource {
     Feeds,
     Embed,
     Devvit,
+    /// 📬 the Devvit app through a Discord mailbox (`mailbox.rs`, 16 Dec).
+    Mailbox,
 }
 
 /// A secret: never printed (`Redacted`).
@@ -124,6 +129,13 @@ pub struct AppConfig {
     pub reddit_source: RedditSource,
     pub reddit_api_url: Option<String>,
     pub reddit_api_token: Option<Secret>,
+    /// The mailbox's webhook URL (a secret) and this bot's `<request>,<answer>` message ids.
+    pub reddit_mailbox_url: Option<Secret>,
+    pub reddit_mailbox_messages: Option<String>,
+    /// Not from the environment: how often the mailbox's answer is looked at, and how long it's
+    /// waited for (the tests make both short).
+    pub reddit_mailbox_poll_ms: i64,
+    pub reddit_mailbox_wait_ms: i64,
     pub bot_voice: bool,
     pub joke_channel_id: Option<String>,
     pub app_name: String,
@@ -150,6 +162,7 @@ impl AppConfig {
         };
         let reddit_source = match or("REDDIT_SOURCE", "feeds").as_str() {
             "devvit" => RedditSource::Devvit,
+            "mailbox" => RedditSource::Mailbox,
             "embed" => RedditSource::Embed,
             _ => RedditSource::Feeds,
         };
@@ -196,6 +209,10 @@ impl AppConfig {
             reddit_source,
             reddit_api_url: get("REDDIT_API_URL"),
             reddit_api_token: get("REDDIT_API_TOKEN").map(Secret),
+            reddit_mailbox_url: get("REDDIT_MAILBOX_URL").map(Secret),
+            reddit_mailbox_messages: get("REDDIT_MAILBOX_MESSAGES"),
+            reddit_mailbox_poll_ms: MAILBOX_POLL_MS,
+            reddit_mailbox_wait_ms: MAILBOX_WAIT_MS,
             bot_voice: or("BOT_VOICE", "off") == "on",
             joke_channel_id: get("JOKE_CHANNEL_ID"),
             app_name: or("APP_NAME", "meme-bot"),
@@ -243,7 +260,7 @@ pub fn js_number(text: &str) -> f64 {
 }
 
 /// Every variable `config.ts` reads (§3.3).
-pub const VARIABLES: [&str; 36] = ["DATABASE_URL", "PORT", "DISCORD_TOKEN", "DISCORD_PUBLIC_KEY", "DISCORD_APP_ID", "INGEST_SECRET", "ADMIN_SECRET", "GUILD_ID", "CHANNEL_ID", "SUBREDDIT", "POST_HOUR_UTC", "GAME_CHANNEL_ID", "PLAYERS", "GHOST_CALLS", "TIMEZONE", "GAME_POLL_HOUR", "GAME_POLL_HOUR_WEEKEND", "LOBBY_CHANNEL_ID", "VOICE_CATEGORY_ID", "ALERT_USER_ID", "PRESENCES", "GEMINI_API_KEY", "NEWS_CHANNEL_ID", "NEWS_SUBREDDITS", "NEWS_DAILY_POSTS", "NEWS_AUDIENCE", "NEWS_WRITER_KEY", "NEWS_BACKTEST_POST", "REDDIT_SOURCE", "REDDIT_API_URL", "REDDIT_API_TOKEN", "BOT_VOICE", "JOKE_CHANNEL_ID", "APP_NAME", "REVISION", "OTLP_URL"];
+pub const VARIABLES: [&str; 38] = ["DATABASE_URL", "PORT", "DISCORD_TOKEN", "DISCORD_PUBLIC_KEY", "DISCORD_APP_ID", "INGEST_SECRET", "ADMIN_SECRET", "GUILD_ID", "CHANNEL_ID", "SUBREDDIT", "POST_HOUR_UTC", "GAME_CHANNEL_ID", "PLAYERS", "GHOST_CALLS", "TIMEZONE", "GAME_POLL_HOUR", "GAME_POLL_HOUR_WEEKEND", "LOBBY_CHANNEL_ID", "VOICE_CATEGORY_ID", "ALERT_USER_ID", "PRESENCES", "GEMINI_API_KEY", "NEWS_CHANNEL_ID", "NEWS_SUBREDDITS", "NEWS_DAILY_POSTS", "NEWS_AUDIENCE", "NEWS_WRITER_KEY", "NEWS_BACKTEST_POST", "REDDIT_SOURCE", "REDDIT_API_URL", "REDDIT_API_TOKEN", "REDDIT_MAILBOX_URL", "REDDIT_MAILBOX_MESSAGES", "BOT_VOICE", "JOKE_CHANNEL_ID", "APP_NAME", "REVISION", "OTLP_URL"];
 
 /// Every variable `config.ts` reads, as the framework hands it over. Its Debug names the
 /// variables that are set, never their values (several are secrets).
@@ -311,6 +328,10 @@ pub struct EnvSection {
     pub reddit_api_url: Option<String>,
     #[env("REDDIT_API_TOKEN")]
     pub reddit_api_token: Option<String>,
+    #[env("REDDIT_MAILBOX_URL")]
+    pub reddit_mailbox_url: Option<String>,
+    #[env("REDDIT_MAILBOX_MESSAGES")]
+    pub reddit_mailbox_messages: Option<String>,
     #[env("BOT_VOICE")]
     pub bot_voice: Option<String>,
     #[env("JOKE_CHANNEL_ID")]
@@ -359,6 +380,8 @@ impl EnvSection {
             "REDDIT_SOURCE" => &self.reddit_source,
             "REDDIT_API_URL" => &self.reddit_api_url,
             "REDDIT_API_TOKEN" => &self.reddit_api_token,
+            "REDDIT_MAILBOX_URL" => &self.reddit_mailbox_url,
+            "REDDIT_MAILBOX_MESSAGES" => &self.reddit_mailbox_messages,
             "BOT_VOICE" => &self.bot_voice,
             "JOKE_CHANNEL_ID" => &self.joke_channel_id,
             "APP_NAME" => &self.app_name,

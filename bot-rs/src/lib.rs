@@ -60,6 +60,7 @@ pub mod streaks;
 
 // ---------------------------------------------------------------- WP7 feeds, news, downtime
 pub mod downtime;
+pub mod mailbox;
 pub mod news;
 pub mod newscard;
 pub mod newsfeeds;

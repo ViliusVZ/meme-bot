@@ -896,12 +896,15 @@ pub struct RedditNews {
     api_token: Option<String>,
     /// When the last paced request ended (one at a time, process-wide).
     pace: tokio::sync::Mutex<Option<i64>>,
+    /// 📬 `REDDIT_SOURCE=mailbox`: the Devvit app's question and answer through Discord.
+    mailbox: Option<crate::mailbox::Mailbox>,
 }
 
 impl RedditNews {
     /// By config: the Devvit API, the embed widget (a bridge), or the public feeds (the tests).
     #[must_use]
     pub fn new(config: &AppConfig, outbound: Arc<dyn Outbound>, clock: Clock) -> Self {
+        let mailbox = (config.reddit_source == RedditSource::Mailbox).then(|| crate::mailbox::Mailbox::new(config, outbound.clone(), clock.clone())).flatten();
         Self {
             source: config.reddit_source,
             outbound,
@@ -911,6 +914,7 @@ impl RedditNews {
             api_url: config.reddit_api_url.clone().unwrap_or_default(),
             api_token: config.reddit_api_token.as_ref().map(|t| t.expose().to_owned()),
             pace: tokio::sync::Mutex::new(None),
+            mailbox,
         }
     }
 
@@ -918,6 +922,12 @@ impl RedditNews {
     #[must_use]
     pub fn feeds(config: &AppConfig, outbound: Arc<dyn Outbound>, clock: Clock) -> Self {
         Self { source: RedditSource::Feeds, ..Self::new(config, outbound, clock) }
+    }
+
+    /// The mailbox, for its tests.
+    #[cfg(test)]
+    pub(crate) const fn mailbox_for_tests(&self) -> Option<&crate::mailbox::Mailbox> {
+        self.mailbox.as_ref()
     }
 
     /// One request at a time, each at least the gap after the last one ended.
@@ -971,8 +981,16 @@ impl RedditNews {
         }
     }
 
-    /// 📮 POST {listings} or {threads} to our Devvit app's /external/read.
+    /// 📮 POST {listings} or {threads} to our Devvit app's /external/read, or 📬 leave the same
+    /// question in the mailbox (`REDDIT_SOURCE=mailbox`).
     async fn ask(&self, body: &Value) -> Result<ApiAnswer, FeedFailure> {
+        if self.source == RedditSource::Mailbox {
+            let Some(mailbox) = &self.mailbox else {
+                return Err(FeedFailure::Status { url: "mailbox (REDDIT_MAILBOX_URL, REDDIT_MAILBOX_MESSAGES)".into(), status: 503 });
+            };
+            let value = mailbox.ask(body).await?;
+            return serde_json::from_value(value).map_err(|e| FeedFailure::Shape(format!("mailbox answer: {e}")));
+        }
         let Some(token) = self.api_token.as_deref().filter(|_| !self.api_url.is_empty()) else {
             let url = if self.api_url.is_empty() { "devvit".to_owned() } else { self.api_url.clone() };
             return Err(FeedFailure::Status { url, status: 503 });
@@ -1007,7 +1025,7 @@ impl RedditNews {
     /// The source refused or didn't answer.
     pub async fn listing(&self, sub: &str, kind: Listing) -> Result<Vec<Listed>, FeedFailure> {
         match self.source {
-            RedditSource::Devvit => {
+            RedditSource::Devvit | RedditSource::Mailbox => {
                 let limit = if matches!(kind, Listing::Day | Listing::Hot) { 25 } else { 100 };
                 let a = self.ask(&json!({ "listings": [{ "sub": sub, "kind": kind.name(), "limit": limit }] })).await?;
                 let Some(l) = a.listings.into_iter().next() else {
@@ -1039,7 +1057,7 @@ impl RedditNews {
     /// The source refused or didn't answer.
     pub async fn thread(&self, sub: &str, id: &str) -> Result<Thread, FeedFailure> {
         match self.source {
-            RedditSource::Devvit => {
+            RedditSource::Devvit | RedditSource::Mailbox => {
                 let a = self.ask(&json!({ "threads": [{ "sub": sub, "id": t3(id), "limit": 60 }] })).await?;
                 let Some(t) = a.threads.into_iter().next() else {
                     return Err(FeedFailure::Status { url: thread_url(sub, id), status: 404 });

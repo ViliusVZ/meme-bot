@@ -18,6 +18,8 @@ written by hand, never by a deploy).
 |---|---|---|
 | DISCORD_APP_ID, DISCORD_PUBLIC_KEY, GUILD_ID, CHANNEL_ID, GAME_CHANNEL_ID, LOBBY_CHANNEL_ID, VOICE_CATEGORY_ID, PLAYERS, SUBREDDIT, POST_HOUR_UTC, TIMEZONE, GAME_POLL_HOUR, GAME_POLL_HOUR_WEEKEND, ALERT_USER_ID, PRESENCES, NEWS_CHANNEL_ID, NEWS_SUBREDDITS, REDDIT_SOURCE, NEWS_DAILY_POSTS, BOT_VOICE, JOKE_CHANNEL_ID | config.env | yes, same names |
 | DISCORD_TOKEN, ADMIN_SECRET, INGEST_SECRET, GEMINI_API_KEY, NEWS_WRITER_KEY | secrets.env | yes, same names |
+| REDDIT_MAILBOX_MESSAGES (16 Dec) | config.env | yes |
+| REDDIT_MAILBOX_URL (16 Dec, the mailbox's webhook) | secrets.env | yes |
 | DATABASE_URL | db.env | yes |
 | APP_NAME | the compose file (`${APP}-blue` / `-green`) | yes; the Rust compose sets it the same way |
 | PORT | Node's compose (`3000`) | no: the Rust image listens on 3000 from its own `SERVER_PORT` (Dockerfile) |
