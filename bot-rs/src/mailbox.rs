@@ -131,7 +131,7 @@ impl Mailbox {
             .json(&json!({ "content": content, "allowed_mentions": { "parse": [] } }));
         let res = self.send(patch, "request").await?;
         if res.status != 200 {
-            return Err(FeedFailure::Status { url: "mailbox request".into(), status: res.status });
+            return Err(FeedFailure::Status { url: gone("mailbox request message", res.status), status: res.status });
         }
         let mut waited = 0;
         loop {
@@ -143,7 +143,7 @@ impl Mailbox {
             let get = Request::new("GET", format!("{}/messages/{}", self.hook, self.answer)).header("User-Agent", UA);
             let res = self.send(get, "answer").await?;
             if res.status != 200 {
-                return Err(FeedFailure::Status { url: "mailbox answer".into(), status: res.status });
+                return Err(FeedFailure::Status { url: gone("mailbox answer message", res.status), status: res.status });
             }
             let msg = res.json().map_err(|e| FeedFailure::Shape(format!("mailbox answer: {e}")))?;
             let head: Value = msg["content"].as_str().and_then(|c| serde_json::from_str(c).ok()).unwrap_or(Value::Null);
@@ -162,6 +162,12 @@ impl Mailbox {
             return Ok(answer);
         }
     }
+}
+
+/// What failed, and for a 404 what's missing: Discord's 404 here means the message, the webhook or
+/// its channel was deleted (REDDIT_MAILBOX_MESSAGES or REDDIT_MAILBOX_URL must be made again).
+fn gone(what: &str, status: u16) -> String {
+    if status == 404 { format!("{what} is gone (deleted message, webhook or channel?)") } else { what.to_owned() }
 }
 
 /// The question as requests that each fit a message: items in order, as many per request as fit.
@@ -395,6 +401,19 @@ mod tests {
         )
         .unwrap();
         assert_eq!(m.redact("error sending request for url (https://discord.com/api/v10/webhooks/111/s3cr3t-t0ken/messages/2000)"), "error sending request for url (https://discord.com/api/v10/webhooks/<mailbox>/messages/2000)");
+    }
+
+    #[tokio::test]
+    async fn a_deleted_mailbox_fails_at_once_and_says_so() {
+        let f = fake(Box::new(|_, _| None));
+        let mut config = crate::testing::config_from_env(&crate::testing::test_env(None, &[]));
+        config.reddit_source = RedditSource::Mailbox;
+        config.reddit_mailbox_url = Some(Secret::new(HOOK));
+        config.reddit_mailbox_messages = Some("999,2000".into()); // no such request message
+        let n = RedditNews::new(&config, f.clone(), Clock::frozen(0).0);
+        let e = n.listing("wow", Listing::Week).await.unwrap_err();
+        assert_eq!(e.to_string(), "mailbox request message is gone (deleted message, webhook or channel?) -> 404");
+        assert_eq!(f.state.lock().unwrap().calls.len(), 1); // no waiting
     }
 
     #[test]

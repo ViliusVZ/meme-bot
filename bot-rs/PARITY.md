@@ -167,8 +167,10 @@ Reddit's 403). The webhook URL never goes into an error or log line (`redact`); 
 own debug lines (`laravel::http::client`) would show it, so that target stays off. Measured from the
 server on 16 Dec: a week's 100 posts 2.5 s (41 KB), the news run's nine listings 9 s (384 KB), 12
 threads 7 s (85 KB), 40 threads 35 s in two parts (359 KB). Tests: `src/mailbox.rs` (one part,
-parts, a split question, timeout, a stale answer, Discord's 429, no mailbox configured). No
+parts, a split question, timeout, a stale answer, Discord's 429, a deleted mailbox: 404 at once, named, no mailbox configured). No
 recording changed.
+The test bot switched on 16 Dec 12:49 UTC (a news run: 15 round trips of 2.7–18 s, 73 s in all;
+a meme refill: 2.8 s, 97 memes); production followed the same day.
 
 ## How to run
 
