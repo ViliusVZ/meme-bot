@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use app::alerts::Alerts;
 use app::clock::{Clock, parse_ms};
-use app::config::AppConfig;
+use app::config::{AppConfig, RedditSource, Secret};
 use app::newsfeeds::RedditNews;
 use app::outbound::Outbound;
 use app::reddit::{Incoming, MemePool, Reddit, parse_feed};
@@ -36,6 +36,18 @@ async fn deploy_pooled(s: &Scenario) -> Reddit {
     let news = Arc::new(RedditNews::new(&config, outbound.clone(), clock.clone()));
     let pool: Arc<dyn MemePool> = s.service::<dyn MemePool>().await.into();
     Reddit::new(config, clock, outbound, news, s.service::<Alerts>().await.into(), Some(pool))
+}
+
+/// A deploy reading the week from our Devvit app's API (`REDDIT_SOURCE=devvit`).
+async fn deploy_devvit(s: &Scenario) -> Reddit {
+    let mut config: AppConfig = (*s.service::<AppConfig>().await).clone();
+    config.reddit_source = RedditSource::Devvit;
+    config.reddit_api_url = Some("https://devvit.test/external/read".into());
+    config.reddit_api_token = Some(Secret::new("t"));
+    let clock: Clock = (*s.service::<Clock>().await).clone();
+    let outbound: Arc<dyn Outbound> = s.service::<dyn Outbound>().await.into();
+    let news = Arc::new(RedditNews::new(&config, outbound.clone(), clock.clone()));
+    Reddit::new(config, clock, outbound, news, s.service::<Alerts>().await.into(), None)
 }
 
 fn reddit_calls(s: &Scenario) -> usize {
@@ -181,26 +193,43 @@ fn reddit() {
             let alerts = s.service::<Alerts>().await;
             alerts.set_owner(Some("owner".into()));
             let ok = parse_ms("2026-11-11T01:00:00Z");
-            let refill_from = async |now: &str| -> laravel::Result<()> {
+            let refill_from = async |now: &str, devvit: bool| -> laravel::Result<()> {
                 let value = json!({ "ok": ok, "tried": ok });
                 if !settings::replace("reddit_refill", &value).await? {
                     settings::claim("reddit_refill", &value).await?;
                 }
                 s.set_time(now).await;
-                let reddit = deploy(s).await;
+                let reddit = if devvit { deploy_devvit(s).await } else { deploy(s).await };
                 assert_eq!(reddit.maybe_refill().await?.to_json(), json!({ "refilling": true }));
                 wait_for(s, async || !reddit.refilling()).await;
                 alerts.settle().await;
                 Ok(())
             };
             let dms = || s.calls().into_iter().filter(|c| c.path == "/channels/dm/messages").map(|c| c.body_str("content").unwrap_or_default().to_owned()).collect::<Vec<_>>();
-            refill_from("2026-11-11T08:00:00Z").await?; // 7 h since the last good one: only logged
+            refill_from("2026-11-11T08:00:00Z", false).await?; // 7 h since the last good one: only logged
             assert_eq!(dms(), Vec::<String>::new());
-            refill_from("2026-11-11T13:00:01Z").await?; // 12 h: worth a DM
+            // 16 Dec, deliberate: Reddit refusing us with 403 (every logged-out request since 15 Dec;
+            // the owner knows) is logged as a failure at 12 h, never DMed, also after a restart
+            refill_from("2026-11-11T13:00:01Z", false).await?;
+            refill_from("2026-11-11T13:10:02Z", false).await?;
+            assert_eq!(dms(), Vec::<String>::new());
+            let logs = s.logs().join("\n");
+            assert_eq!(logs.matches("fetching memes from Reddit failed").count(), 2, "{logs}");
+            assert!(logs.contains("Error: reddit 403"), "{logs}");
+            // any other refusal is worth a DM at 12 h
+            s.answer_with(|c| c.path.contains("reddit.com").then(|| Reply::text(404, "gone")));
+            refill_from("2026-11-11T13:20:03Z", false).await?;
             let sent = dms();
             assert_eq!(sent.len(), 1);
             assert!(sent[0].contains("**fetching memes from Reddit** failed"), "{}", sent[0]);
+            assert!(sent[0].contains("Error: reddit 404"), "{}", sent[0]);
             assert!(sent[0].contains(&format!("no fresh memes since <t:{}:R>", ok / 1000)), "{}", sent[0]);
+            // the Devvit API's own 403 isn't Reddit refusing us: it DMs
+            s.answer_with(|c| c.path.contains("devvit.test").then(|| Reply::text(403, "no")));
+            refill_from("2026-11-11T16:30:04Z", true).await?;
+            let sent = dms();
+            assert_eq!(sent.len(), 2, "{sent:?}");
+            assert!(sent[1].contains("Error: reddit 403"), "{}", sent[1]);
             Ok(())
         })
         .await;

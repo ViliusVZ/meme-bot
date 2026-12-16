@@ -37,13 +37,17 @@
   "calls": [
    "GET https://www.reddit.com/r/ProgrammerHumor/top/.rss?t=week&limit=100 -",
    "GET https://www.reddit.com/r/ProgrammerHumor/top/.rss?t=week&limit=100 -",
+   "GET https://www.reddit.com/r/ProgrammerHumor/top/.rss?t=week&limit=100 -",
+   "GET https://www.reddit.com/r/ProgrammerHumor/top/.rss?t=week&limit=100 -",
    "POST https://discord.com/api/v10/users/@me/channels e68e7f1412ff",
-   "POST https://discord.com/api/v10/channels/dm/messages 640d57b651c1"
+   "POST https://discord.com/api/v10/channels/dm/messages 24916b3308c3",
+   "POST https://devvit.test/external/read db4d2a8148e9",
+   "POST https://discord.com/api/v10/channels/dm/messages b8e5df1ec524"
   ],
   "db": {
    "games": "8:44c5a8b0c098",
    "memes": "84:05bab78b3688",
-   "settings": "1:2964f0dc4805"
+   "settings": "1:68802dfd3a40"
   }
  },
  "Reddit's busy answers are tried again: 1 s after a 503, then the 429's reset plus 2 s; a 404 is final": {

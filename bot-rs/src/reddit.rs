@@ -134,6 +134,9 @@ pub fn from_listing(posts: &[Listed]) -> Vec<Incoming> {
 enum RefillError {
     /// `RedditError`: "Error: reddit {status}".
     Reddit { status: u16, reset: f64 },
+    /// Reddit itself said 403 (it refuses every logged-out request since 15 Dec): the same text,
+    /// logged but never DMed (16 Dec; the Devvit API's 403 is a `Reddit` and still DMs).
+    Refused,
     /// Anything else, as `String(e)`.
     Other(String),
 }
@@ -142,6 +145,7 @@ impl RefillError {
     fn text(&self) -> String {
         match self {
             Self::Reddit { status, .. } => format!("Error: reddit {status}"),
+            Self::Refused => "Error: reddit 403".into(),
             Self::Other(s) => s.clone(),
         }
     }
@@ -276,6 +280,7 @@ impl Inner {
                 Err(t) => return Err(RefillError::Other(t.to_string())),
                 Ok(Err(e)) => return Err(RefillError::Other(e.to_string())),
                 Ok(Ok(res)) if (200..300).contains(&res.status) => return Ok(res.text()),
+                Ok(Ok(res)) if res.status == 403 => return Err(RefillError::Refused),
                 Ok(Ok(res)) => {
                     let reset = res.header("x-ratelimit-reset").map_or(0.0, crate::config::js_number);
                     RefillError::Reddit { status: res.status, reset }
@@ -298,7 +303,7 @@ impl Inner {
             .news
             .listing(&self.config.subreddit, Listing::Week)
             .await
-            .map_err(|e| RefillError::Reddit { status: e.status().unwrap_or(503), reset: 0.0 })?;
+            .map_err(|e| if e.refused_by_reddit() { RefillError::Refused } else { RefillError::Reddit { status: e.status().unwrap_or(503), reset: 0.0 } })?;
         Ok(from_listing(&posts))
     }
 
@@ -334,6 +339,12 @@ impl Inner {
             return;
         }
         let since = if last_ok != 0 { format!("<t:{}:R>", last_ok.div_euclid(1000)) } else { "ever".into() };
-        self.alerts.failed("fetching memes from Reddit", &Problem::text(format!("{text}\nno fresh memes since {since}: the daily meme may run dry")), &[]);
+        let problem = Problem::text(format!("{text}\nno fresh memes since {since}: the daily meme may run dry"));
+        if matches!(e, RefillError::Refused) {
+            // the owner knows Reddit refuses us; the log keeps saying so, the DMs don't
+            Alerts::log_failed("fetching memes from Reddit", &problem, &[]);
+        } else {
+            self.alerts.failed("fetching memes from Reddit", &problem, &[]);
+        }
     }
 }

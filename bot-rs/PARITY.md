@@ -137,6 +137,19 @@ Rust bot no longer does what the frozen Node bot does. Each is declared in
   rustls, same headers. The 5-second retry stays. No recording changed.
 - **A Reddit 200 is logged at debug** (`reddit 200 <url>`), the other half of the 403 count.
 
+## Deliberate differences: Reddit's 403 never DMs (16 Dec)
+
+Since 15 Dec Reddit answers every logged-out request with 403, and the owner knows. When Reddit
+itself (the embed widget or the public feeds, never our Devvit API) refuses with 403, the meme
+refill and the WoW news collect still log `… failed` at WARN with the same text, but never DM the
+owner. Stateless, so a restart or deploy never sends one either. Every other failure DMs as before,
+the Devvit API's 403 included; a news run with both kinds DMs about the others only (the log keeps
+them all), and a run that failed only on Reddit's 403 isn't noted as alerted.
+Tests: `tests/reddit.rs` "a failed refill DMs only once…" (Reddit's 403 at 12 h → logged, no DM,
+also after a restart; a 404 → DM; the Devvit API's 403 → DM) and `tests/news.rs` "never one good
+check yet…" (after the day only Reddit's 403s → logged, no DM; then the blue tracker's 503 too → one
+DM about the blue tracker). Both recordings declared in `tests/recordings.allowed.json`.
+
 ## How to run
 
 - **Test bot only.** The scripts default to it (`target.py`); never set `BOT=prod`. `qa_guard.require_idle()`

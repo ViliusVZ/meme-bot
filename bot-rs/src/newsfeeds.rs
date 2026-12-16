@@ -673,6 +673,9 @@ pub fn parse_thread(xml_text: &str) -> Thread {
 pub enum FeedFailure {
     /// `RedditFeedError`: 429 (the minute's request is used), 403 (refused), 501 (no such listing).
     Status { url: String, status: u16 },
+    /// Reddit itself (not our Devvit app) said 403: since 15 Dec it refuses every logged-out
+    /// request. Shown and counted as `Status` 403; only the owner's DM tells it apart.
+    Refused { url: String },
     /// No answer.
     Network(String),
     Timeout,
@@ -686,8 +689,16 @@ impl FeedFailure {
     pub fn status(&self) -> Option<u16> {
         match self {
             Self::Status { status, .. } => Some(*status),
+            Self::Refused { .. } => Some(403),
             _ => None,
         }
+    }
+
+    /// Reddit refusing us with 403 (the embed widget or the public feeds, never the Devvit API):
+    /// logged, never DMed. The owner knows; a DM every few hours helps nobody (16 Dec).
+    #[must_use]
+    pub const fn refused_by_reddit(&self) -> bool {
+        matches!(self, Self::Refused { .. })
     }
 }
 
@@ -695,6 +706,7 @@ impl std::fmt::Display for FeedFailure {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Status { url, status } => write!(f, "{} -> {status}", url.replacen(REDDIT, "reddit", 1)),
+            Self::Refused { url } => write!(f, "{} -> 403", url.replacen(REDDIT, "reddit", 1)),
             Self::Network(e) => f.write_str(e),
             Self::Timeout => f.write_str("Operation timed out"),
             Self::Shape(e) => f.write_str(e),
@@ -946,6 +958,9 @@ impl RedditNews {
                     "reddit refused {url}: {}",
                     text.chars().take(200).collect::<String>().replace('\n', " ")
                 );
+                if res.status == 403 {
+                    return Err(FeedFailure::Refused { url: url.to_owned() });
+                }
                 Err(FeedFailure::Status { url: url.to_owned(), status: res.status })
             }
             Ok(Ok(res)) => {

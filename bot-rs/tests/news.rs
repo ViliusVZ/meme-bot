@@ -1240,11 +1240,29 @@ fn news() {
             assert_eq!(news.check().await?, json!({ "checking": true }));
             s.settle().await.map_err(laravel::Error::from)?;
             assert!(!told());
+            // 16 Dec, deliberate: after the day, a run that failed only on Reddit's 403 (it refuses
+            // every logged-out request since 15 Dec; the owner knows) is logged, never DMed
+            let alerts = s.service::<Alerts>().await;
+            alerts.set_owner(Some("owner".into()));
+            let dms = || s.calls().into_iter().filter_map(|c| c.body_str("content").filter(|t| t.contains("collecting WoW news")).map(str::to_owned)).collect::<Vec<_>>();
+            world().blue = Feed::Text(String::new());
             at(s, t0 + 86_400 + 60).await;
             news.check().await?;
             s.settle().await.map_err(laravel::Error::from)?;
-            s.service::<Alerts>().await.settle().await;
+            alerts.settle().await;
             assert!(told());
+            assert_eq!(dms(), Vec::<String>::new());
+            // the next hour the blue tracker fails too: the DM is about it, not the 403s (the log has all)
+            world().blue = Feed::Status(503);
+            at(s, t0 + 86_400 + 60 + EVERY).await;
+            assert_eq!(news.check().await?, json!({ "checking": true }));
+            s.settle().await.map_err(laravel::Error::from)?;
+            alerts.settle().await;
+            let sent = dms();
+            assert_eq!(sent.len(), 1, "{sent:?}");
+            assert!(sent[0].contains("blue tracker -> 503") && !sent[0].contains("-> 403"), "{}", sent[0]);
+            let logs = s.logs().join("\n");
+            assert_eq!(logs.matches("collecting WoW news failed").count(), 2, "{logs}");
             Ok(())
         })
         .await;

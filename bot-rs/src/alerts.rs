@@ -173,9 +173,14 @@ impl Alerts {
 
     /// Log a failure the way we always have (`<what> failed …`), and DM the owner about it.
     pub fn failed(&self, what: &str, problem: &Problem, context: &[String]) {
+        Self::log_failed(what, problem, context);
+        self.report(what, problem, context);
+    }
+
+    /// Only the log line of [`Self::failed`], for a failure the owner already knows about.
+    pub fn log_failed(what: &str, problem: &Problem, context: &[String]) {
         let place = if context.is_empty() { String::new() } else { format!(" {}", context.join(" ")) };
         tracing::warn!(error = problem.detail(), "{what} failed{place}");
-        self.report(what, problem, context);
     }
 
     /// DM the owner about a problem (logged by the caller). Never fails; DMs go out one at a time.

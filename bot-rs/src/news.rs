@@ -39,7 +39,7 @@ use crate::downtime::is_downtime_notice;
 use crate::json::json_text;
 use crate::localtime::{LocalTime, calendar};
 use crate::newscard::{DEFAULT_BAR, Heat, MAX_AGE, OFFICIAL_AGE, Origin, Writeup, bar_from, card, card_text, check as check_writeup, clean, dates_in, js_round, not_hot, official_link, same_title, sections_in, title_for, up_to};
-use crate::newsfeeds::{Listed, Listing, RedditNews, Thread, js, plain, xml};
+use crate::newsfeeds::{FeedFailure, Listed, Listing, RedditNews, Thread, js, plain, xml};
 use crate::outbound::{Outbound, Request, Response};
 use crate::settings;
 
@@ -688,6 +688,19 @@ enum Fetched<T> {
     Failed(String),
 }
 
+/// One thing a run couldn't fetch. `refused`: Reddit itself said 403 (it refuses every logged-out
+/// request since 15 Dec): the run still isn't a good collect, but that alone never DMs (16 Dec).
+struct Failure {
+    text: String,
+    refused: bool,
+}
+
+impl Failure {
+    const fn new(text: String, refused: bool) -> Self {
+        Self { text, refused }
+    }
+}
+
 impl News {
     #[allow(clippy::too_many_arguments)]
     #[must_use]
@@ -837,7 +850,7 @@ impl News {
 
     // ---------------------------------------------------------------- 1. collect
 
-    async fn levels_for(&self, t: i64, failures: &mut Vec<String>) -> laravel::Result<Map<String, Value>> {
+    async fn levels_for(&self, t: i64, failures: &mut Vec<Failure>) -> laravel::Result<Map<String, Value>> {
         let mut levels: Map<String, Value> = settings::get(LEVELS).await?.and_then(|v| v.as_object().cloned()).filter(|m| m.values().all(|x| decoded::<Level>(Some(x)).is_some())).unwrap_or_default();
         let mut changed = false;
         for sub in self.subs() {
@@ -853,12 +866,13 @@ impl News {
             if !self.reddit.has(Listing::Month) {
                 continue;
             }
-            let month = Self::attempt(&format!("r/{sub} month"), self.reddit.listing(sub, Listing::Month).await.map_err(|e| e.to_string()));
-            match month {
+            let month = self.reddit.listing(sub, Listing::Month).await;
+            let refused = month.as_ref().is_err_and(FeedFailure::refused_by_reddit);
+            match Self::attempt(&format!("r/{sub} month"), month.map_err(|e| e.to_string())) {
                 Fetched::Failed(f) => {
                     // 501: the source has no month: the last learned level stays
                     if !f.ends_with("-> 501") {
-                        failures.push(f);
+                        failures.push(Failure::new(f, refused));
                     }
                 }
                 Fetched::Ok(month) => {
@@ -934,16 +948,18 @@ impl News {
     }
 
     /// Everything the feeds show, into news_stories; `(seen, removed)`.
-    async fn collect(&self, t: i64, first: bool, failures: &mut Vec<String>) -> laravel::Result<(usize, HashSet<String>)> {
+    async fn collect(&self, t: i64, first: bool, failures: &mut Vec<Failure>) -> laravel::Result<(usize, HashSet<String>)> {
         let official = Self::attempt("blue tracker", self.fetch_feed().await);
         let mut listed: Vec<SubListings> = Vec::new();
         for sub in self.subs() {
             let mut got: [Option<Vec<Listed>>; 2] = [None, None];
             for (i, kind) in [Listing::Day, Listing::Hot].into_iter().enumerate() {
                 let what = format!("r/{sub} {}", if kind == Listing::Day { "top of the day" } else { "hot" });
-                match Self::attempt(&what, self.reddit.listing(sub, kind).await.map_err(|e| e.to_string())) {
+                let listing = self.reddit.listing(sub, kind).await;
+                let refused = listing.as_ref().is_err_and(FeedFailure::refused_by_reddit);
+                match Self::attempt(&what, listing.map_err(|e| e.to_string())) {
                     Fetched::Ok(x) => got[i] = Some(x),
-                    Fetched::Failed(f) => failures.push(f),
+                    Fetched::Failed(f) => failures.push(Failure::new(f, refused)),
                 }
             }
             let [day, hot] = got;
@@ -951,7 +967,7 @@ impl News {
         }
         let blue = match official {
             Fetched::Failed(f) => {
-                failures.push(f);
+                failures.push(Failure::new(f, false));
                 Vec::new()
             }
             Fetched::Ok(posts) => self.blizzard_stories(&posts, t).await?,
@@ -1227,7 +1243,7 @@ impl News {
 
     // ---------------------------------------------------------------- the run
 
-    async fn watch(&self, t: i64, failures: &[String]) -> laravel::Result<()> {
+    async fn watch(&self, t: i64, failures: &[Failure]) -> laravel::Result<()> {
         let s: RunTimes = Self::read(RUN).await?.unwrap_or(RunTimes { ok: 0, tried: t, ..RunTimes::default() });
         if failures.is_empty() {
             self.save(RUN, &json!({ "ok": t, "tried": s.tried })).await?;
@@ -1235,8 +1251,16 @@ impl News {
             let since = if s.ok != 0 { s.ok } else { s.since.unwrap_or(t) };
             if t - since >= STALE && !s.alerted.is_some_and(|a| t - a < STALE) {
                 let ever = if s.ok != 0 { format!("<t:{}:R>", s.ok) } else { "ever".into() };
-                self.alerts.failed("collecting WoW news", &Problem::text(format!("{}\nno good collect since {ever}", failures.join("\n"))), &[]);
-                self.save(RUN, &to_value(&RunTimes { alerted: Some(t), ..s })).await?;
+                let text = |kept: &[&str]| Problem::text(format!("{}\nno good collect since {ever}", kept.join("\n")));
+                let all: Vec<&str> = failures.iter().map(|f| f.text.as_str()).collect();
+                Alerts::log_failed("collecting WoW news", &text(&all), &[]);
+                // Reddit's 403 is logged, never DMed (the owner knows, 16 Dec): the DM is about the
+                // rest, and a run that failed only that way isn't noted as alerted
+                let loud: Vec<&str> = failures.iter().filter(|f| !f.refused).map(|f| f.text.as_str()).collect();
+                if !loud.is_empty() {
+                    self.alerts.report("collecting WoW news", &text(&loud), &[]);
+                    self.save(RUN, &to_value(&RunTimes { alerted: Some(t), ..s })).await?;
+                }
             }
         }
         let n: i64 = db::query!("SELECT count(*)::int8 AS n FROM news_stories WHERE state = 'ready'").select_one().await?.map_or(Ok(0), |r| r.try_get("n"))?;
@@ -1288,7 +1312,7 @@ impl News {
         let old = t - 14 * DAY_SEC;
         db::query!("DELETE FROM news_stories WHERE last_seen < {old} AND state IN ('old', 'watch', 'skip', 'dropped')").delete().await?;
         if !failures.is_empty() {
-            out.insert("failed".into(), json!(failures));
+            out.insert("failed".into(), json!(failures.iter().map(|f| &f.text).collect::<Vec<_>>()));
         }
         self.watch(t, &failures).await?;
         Ok(out)
