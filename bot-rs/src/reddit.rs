@@ -141,6 +141,18 @@ enum RefillError {
     Other(String),
 }
 
+/// A failure of the Devvit API, the mailbox or the embed widget as the refill reports it. One
+/// without a status (the mailbox's timeout, a network error) or from the mailbox says what it was,
+/// not a made-up "reddit 503" (19 Dec); Reddit's own 403 stays `Refused` (logged, never DMed).
+fn from_source(e: &crate::newsfeeds::FeedFailure) -> RefillError {
+    let text = e.to_string();
+    match e.status() {
+        _ if e.refused_by_reddit() => RefillError::Refused,
+        Some(status) if !text.starts_with("mailbox") => RefillError::Reddit { status, reset: 0.0 },
+        _ => RefillError::Other(text),
+    }
+}
+
 impl RefillError {
     fn text(&self) -> String {
         match self {
@@ -303,7 +315,7 @@ impl Inner {
             .news
             .listing(&self.config.subreddit, Listing::Week)
             .await
-            .map_err(|e| if e.refused_by_reddit() { RefillError::Refused } else { RefillError::Reddit { status: e.status().unwrap_or(503), reset: 0.0 } })?;
+            .map_err(|e| from_source(&e))?;
         Ok(from_listing(&posts))
     }
 
@@ -346,5 +358,25 @@ impl Inner {
         } else {
             self.alerts.failed("fetching memes from Reddit", &problem, &[]);
         }
+    }
+}
+
+#[cfg(test)]
+mod source_failures {
+    use super::*;
+    use crate::newsfeeds::FeedFailure;
+
+    #[test]
+    fn a_failure_says_what_it_was() {
+        let timeout = FeedFailure::Network("mailbox: no answer to 1a28ba51044-458 in 240 s".into());
+        assert_eq!(from_source(&timeout).text(), "mailbox: no answer to 1a28ba51044-458 in 240 s");
+        assert!(!matches!(from_source(&timeout), RefillError::Refused)); // it DMs
+        assert_eq!(from_source(&FeedFailure::Timeout).text(), "Operation timed out");
+        let gone = FeedFailure::Status { url: "mailbox request message is gone (deleted message, webhook or channel?)".into(), status: 404 };
+        assert_eq!(from_source(&gone).text(), "mailbox request message is gone (deleted message, webhook or channel?) -> 404");
+        let devvit = FeedFailure::Status { url: "https://devvit.test/external/read".into(), status: 503 };
+        assert_eq!(from_source(&devvit).text(), "Error: reddit 503");
+        let refused = FeedFailure::Refused { url: "https://www.reddit.com/r/x/top/.embed".into() };
+        assert!(matches!(from_source(&refused), RefillError::Refused)); // logged, never DMed
     }
 }

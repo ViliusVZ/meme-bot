@@ -18,7 +18,8 @@ from any Reddit user's account.
 ## What it stores
 
 In the app's Redis: the id of the last question it answered for each of the two bots; a lock
-(a time stamp, at most 40 seconds) so that two runs never overlap; and, while a large question is
+(a time stamp, taken over after 40 seconds) so that two runs never overlap; the time it last wrote
+a "skipped" line to its own log; and, while a large question is
 answered in parts, the posts read so far (deleted when the answer is sent, and after 15 minutes at
 the latest). Nothing else, and nothing about any user.
 

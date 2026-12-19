@@ -8,6 +8,7 @@ import type {IncomingMessage, ServerResponse} from 'node:http'
 import {mailboxTick} from './mailbox.ts'
 import type {WantListing, WantThread} from './reader.ts'
 import {listing, thread} from './reader.ts'
+import {onInstall, watchdog} from './watch.ts'
 
 /** Every item on its own: one failing subreddit or thread doesn't sink the rest. */
 const each = async <A, B>(xs: A[], f: (x: A) => Promise<B>) => {
@@ -50,6 +51,22 @@ export async function onReq(
     if (req.method === 'POST' && path === '/internal/cron/mailbox') {
       await readJson(req)
       return writeJson(200, await mailboxTick(), rsp)
+    }
+    if (req.method === 'POST' && path === '/internal/cron/watchdog') {
+      await readJson(req)
+      return writeJson(200, await watchdog(), rsp)
+    }
+    if (
+      req.method === 'POST' &&
+      (path === '/internal/triggers/install' ||
+        path === '/internal/triggers/upgrade')
+    ) {
+      await readJson(req)
+      return writeJson(
+        200,
+        await onInstall(path.endsWith('install') ? 'install' : 'upgrade'),
+        rsp,
+      )
     }
     writeJson(404, {error: 'not found'}, rsp)
   } catch (err) {

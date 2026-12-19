@@ -48,8 +48,10 @@ the test server holds, per bot, a request message and an answer message:
 
 - The bot edits its request message to `{"id", "answer", "listings", "threads"}` (the same question
   as `/external/read`; `answer` is its answer message's id).
-- A cron job (`mailbox`, every 15 s) polls each request message for 13 s, every 2 s. A request id it
-  hasn't answered (its last one per message is in Redis) is read from Reddit as above, and the answer
+- A cron job (`mailbox`, every 15 s) looks at each request message twice per tick, 7.5 s apart (four
+  Discord fetches per 15 s when idle). Ticks never overlap: a lock older than 40 s is taken over, and a
+  tick that doesn't answer says why in the log (`mailbox: tick skipped: …`, at most once a minute).
+  A request id it hasn't answered (its last one per message is in Redis) is read from Reddit as above, and the answer
   message gets `{"id", "done": true, "have", "of"}` as its content and the result as `answer.json`.
   A question too big for one tick (20 s of reading) is answered in parts: `done: false` with `have`
   of `of`, the rest in the next ticks.

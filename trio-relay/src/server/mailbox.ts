@@ -7,16 +7,19 @@
 // the answer message: {id, done} as its content, the result as a JSON file attachment (the bot
 // downloads it; the app never reads attachments).
 //
-// A tick polls for a while (LOOP_MS) and stops in time for the scheduler's limit. A request too big
+// A tick looks at each request message twice, 7.5 s apart, and stops in time for the scheduler. A request too big
 // for one tick is answered in parts: what's read so far waits in Redis (15 minutes at most) and the
-// next tick goes on from there. Redis keeps nothing else: the last answered request id per message.
+// next tick goes on from there. Redis keeps nothing else: the last answered request id per message,
+// the tick lock (taken over when stale) and when the log last said why a tick skipped.
 import {redis, settings} from '@devvit/web/server'
 import type {WantListing, WantThread} from './reader.ts'
 import {listing, thread} from './reader.ts'
+import {ticked} from './watch.ts'
 
-/** How long a tick keeps polling, and how often. The cron starts one every 15 s. */
-const LOOP_MS = 13_000
-const POLL_MS = 2_000
+/** A tick looks at each request message LOOKS times, POLL_MS apart: 2 × 2 = 4 Discord fetches
+ * per 15 s tick when idle (19 Dec; it was about 14). The cron starts one every 15 s. */
+const LOOKS = 2
+const POLL_MS = 7_500
 /** A tick stops starting Reddit reads this long after it began; what's left is the next tick's. */
 const WORK_MS = 20_000
 const LOCK_S = 40
@@ -165,9 +168,45 @@ async function check(
   return a.id
 }
 
-/** POST /internal/cron/mailbox: poll every request message for LOOP_MS, one tick at a time. */
+/** Why a tick didn't answer, in the log at most once a minute (the cron runs every 15 s). */
+async function quietly(reason: string): Promise<void> {
+  const now = Date.now()
+  const last = Number((await redis.get('said')) ?? 0)
+  if (now - last < 60_000) return
+  await redis.set('said', String(now))
+  console.log(`mailbox: tick skipped: ${reason}`)
+}
+
+/** The lock's holder and its age: its value is `<start ms>-<random>`. */
+const age = (holder: string, now: number) =>
+  now - Number(holder.split('-')[0] ?? 0)
+
+/** Take the tick lock. One older than LOCK_S (a tick killed before it let go, or an expiry that
+ * never fired) is taken over, never trusted to go away by itself (19 Dec). */
+async function take(me: string, now: number): Promise<string | null> {
+  await redis.set('lock', me, {
+    nx: true,
+    expiration: new Date(now + LOCK_S * 1000),
+  })
+  const holder = (await redis.get('lock')) ?? ''
+  if (holder === me) return null
+  const held = age(holder, now)
+  if (!(held >= 0 && held < LOCK_S * 1000)) {
+    await redis.set('lock', me, {expiration: new Date(now + LOCK_S * 1000)})
+    if ((await redis.get('lock')) === me) {
+      console.log(
+        `mailbox: took over a stale lock (${holder ? `${Math.round(held / 1000)} s old` : 'unreadable'})`,
+      )
+      return null
+    }
+  }
+  return `the lock is held by ${holder || '?'} (${Math.round(held / 1000)} s old)`
+}
+
+/** POST /internal/cron/mailbox: look at every request message LOOKS times, one tick at a time. */
 export async function mailboxTick(): Promise<object> {
   const start = Date.now()
+  await ticked(start)
   // the webhook's URL as Discord gives it (https://discord.com/api/webhooks/<id>/<token>), on v10
   const hook = ((await settings.get<string>('mailbox_url')) ?? '')
     .trim()
@@ -179,18 +218,28 @@ export async function mailboxTick(): Promise<object> {
   const boxes = String((await settings.get<string>('mailbox_requests')) ?? '')
     .split(/[\s,]+/)
     .filter(b => /^\d+$/.test(b))
-  if (!hook || boxes.length === 0) return {skipped: 'no mailbox configured'}
-  // ticks never overlap: a long one keeps the lock until it's done (or the lock runs out)
+  if (!hook || boxes.length === 0) {
+    const missing = [
+      !hook && 'mailbox_url',
+      boxes.length === 0 && 'mailbox_requests',
+    ].filter(Boolean)
+    await quietly(`no mailbox configured (${missing.join(', ')} empty)`)
+    return {skipped: 'no mailbox configured'}
+  }
+  // ticks never overlap: a long one keeps the lock until it's done
   const me = `${start}-${Math.random().toString(36).slice(2)}`
-  await redis.set('lock', me, {
-    nx: true,
-    expiration: new Date(start + LOCK_S * 1000),
-  })
-  if ((await redis.get('lock')) !== me) return {skipped: 'a tick is running'}
+  const busy = await take(me, start)
+  if (busy) {
+    // another tick is working (normal for a few seconds; worth a line when it's long)
+    const held = age((await redis.get('lock')) ?? '', start)
+    if (held > 20_000) await quietly(busy)
+    return {skipped: busy}
+  }
   const answered: string[] = []
   const failed: string[] = []
   try {
-    do {
+    for (let look = 0; look < LOOKS; look++) {
+      if (look > 0) await sleep(POLL_MS)
       for (const box of boxes) {
         try {
           const id = await check(hook, box, start + WORK_MS)
@@ -199,9 +248,8 @@ export async function mailboxTick(): Promise<object> {
           failed.push(e instanceof Error ? e.message : String(e))
         }
       }
-      if (failed.length > 0) break
-      await sleep(POLL_MS)
-    } while (Date.now() - start < LOOP_MS)
+      if (failed.length > 0 || Date.now() - start > WORK_MS) break
+    }
   } finally {
     if ((await redis.get('lock')) === me) await redis.del('lock')
   }
